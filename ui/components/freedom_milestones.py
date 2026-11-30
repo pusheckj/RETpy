@@ -686,10 +686,15 @@ def render(st, results: dict = None) -> None:
                         help="Work you would keep doing after leaving your career.")
     state = _current_state(st)
     rate = pl.setting(state, "rate")
-    if swr_rate and abs(float(swr_rate) - rate) > 0.0004:
-        st.button(f"Use my safe rate ({float(swr_rate) * 100:.2f}%)", key="ms_use_swr", on_click=_on_use_swr,
-                  args=(st, float(swr_rate)),
-                  help="The rate from the Safe withdrawal rate section below, for your own plan.")
+    # The safe rate arrives with a later job, so the button comes and goes. Its slot is always
+    # drawn, or every element below it moves down a place when it appears.
+    with st.container(key="ms-use-swr-slot"):
+        if swr_rate and abs(float(swr_rate) - rate) > 0.0004:
+            st.button(f"Use my safe rate ({float(swr_rate) * 100:.2f}%)", key="ms_use_swr",
+                      on_click=_on_use_swr, args=(st, float(swr_rate)),
+                      help="The rate from the Safe withdrawal rate section below, for your own plan.")
+        else:
+            st.empty()
 
     built, source = build_inputs(overrides, results, state, rate, pl.setting(state, "barista"))
     if built is None:
