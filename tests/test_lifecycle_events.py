@@ -228,7 +228,14 @@ class TestLifecycleFeaturesDefaultOff:
         # compounded at a ~5.4% real median instead of ~6.6%. Removing the second
         # subtraction raises returns, so success rises at both ages, as expected.
         # Previously {45: 0.1355, 50: 0.5865}.
-        assert results == {45: 0.2655, 50: 0.757}   # volatility drag netted once (by compounding)
+        # REBASELINED 2026-12-20 for the 2026-11-25 engine changes, which merged without
+        # moving this pin: pre-Medicare marketplace premiums grow 6.0%/yr nominal
+        # (a13dd78, alone: {45: 0.2375, 50: 0.7135}); federal tax priced in IRS order
+        # within a year (18814f3, alone: {45: 0.264, 50: 0.7535}); state tax in the same
+        # order (ca721b3, alone: {45: 0.2325, 50: 0.7615}). Measured by checking out each
+        # commit. The premium growth is the large, intended cost increase (CHANGELOG:
+        # earliest age +1 year on the demo households). Previously {45: 0.2655, 50: 0.757}.
+        assert results == {45: 0.2185, 50: 0.704}   # 6% premium growth + IRS-order tax
 
 
 # ==============================================================================
