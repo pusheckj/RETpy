@@ -195,11 +195,16 @@ def _render_compare_inputs(st, pinned: Dict[str, Any]) -> None:
 
     import pandas as pd
 
-    def _fmt(v):
-        return "(default)" if v is _NO_VALUE else v
+    from utils import privacy
+    hide = privacy.is_on(st.session_state)    # raw values have no "$" for the page-wide mask to find
+
+    def _fmt(k, v):
+        if v is _NO_VALUE:
+            return "(default)"
+        return privacy.input_value(k, v) if hide else v
 
     table = pd.DataFrame(
-        [{"Input": k, label_a: _fmt(va), label_b: _fmt(vb)} for k, va, vb in diffs]
+        [{"Input": k, label_a: _fmt(k, va), label_b: _fmt(k, vb)} for k, va, vb in diffs]
     )
     st.dataframe(table, width="stretch", hide_index=True)
     st.caption(

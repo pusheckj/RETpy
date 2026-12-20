@@ -14,13 +14,13 @@ try:
     from utils.coerce import safe_int
     from utils.derived import sidebar_savings_budget
     from utils.household import plan_end_ages
-    from utils.formatting import pct, money_md
+    from utils.formatting import pct, money_md, unit_value
     from components import bridge_years_gauge, first_decade_stress
 except ImportError:  # pragma: no cover
     from ui.utils.coerce import safe_int  # type: ignore
     from ui.utils.derived import sidebar_savings_budget  # type: ignore
     from ui.utils.household import plan_end_ages  # type: ignore
-    from ui.utils.formatting import pct, money_md  # type: ignore
+    from ui.utils.formatting import pct, money_md, unit_value  # type: ignore
     from ui.components import bridge_years_gauge, first_decade_stress  # type: ignore
 
 
@@ -114,7 +114,7 @@ def render(st, results: dict = None) -> None:
     if be and be.get("break_even_value") is not None:
         parts.append(
             f"The lever that moves your plan most: **{be['label']}** of "
-            f"**{be['break_even_value']:,.0f}** would reach your "
+            f"**{unit_value(be['label'], be['break_even_value'], md=True)}** would reach your "
             f"{pct(be.get('target_success_rate', 0.0))} target."
         )
 

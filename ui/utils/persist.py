@@ -51,6 +51,7 @@ _EXTRA_NAMES = ("ms_rate", "ms_barista",
 _VIEW_NAMES = ("main_view", "tax_tab_view")
 _VIEW_SUFFIXES = ("_dollars", "_dollars_mode")
 _APPEARANCE_KEYS = ("theme_mode", "font_choice", "palette_choice")
+_HIDE_AMOUNTS = "hide_amounts"       # utils.privacy.KEY: kept with the display prefs
 _SETUP_KEYS = ("status", "step", "seen", "checkup")
 MAIN_VIEW_DEFAULT = "Retirement plan"
 
@@ -245,6 +246,8 @@ def build_prefs(state: Mapping) -> dict:
     sims = state.get("_n_simulations_saved")
     if isinstance(sims, int) and not isinstance(sims, bool):
         prefs["n_simulations"] = sims
+    if state.get(_HIDE_AMOUNTS) is True:          # only when on: unchanged prefs for everyone else
+        prefs[_HIDE_AMOUNTS] = True
     return prefs
 
 
@@ -465,6 +468,8 @@ def apply_prefs(st, prefs: Any, sim_options: Iterable[int]) -> None:
     if isinstance(sims, int) and not isinstance(sims, bool) and sims in set(sim_options):
         st.session_state["n_simulations"] = sims
         st.session_state["_n_simulations_saved"] = sims
+    if prefs.get(_HIDE_AMOUNTS) is True:
+        st.session_state[_HIDE_AMOUNTS] = True
 
 
 def tab_default(group: str, labels: list, state: Mapping | None = None) -> str | None:

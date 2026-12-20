@@ -248,6 +248,8 @@ def render(st) -> None:
             "whatif_results", "si_comp_customized", "theme_mode",
             "font_choice", "palette_choice", "_appearance_saved", "n_simulations", "_n_simulations_saved", "pinned_scenarios",
             "_anim_epoch",
+            # Hide dollar amounts: a profile switch during a screen share must keep them hidden.
+            "hide_amounts", "hide_amounts_toggle",
             # On-device saving + which version is open: a profile switch must not
             # reload from the browser or bounce the visitor to the welcome screen.
             "_device_store_retpy", "_device_restored", "_device_skip", "remember_device",

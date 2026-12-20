@@ -15,7 +15,7 @@ WHAT IS STORED, AND WHERE (one reader round trip reads all of it)
                                           keeps them, closing the tab erases them
     device   localStorage["retpy"]        the same inputs, written only while
                                           "Remember me" is on; kept after the tab closes
-    prefs    localStorage["retpy-prefs"]  display choices only (theme, font, simulation count)
+    prefs    localStorage["retpy-prefs"]  display choices only (theme, font, simulation count, Hide dollar amounts)
     view     sessionStorage["mcView"]     scroll position and open tabs; written by the
                                           page script, read here (never written here)
     The tab and device copies share one envelope, ``{schema: 1, saved_at, payload}``.

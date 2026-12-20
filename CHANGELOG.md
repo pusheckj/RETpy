@@ -4,6 +4,14 @@ All notable changes to this project will be documented in this file. Format: [Ke
 
 ## [Unreleased]
 
+### Added (Hide dollar amounts, for sharing)
+- New switch at the top of **Settings** (and in the Money check-up's **Your data** box): **Hide dollar amounts**. With it on, every dollar amount on the page reads $•••. Ages, percents, success rates and the shapes of the charts stay. You can share a screenshot or your screen and show what you are trying without showing how much you have.
+- It covers text, the top bar, tiles, tables, number boxes and charts. Money boxes show ••• and still take a new amount. Charts lose their dollar axis labels, and their hover labels show $•••. A small "Amounts hidden" badge sits next to the title while it is on.
+- The real numbers never reach the page: the app replaces them before it sends the page to your browser. Nothing can be un-blurred, and nothing flashes while the page redraws. Your numbers are unchanged and still used.
+- The setting is saved with your theme and font, so a refresh or a new tab keeps it. A profile switch keeps it too.
+- Three places that showed amounts without a "$" now show dollars: the break-even sweep in Sensitivity (and the line about it in "What this means"), and the statement totals check in Spending. Scenario comparison hides money inputs while the setting is on.
+- Code: `ui/utils/privacy.py`; tests: `tests/test_privacy.py`, which also scans the whole planner and check-up for any amount that gets through.
+
 ### Fixed (loading a saved file on iPhone)
 - Loading a saved file now works on iPhone. Before, the Files picker showed "AxiosError: Request failed with status code 400". The server rejected the phone's upload request because the connection was interrupted while the picker was open.
 - Save / Load profile and the Money check-up now read the file in your browser. Only its text goes to the app, over the app's normal connection.

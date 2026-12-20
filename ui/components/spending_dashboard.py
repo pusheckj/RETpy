@@ -1173,7 +1173,9 @@ def render(st, **_kwargs) -> None:
             st.success(f"All {len(checks)} statement totals match what was read, to the cent.")
         elif bad:
             st.error("These statement totals don't match what was read:")
-            st.dataframe(pd.DataFrame(bad), hide_index=True, width="stretch")
+            st.dataframe(pd.DataFrame(bad), hide_index=True, width="stretch",
+                         column_config={c: st.column_config.NumberColumn(format="dollar")
+                                        for c in ("expected", "parsed")})
         st.markdown("**What was left out, and why**")
         out = tx[(tx["month"] >= start) & (tx["month"] <= end)
                  & tx["kind"].isin(["excluded", "transfer", "income"])]

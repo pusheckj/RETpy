@@ -18,6 +18,9 @@ the first time; after that, every `git push` redeploys the app.
   keeps them (and how far they got in the setup) in that browser only, so
   they're back after a reload or an app update; *Settings → Save* downloads
   them to their computer.
+- *Settings → Hide dollar amounts* shows every dollar amount as $••• (ages,
+  percents and chart shapes stay), for sharing a screenshot or a screen. The
+  server replaces the amounts before the page is sent, per visitor.
 - A Spending tab that analyses statements **they upload** (CSV, PDF, optional
   rules JSON). Files are parsed in memory for that session only and never
   saved. The hosted app never reads the server's folders. *Use my actual

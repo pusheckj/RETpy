@@ -200,6 +200,22 @@ Every heavy analysis in `utils/sim_runner.py` (`plan_full_analysis`,
   after those visitors leave. It is never written to disk. It holds no names or account numbers,
   only the numbers and place choices of a plan. A server restart clears it.
 
+## Hide dollar amounts: a hook on the message queue
+
+`utils/privacy.py` wraps `ScriptRunContext.enqueue`. While a visitor's `hide_amounts` setting is
+on, each element is rewritten just before it is sent to that visitor's browser: "$" amounts in
+text become "$•••", money number boxes print no number, money chart axes lose their labels, and
+table cells and dollar columns are masked. Other sessions on the same server are not affected.
+
+- **Write money with a "$".** The mask finds amounts by their "$" (also `\$` and `&#36;`). A raw
+  number with no "$" (a config value, a bare `:,.0f`) gets through. `tests/test_privacy.py` scans
+  the whole planner and check-up for leaks; put new money through `utils.formatting.money`.
+- **Number boxes** count as money unless the label has a "%" or a word like age, years or rate,
+  or the box tops out at 150 or less (`privacy.is_money_box`).
+- **Selectbox options are not masked.** Their text is the widget's value.
+- **A masked Plotly chart gets a new element id.** The browser keeps a figure by id and ignores
+  a new spec under the same id.
+
 ## Two-copy situation: `retirement_sim/` (here) vs. the `retirement_model/` sandbox
 
 This packaged directory is

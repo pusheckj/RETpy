@@ -8,7 +8,7 @@ import pandas as pd
 import streamlit as st_mod  # for session_state access
 
 from retirement_sim import config as cfg
-from utils.formatting import pct, money
+from utils.formatting import pct, money, unit_value
 
 _LIM = cfg.CONTRIBUTION_LIMITS_2026   # the engine's base-year limits (LIMITS_BASE_YEAR)
 
@@ -180,11 +180,11 @@ def _render_break_even(st, base_overrides: dict, target_age: int) -> None:
             )
         else:
             st.success(
-                f"Break-even **{sweep_state['label']}**: **{be_value:,.0f}** "
+                f"Break-even **{sweep_state['label']}**: **{unit_value(sweep_state['label'], be_value, md=True)}** "
                 f"reaches {pct(sweep_state['target_success_rate'])} success."
             )
         chart_df = pd.DataFrame({
-            sweep_state["label"]: sweep_state["values"],
+            sweep_state["label"]: [unit_value(sweep_state["label"], v) for v in sweep_state["values"]],
             "Success rate": [pct(r) for r in sweep_state["success_rates"]],
         })
         st.dataframe(chart_df, width="stretch", hide_index=True)

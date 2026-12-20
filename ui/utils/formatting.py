@@ -91,6 +91,15 @@ def money_md(value: Union[int, float, None], precision: int = 0, shorten: bool =
     return money(value, precision=precision, shorten=shorten).replace("$", "\\$")
 
 
+def unit_value(label: str, value: Union[int, float], md: bool = False) -> str:
+    """A value in its label's unit: dollars when the label has a "$" ("Your 401(k)
+    contribution ($/yr)" -> "$18,500"), else a plain number (an age). ``md`` escapes
+    the "$" for markdown, like ``money_md``."""
+    if "$" in str(label):
+        return money_md(value) if md else money(value)
+    return f"{value:,.0f}"
+
+
 def money_echo(st, value, at_least: float = 10_000) -> None:
     """A small "$320,000" under a money box, which can't show thousands separators
     itself (Streamlit's number_input takes a plain printf format). Large amounts only."""

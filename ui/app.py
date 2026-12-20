@@ -41,6 +41,11 @@ st.set_page_config(
 from utils.widget_guard import install as _install_widget_guard
 _install_widget_guard(st)
 
+# Hide dollar amounts (Settings): every element is masked on its way to the browser when the
+# visitor's setting is on, so screenshots and screen shares show "$•••" (utils/privacy.py).
+from utils.privacy import install as _install_privacy
+_install_privacy()
+
 
 def _inject_css() -> None:
     css_path = UI_DIR / "styles" / "theme.css"
@@ -659,7 +664,10 @@ def _topbar_head(_st):
                                      default=persist.main_view_default(st.session_state),
                                      key="main_view", label_visibility="collapsed")
     title = "Spending" if view == "Spending" else "Retirement planner"
-    title_slot.markdown(f'<span class="mc-topbar-title">{title}</span>', unsafe_allow_html=True)
+    from utils import privacy
+    hidden = ('<span class="mc-amounts-hidden" title="Dollar amounts are hidden. Turn this off in Settings.">'
+              'Amounts hidden</span>' if privacy.is_on(st.session_state) else "")
+    title_slot.markdown(f'<span class="mc-topbar-title">{title}</span>{hidden}', unsafe_allow_html=True)
     return view, control_slots, metrics_slot
 
 
@@ -790,7 +798,9 @@ _install_save_hook()
 
 
 def _privacy_controls(_st) -> None:
-    """Remember me on this device + Forget my data (both versions)."""
+    """Hide dollar amounts + Remember me on this device + Forget my data (both versions)."""
+    from utils import privacy
+    privacy.render_toggle(_st)
     from utils import device_store
     state = st.session_state.get(device_store.STATE_KEY_PREFIX + device_store.DEFAULT_KEY) or {}
     targets = state.get("targets") or {}

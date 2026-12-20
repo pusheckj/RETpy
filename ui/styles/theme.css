@@ -4026,6 +4026,15 @@ section[data-testid="stMain"] [class*="st-key-mc-goal-row-"][class*="st-key-mc-g
 }
 /* -- end Results headline -- */
 
+/* Hide dollar amounts (utils/privacy.py): a small badge beside the title while it is on. */
+.st-key-mc-topbar-head [data-testid="stMarkdownContainer"] p:has(.mc-amounts-hidden) {
+    display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+}
+.mc-amounts-hidden {
+    font-size: 12px; font-weight: 600; line-height: 1.4; white-space: nowrap;
+    color: var(--mc-muted); border: 1px solid currentColor; border-radius: 999px; padding: 2px 10px;
+}
+
 /* ==========================================================================
    Top card layout. The card (.st-key-mc-topbar) holds two keyed rows built by
    app._topbar_head, each a wrapping flex row:
