@@ -8,6 +8,8 @@ All notable changes to this project will be documented in this file. Format: [Ke
 - After you skipped the guided setup or restored a saved session, a rerun that came in before the browser had applied the new values could reset them. The target retirement age went from 60 to 25, the Social Security claim age from 67 to 62, your age from 25 to 18, and the version switch could flip the app to the Money check-up.
 - Cause: values written by the app reached the browser as a separate "set value" message. The browser first drew each input at its default and applied the value one render later, so a request sent in between reported the default.
 - Fix: every number box, slider, switch, radio, dropdown and multi-select now carries its current value as its own default, so it is drawn right the first time. Code: `ui/utils/widget_guard.py`. Streamlit's "default value and Session State API" warning is switched off in `.streamlit/config.toml`, because every widget now has both on purpose.
+- Text boxes (such as the debt names) get the same treatment. Inputs inside a form are left alone, so a form that clears after submit (pin a scenario) still clears.
+- One visible change: when the range or the options of an input change (a slider's maximum drops from 100 to 90, a category list gains an entry), the input now keeps the value it held while that value still fits. Before, it went back to its starting value.
 - Tests: `tests/test_widget_default_race.py` (checks every input in the real app, and replays the early rerun).
 
 ### Added (Hide dollar amounts, for sharing)

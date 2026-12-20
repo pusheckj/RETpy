@@ -28,6 +28,18 @@ skipped when the value is None or does not fit (``_own_default``), and it never 
 the call fail. ``global.disableWidgetStateDuplicationWarning`` (``.streamlit/config.toml``)
 silences the warning Streamlit shows for a default plus a written key.
 
+Two behaviours follow from this, both on purpose:
+
+- The guard reads the session value BEFORE the widget registers. When a widget's
+  ``min_value`` / ``max_value`` / ``step`` / options change between runs, Streamlit used to
+  reset it to the caller's default (a slider whose max fell from 100 to 90 went back to its
+  start). Now it keeps the value it held, as long as that value still fits (a value that
+  no longer fits is moved by the fitter, or skipped here and Streamlit resets it as before).
+  A pills row whose categories change keeps the old pick while it is still on offer.
+- Widgets inside ``st.form`` are left alone. A form sends its values only on submit, so the
+  race does not reach them, and ``clear_on_submit`` clears a widget to ITS DEFAULT: with the
+  held value as the default it would never clear (the "pin a scenario" name box relies on it).
+
 A number box that had to move a saved value says so in a short caption under it
 ("Your saved value 400,000 is outside 0 to 250,000, so 250,000 is used."), as the
 slider helper does (``utils/slider_input.py``), never silently. The caption stays
@@ -239,7 +251,7 @@ def _own_number_input(args, kwargs, value):
         return None                                              # Streamlit would refuse this call
     kind = "float" if all_float else "int"                       # no bound at all: a float box
     v = _cast(value, kind)
-    if v is None or not _inside(v, lo, hi):
+    if v is None or v != value or not _inside(v, lo, hi):        # v != value: the cast would change it
         return None
     return _put(args, kwargs, 3, "value", v)
 
@@ -267,7 +279,7 @@ def _own_slider(args, kwargs, value):
             return None                                          # mixed types: Streamlit would refuse
         kind = "float" if any(_is_float(r) for r in refs) else "int"
         out = [_cast(p, kind) for p in parts]
-        if any(p is None or not _inside(p, lo, hi) for p in out):
+        if any(c is None or c != p or not _inside(c, lo, hi) for c, p in zip(out, parts)):
             return None
     if pair and out[0] > out[1]:
         return None
@@ -279,6 +291,17 @@ def _own_toggle(args, kwargs, value):
     if not isinstance(value, (bool, np.bool_)):
         return None
     return _put(args, kwargs, 1, "value", bool(value))
+
+
+def _own_text(args, kwargs, value):
+    """text_input / text_area: ``value=`` is the held string (explicit ``value=None`` stays empty)."""
+    given, caller_value = _param(args, kwargs, 1, "value")
+    if not isinstance(value, str) or (given and caller_value is None):
+        return None
+    max_chars = _arg(args, kwargs, 2, "max_chars")
+    if max_chars is not None and len(value) > max_chars:
+        return None
+    return _put(args, kwargs, 1, "value", value)
 
 
 def _raw_options(args, kwargs):
@@ -354,6 +377,8 @@ _OWN_DEFAULT = {
     "slider": _own_slider,
     "toggle": _own_toggle,
     "checkbox": _own_toggle,
+    "text_input": _own_text,
+    "text_area": _own_text,
     "radio": _own_single_choice,
     "selectbox": _own_single_choice,
     "multiselect": _own_multiselect,
@@ -385,6 +410,8 @@ _FITTERS = {
     "multiselect": lambda st, a, k: _fit_choice(st, a, k, several=True),
     "toggle": lambda st, a, k: None,                             # nothing to fit; only the own default
     "checkbox": lambda st, a, k: None,
+    "text_input": lambda st, a, k: None,
+    "text_area": lambda st, a, k: None,
 }
 
 
@@ -400,11 +427,18 @@ def _say(st, say, args, kwargs, out):
     return out
 
 
-def _with_own_default(st, name, args, kwargs):
-    """``(args, kwargs)`` after the widget's own default was set from its session-state value."""
+def _in_form(dg) -> bool:
+    from streamlit.elements.lib.form_utils import is_in_form
+    return is_in_form(dg)
+
+
+def _with_own_default(st, name, args, kwargs, dg):
+    """``(args, kwargs)`` after the widget's own default was set from its session-state value.
+    ``dg``: where the widget draws (None: the page itself).
+    A widget inside a form is left as the caller wrote it."""
     try:
         key = kwargs.get("key")
-        if key is not None and key in st.session_state:
+        if key is not None and key in st.session_state and not _in_form(st._main if dg is None else dg):
             return _own_default(name, args, kwargs, st.session_state[key])
     except Exception:                                            # never the crash: use the caller's arguments
         pass
@@ -422,7 +456,7 @@ def _wrap(st, original, fit, name, method=False, notes=False):
                 fit(st, args, kwargs)
             except Exception:                                    # a guard must never be the crash
                 pass
-            args, kwargs = _with_own_default(st, name, args, kwargs)
+            args, kwargs = _with_own_default(st, name, args, kwargs, self)
             out = original(self, *args, **kwargs)
             return _say(st, self, args, kwargs, out) if notes else out
     else:
@@ -432,7 +466,7 @@ def _wrap(st, original, fit, name, method=False, notes=False):
                 fit(st, args, kwargs)
             except Exception:
                 pass
-            args, kwargs = _with_own_default(st, name, args, kwargs)
+            args, kwargs = _with_own_default(st, name, args, kwargs, None)
             out = original(*args, **kwargs)
             return _say(st, st, args, kwargs, out) if notes else out
     setattr(guarded, _MARK, True)

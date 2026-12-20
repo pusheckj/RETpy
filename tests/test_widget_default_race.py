@@ -58,12 +58,15 @@ def skipped_planner():
         mp.undo()
 
 
-def _keyed(at):
-    """(kind, widget) for every keyed widget the guard covers whose key is in session state."""
+_BASIC = ("number_input", "slider", "toggle", "radio", "selectbox", "multiselect")
+_ALL = _BASIC + ("text_input", "text_area", "checkbox", "select_slider", "button_group")
+
+
+def _keyed(at, kinds=_BASIC):
+    """(kind, widget) for every keyed widget of these kinds whose key is in session state."""
     ss = at.session_state
-    for kind, coll in (("number_input", at.number_input), ("slider", at.slider), ("toggle", at.toggle),
-                       ("radio", at.radio), ("selectbox", at.selectbox), ("multiselect", at.multiselect)):
-        for w in coll:
+    for kind in kinds:
+        for w in getattr(at, kind) if kind != "button_group" else at.get("button_group"):
             if w.key and w.key in ss:
                 yield kind, w
 
@@ -76,13 +79,19 @@ def _default_and_value(kind, w):
     if kind == "slider":
         v = w.value
         return list(p.default), list(v) if isinstance(v, (list, tuple)) else [v]
-    if kind == "toggle":
+    if kind in ("toggle", "checkbox", "text_input", "text_area"):
         return p.default, w.value
     if kind == "radio":
         return p.default, w.index
     if kind == "selectbox":
         return (p.default if p.HasField("default") else None), w.index
-    return list(p.default), w.indices
+    if kind == "multiselect":
+        return list(p.default), w.indices
+    if kind == "select_slider":
+        v = w.value
+        held = v if isinstance(v, (list, tuple)) else [v]
+        return list(p.default), [float(w.options.index(w.format_func(x))) for x in held]
+    return list(p.default), list(w.indices)                          # pills / segmented control
 
 
 # --------------------------------------------------------------------------
@@ -91,12 +100,15 @@ def _default_and_value(kind, w):
 
 def test_every_keyed_widget_carries_its_value_as_its_own_default(skipped_planner):
     bad, total = [], 0
-    for kind, w in _keyed(skipped_planner):
+    seen = set()
+    for kind, w in _keyed(skipped_planner, _ALL):
         total += 1
+        seen.add(kind)
         default, value = _default_and_value(kind, w)
         if default != pytest.approx(value) if isinstance(value, float) else default != value:
             bad.append((kind, w.key, default, value))
     assert total > 100, f"the probe saw only {total} keyed widgets"
+    assert {"text_input", "button_group"} <= seen, seen            # main_view and the debt names are covered
     assert not bad, f"{len(bad)} of {total} widgets mount with a default that is not their value: {bad[:12]}"
 
 
@@ -136,7 +148,7 @@ def _replay_defaults(mp, at, leave=()):
     for cls, build in ((et.Radio, radio), (et.Selectbox, selectbox), (et.Multiselect, multiselect)):
         stale(cls, build, cls.__dict__["_widget_state"])
     n = 0
-    for kind, w in _keyed(at):
+    for kind, w in _keyed(at, _BASIC + ("text_input", "text_area", "checkbox")):
         if w.key in leave:
             continue
         n += 1
@@ -146,7 +158,7 @@ def _replay_defaults(mp, at, leave=()):
         elif kind == "slider":
             d = list(p.default)
             w.set_value(d[0] if len(d) == 1 else tuple(d))
-        elif kind == "toggle":
+        elif kind in ("toggle", "checkbox", "text_input", "text_area"):
             w.set_value(p.default)
         else:
             w._replay = True
@@ -419,9 +431,38 @@ class TestSelectSlider:
         assert "value" not in _own("select_slider", ("L", self.OPTIONS), {"key": "k"}, None)[1]
 
 
+class TestText:
+    @pytest.mark.parametrize("name", ["text_input", "text_area"])
+    def test_value_positional_and_keyword(self, name):
+        args, kw = _own(name, ("L", "old"), {"key": "k"}, "Car loan")
+        assert args == ("L", "Car loan") and "value" not in kw
+        _, kw = _own(name, ("L",), {"key": "k"}, "Car loan")
+        assert kw["value"] == "Car loan"
+
+    @pytest.mark.parametrize("name", ["text_input", "text_area"])
+    def test_an_empty_string_is_a_value(self, name):
+        assert _own(name, ("L", "old"), {"key": "k"}, "")[0] == ("L", "")
+
+    @pytest.mark.parametrize("name", ["text_input", "text_area"])
+    def test_skips(self, name):
+        assert "value" not in _own(name, ("L",), {"key": "k"}, None)[1]
+        assert "value" not in _own(name, ("L",), {"key": "k"}, 5)[1]                     # not a string
+        assert _own(name, ("L",), {"key": "k", "value": None}, "x")[1]["value"] is None  # may be empty
+        assert "value" not in _own(name, ("L",), {"key": "k", "max_chars": 3}, "abcd")[1]
+        assert _own(name, ("L",), {"key": "k", "max_chars": 4}, "abcd")[1]["value"] == "abcd"
+        assert "value" not in _own(name, ("L", "", 3), {"key": "k"}, "abcd")[1]          # positional max_chars
+
+
+def test_a_held_value_the_cast_would_change_is_skipped():
+    assert "value" not in _own("number_input", ("N",), {"key": "n", "max_value": 10}, 2.5)[1]
+    assert "value" not in _own("slider", ("S",), {"key": "s"}, 2.5)[1]
+    assert "value" not in _own("slider", ("S",), {"key": "s"}, (1.5, 2))[1]
+    assert _own("number_input", ("N",), {"key": "n", "max_value": 10}, 2.0)[1]["value"] == 2
+
+
 def test_unknown_widget_is_untouched():
     args, kw = ("L",), {"key": "k"}
-    assert wg._own_default("text_input", args, kw, "x") == (args, kw)
+    assert wg._own_default("date_input", args, kw, "x") == (args, kw)
 
 
 def test_the_callers_arguments_are_not_changed_in_place():
@@ -507,6 +548,7 @@ def test_a_written_key_shows_no_session_state_api_warning(monkeypatch):
     from streamlit.elements.lib import policies
     from streamlit.testing.v1 import AppTest
     monkeypatch.chdir(_ROOT)
+    config.get_config_options(force_reparse=True)                # read the file from the repo root
     monkeypatch.setattr(policies, "_shown_default_value_warning", False)
     monkeypatch.syspath_prepend(_UI)
     assert config.get_option("global.disableWidgetStateDuplicationWarning") is True
@@ -524,3 +566,64 @@ def test_a_written_key_shows_no_session_state_api_warning(monkeypatch):
     assert not at.exception, at.exception
     assert not [w for w in at.warning if "Session State API" in w.value]
     assert at.slider[0].proto.default == [63] and at.toggle[0].proto.default is True
+
+
+# --------------------------------------------------------------------------
+# A held value survives a change of range or options; a form is left alone
+# --------------------------------------------------------------------------
+
+def _range_script():
+    import streamlit as st
+    from utils import widget_guard
+    widget_guard.install(st)
+    st.slider("S", 0, st.session_state.get("hi", 100), key="s")
+    st.selectbox("B", st.session_state.get("opts", ["a", "b"]), key="b")
+    st.pills("P", st.session_state.get("opts", ["a", "b"]), key="p")
+
+
+def test_a_held_value_is_kept_when_the_range_or_the_options_change(monkeypatch):
+    """Streamlit resets a widget to the caller's default when min/max/options change. The guard
+    reads the session value first, so the widget now keeps what it held while that still fits."""
+    from streamlit.testing.v1 import AppTest
+    monkeypatch.syspath_prepend(_UI)
+    at = AppTest.from_function(_range_script, default_timeout=60)
+    at.session_state["s"], at.session_state["b"], at.session_state["p"] = 50, "b", "b"
+    at.run()
+    assert not at.exception, at.exception
+    at.session_state["hi"], at.session_state["opts"] = 90, ["a", "b", "c"]
+    at.run()
+    assert not at.exception, at.exception
+    assert at.slider[0].value == 50 and at.slider[0].proto.default == [50]
+    assert at.selectbox[0].value == "b" and at.selectbox[0].proto.default == 1
+    assert list(at.get("button_group")[0].proto.default) == [1]
+    at.session_state["hi"], at.session_state["opts"] = 40, ["x", "y"]       # no longer fits
+    at.run()
+    assert not at.exception, at.exception
+    assert at.slider[0].value == 40                                          # moved into range by the fitter
+    assert at.selectbox[0].value == "x" and at.selectbox[0].proto.default == 0
+
+
+def _form_script():
+    import streamlit as st
+    from utils import widget_guard
+    widget_guard.install(st)
+    with st.form("f", clear_on_submit=True):
+        cols = st.columns(2)
+        with cols[0]:
+            st.text_input("Name", value="Scenario 2", key="name")
+        st.number_input("N", 0, 10, 3, key="n")
+        st.form_submit_button("Pin")
+    st.text_input("Outside", value="x", key="out")
+
+
+def test_widgets_inside_a_form_keep_the_callers_default(monkeypatch):
+    from streamlit.testing.v1 import AppTest
+    monkeypatch.syspath_prepend(_UI)
+    at = AppTest.from_function(_form_script, default_timeout=60)
+    at.session_state["name"], at.session_state["n"], at.session_state["out"] = "Scenario 1", 7, "typed"
+    at.run()
+    assert not at.exception, at.exception
+    by_key = {w.key: w for w in list(at.text_input) + list(at.number_input)}
+    assert by_key["name"].proto.default == "Scenario 2"          # clear_on_submit clears to this
+    assert by_key["n"].proto.default == 3
+    assert by_key["out"].proto.default == "typed"                # outside a form: the held value
