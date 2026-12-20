@@ -4,6 +4,12 @@ All notable changes to this project will be documented in this file. Format: [Ke
 
 ## [Unreleased]
 
+### Fixed (inputs jumping to their lowest value after Skip or a restore)
+- After you skipped the guided setup or restored a saved session, a rerun that came in before the browser had applied the new values could reset them. The target retirement age went from 60 to 25, the Social Security claim age from 67 to 62, your age from 25 to 18, and the version switch could flip the app to the Money check-up.
+- Cause: values written by the app reached the browser as a separate "set value" message. The browser first drew each input at its default and applied the value one render later, so a request sent in between reported the default.
+- Fix: every number box, slider, switch, radio, dropdown and multi-select now carries its current value as its own default, so it is drawn right the first time. Code: `ui/utils/widget_guard.py`. Streamlit's "default value and Session State API" warning is switched off in `.streamlit/config.toml`, because every widget now has both on purpose.
+- Tests: `tests/test_widget_default_race.py` (checks every input in the real app, and replays the early rerun).
+
 ### Added (Hide dollar amounts, for sharing)
 - New switch at the top of **Settings** (and in the Money check-up's **Your data** box): **Hide dollar amounts**. With it on, every dollar amount on the page reads $•••. Ages, percents, success rates and the shapes of the charts stay. You can share a screenshot or your screen and show what you are trying without showing how much you have.
 - It covers text, the top bar, tiles, tables, number boxes and charts. Money boxes show ••• and still take a new amount. Charts lose their dollar axis labels, and their hover labels show $•••. A small "Amounts hidden" badge sits next to the title while it is on.

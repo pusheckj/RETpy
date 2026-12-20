@@ -397,21 +397,24 @@ def _tab_payload(**over):
     return payload
 
 
-def _reset_state_warning(monkeypatch):
-    """Streamlit shows its "default value and Session State API" warning once per server process.
-    Make it show again, so a test sees it whatever ran before."""
-    from streamlit.elements.lib import policies
-    monkeypatch.setattr(policies, "_shown_default_value_warning", False)
-
-
-def _state_warnings(at):
-    return [w.value for w in at.warning if "Session State API" in w.value]
+def mounts_as_held(widget):
+    """True when the widget's OWN default (what the browser mounts with, before it applies any
+    ``set_value``) is the value the code holds. Widgets whose key is written through session
+    state carry that value as their default (``utils/widget_guard.py``). Without it a rerun
+    request sent before ``set_value`` lands reports the proto default and the server adopts it."""
+    p, kind = widget.proto, widget.type
+    if kind in ("radio", "selectbox"):
+        return (kind == "radio" or p.HasField("default")) and p.default == widget.index
+    if kind == "multiselect":
+        return list(p.default) == list(widget.indices)
+    if kind == "slider":
+        v = widget.value
+        return list(p.default) == (list(v) if isinstance(v, (list, tuple)) else [v])
+    return p.default == widget.value                       # toggle, number_input
 
 
 def _at(monkeypatch, store, profile_env=None, hosted=True):
     from streamlit.testing.v1 import AppTest, element_tree as et
-    _reset_state_warning(monkeypatch)
-
     def indices(self):      # AppTest cannot rerun a page that holds a segmented control; teach it
         values = [self.value] if isinstance(self.value, str) else self.value
         return [self.options.index(self.format_func(v)) for v in values]
@@ -738,10 +741,6 @@ else:
 
 
 class TestRestoredValuesShowInTheBrowser:
-    @pytest.fixture(autouse=True)
-    def _warning_visible(self, monkeypatch):
-        _reset_state_warning(monkeypatch)
-
     def _lazy_app(self):
         from streamlit.testing.v1 import AppTest
         at = AppTest.from_string(_LAZY_SCRIPT.format(ui=_UI, root=_ROOT), default_timeout=60)
@@ -756,6 +755,7 @@ class TestRestoredValuesShowInTheBrowser:
         assert at.radio[0].value == shown(at.radio[0]) == "Future $"
         assert at.selectbox[0].value == shown(at.selectbox[0]) == "Female"
         assert at.multiselect[0].value == shown(at.multiselect[0]) == ["b", "c"]
+        assert all(mounts_as_held(w) for w in (at.radio[0], at.selectbox[0], at.multiselect[0]))
         slider = at.slider[0]                                  # what-if inputs (slider with a typed box)
         assert slider.value == 30 and list(slider.proto.value) == [30] and slider.proto.set_value
         assert at.number_input[0].value == 30
@@ -764,8 +764,10 @@ class TestRestoredValuesShowInTheBrowser:
         at = self._lazy_app()
         at.button[0].click().run()                                    # "again": a rerun, nothing edited
         assert at.radio[0].value == shown(at.radio[0]) == "Future $"
+        assert mounts_as_held(at.radio[0])
         at.radio[0].set_value("Today's $").run()
         assert at.radio[0].value == shown(at.radio[0]) == "Today's $"
+        assert mounts_as_held(at.radio[0])
         at.button[0].click().run()
         assert at.radio[0].value == "Today's $"                       # not overwritten by the restored value
         assert at.selectbox[0].value == shown(at.selectbox[0]) == "Female"
@@ -801,7 +803,7 @@ def test_the_income_tile_radio_shows_future_dollars_after_a_restore(monkeypatch)
                              lambda a: [r for r in a.radio if r.key == "income_over_time_main_dollars_mode"])
     assert radios, "the income tile did not draw its radio"
     assert radios[0].value == shown(radios[0]) == "Future $"
-    assert not _state_warnings(at)
+    assert mounts_as_held(radios[0])
 
 
 def test_the_life_expectancy_tile_inputs_show_the_restored_values(monkeypatch):
@@ -818,12 +820,17 @@ def test_the_life_expectancy_tile_inputs_show_the_restored_values(monkeypatch):
     assert sex and conds, "the life expectancy tile did not draw"
     assert sex[0].value == shown(sex[0]) == "Female"
     assert conds[0].value == shown(conds[0]) == [cond]
-    assert not _state_warnings(at)
+    assert mounts_as_held(sex[0]) and mounts_as_held(conds[0])
 
 
-def test_the_whatif_tile_shows_restored_levers_without_a_streamlit_warning(monkeypatch):
+def _whatif_widgets(at):
+    return [w for coll in (at.toggle, at.number_input, at.slider, at.selectbox, at.radio)
+            for w in coll if w.key and w.key.startswith("wifc_")]
+
+
+def test_the_whatif_tile_mounts_with_the_restored_levers_as_its_defaults(monkeypatch):
     """The what-if levers are saved even when they equal their defaults. Assigning them again
-    before the tile draws must not trip Streamlit's "default value and Session State API" warning."""
+    before the tile draws must leave each widget with its held value as its own default."""
     from components.whatif_retirement_curve import _SCENARIOS
     tab = _ready_planner_tab(extra={"wifc_ss": True, "wifc_savings": 0, "wifc_stock": 80.0,
                                     "wifc_scenario": _SCENARIOS[-1]})
@@ -832,20 +839,20 @@ def test_the_whatif_tile_shows_restored_levers_without_a_streamlit_warning(monke
     assert not at.exception
     drawn = _draw_lazy_tile(at, "_lz_whatif", lambda a: [t for t in a.toggle if t.key == "wifc_ss"])
     assert drawn, "the what-if tile did not draw"
-    assert not _state_warnings(at)
+    assert all(mounts_as_held(w) for w in _whatif_widgets(at))
     again = _draw_lazy_tile(at, "_lz_whatif", lambda a: [t for t in a.toggle if t.key == "wifc_ss"])
-    assert again and not _state_warnings(at)
+    assert again and all(mounts_as_held(w) for w in _whatif_widgets(at))
     box = [w for w in at.selectbox if w.key == "wifc_scenario"][0]
     assert box.value == _SCENARIOS[-1] and shown(box) == box.format_func(_SCENARIOS[-1])
 
 
-def test_a_non_default_whatif_value_also_shows_without_a_warning(monkeypatch):
+def test_a_non_default_whatif_value_also_mounts_as_held(monkeypatch):
     tab = _ready_planner_tab(extra={"wifc_savings": 5000, "wifc_ss": False})
     at = _at(monkeypatch, _ready_store(tab=tab))
     at.run()
     assert not at.exception
     _draw_lazy_tile(at, "_lz_whatif", lambda a: [t for t in a.toggle if t.key == "wifc_ss"])
-    assert not _state_warnings(at)
+    assert all(mounts_as_held(w) for w in _whatif_widgets(at))
     assert [n for n in at.number_input if n.key == "wifc_savings"][0].value == 5000
     assert [t for t in at.toggle if t.key == "wifc_ss"][0].value is False
 
@@ -867,7 +874,7 @@ def test_a_choice_made_in_the_session_survives_its_tile_closing_and_opening_agai
     at.run()
     radio = [r for r in at.radio if r.key == key]
     assert radio and radio[0].value == shown(radio[0]) == "Future $"
-    assert not _state_warnings(at)
+    assert mounts_as_held(radio[0])
 
 
 _CLOSE_REOPEN_SCRIPT = """

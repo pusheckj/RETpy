@@ -54,11 +54,13 @@ def ensure_default(st, key: str, default):
     """Seed ``st.session_state[key]`` with ``default`` if not already set.
 
     Use BEFORE rendering a widget whose ``key=`` you also want to manage via
-    the Session State API. Streamlit raises an error if a widget is
+    the Session State API. Streamlit only WARNS when a widget is
     constructed with a ``value=`` default AND its session_state key has been
-    set programmatically — so widgets that rely on session_state-driven
-    initialization (via ``sync_widgets_from_overrides``) must omit ``value=``
-    and call ``ensure_default`` to seed the initial value.
+    set programmatically (the warning is off in ``.streamlit/config.toml``). Widgets that
+    rely on session_state-driven initialization (via ``sync_widgets_from_overrides``)
+    can omit ``value=`` and call ``ensure_default`` to seed the initial value.
+    ``utils.widget_guard`` then gives each such widget that value as its own default,
+    so the browser mounts it already showing the right value.
 
     Args:
         st: the Streamlit module (or a mock).

@@ -13,3 +13,9 @@ maxUploadSize = 25
 
 [browser]
 gatherUsageStats = false
+
+[global]
+# Widget keys are written through st.session_state (profile load, guided setup) and
+# utils/widget_guard.py also gives every such widget that value as its own default.
+# Streamlit would warn about each default-plus-written-key pair.
+disableWidgetStateDuplicationWarning = true

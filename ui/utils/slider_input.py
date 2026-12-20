@@ -13,8 +13,11 @@ Seams (see the module tests in tests/test_slider_input.py):
   ``key + "__moved"`` is a flag, set by the slider's callback and cleared at the next draw.
 - Both widgets use ``on_change`` callbacks. A callback runs BEFORE the next
   draw, so the other widget is already updated when the page redraws (no lag of
-  one rerun, and no "created with a default value but also had its value set
-  via the Session State API" warning: the slider never gets ``value=``).
+  one rerun). The slider gets ``value=`` only on its first draw; later draws
+  carry no default of their own and ``utils.widget_guard`` supplies the session
+  value as the widget's default (so the browser mounts it right). The "created
+  with a default value but also had its value set via the Session State API"
+  warning is switched off in ``.streamlit/config.toml``.
 - When the slider's key changes from OUTSIDE (a profile or preset load, the
   guided setup handing over, a reset), ``__seen`` no longer matches it, so the
   box re-seeds itself on the next draw. ``utils.widget_sync`` also clears the

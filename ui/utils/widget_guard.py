@@ -13,6 +13,21 @@ widget's own key in ``st.session_state`` and, only when the value does not fit,
 moves it to the nearest value that does (numbers) or to the widget's default
 choice (options). A value that fits is never touched. Nothing else changes.
 
+Second job: a widget whose key is in session state gets that value as its OWN
+default (``value=`` / ``index=`` / ``default=``). Code writes widget keys
+(``widget_sync``, ``coerce.ensure_default``) right before a widget first draws, and
+Streamlit sends such a value to the browser as a one-shot ``set_value``. The browser
+mounts the widget with the proto default (a slider's minimum, a radio's first option)
+and applies ``set_value`` a render later, or never when the writing run was replaced.
+A rerun request in that gap reports the default, and the server adopts it: a target
+age of 60 became 25, the version switch flipped to the check-up. With the real value
+as the default, the mounted widget already shows it, so a request in the gap is right.
+The widget id does not depend on ``value=`` / ``index=`` / ``default=`` when a key is
+given (Streamlit's ``key_as_main_identity``), so nothing remounts. The injection is
+skipped when the value is None or does not fit (``_own_default``), and it never makes
+the call fail. ``global.disableWidgetStateDuplicationWarning`` (``.streamlit/config.toml``)
+silences the warning Streamlit shows for a default plus a written key.
+
 A number box that had to move a saved value says so in a short caption under it
 ("Your saved value 400,000 is outside 0 to 250,000, so 250,000 is used."), as the
 slider helper does (``utils/slider_input.py``), never silently. The caption stays
@@ -23,6 +38,9 @@ from __future__ import annotations
 
 import functools
 import math
+import numbers
+
+import numpy as np
 
 _MARK = "_widget_guard_installed"
 NOTES = "_guard_notes"          # widget key -> (value it held, value now, lo, hi)
@@ -165,6 +183,196 @@ def _fit_choice(st, args, kwargs, index_pos=None, several=False) -> None:
         del ss[key]
 
 
+# --------------------------------------------------------------------------
+# The widget's own default
+# --------------------------------------------------------------------------
+
+def _param(args, kwargs, pos, name):
+    """``(given, value)`` for a widget parameter passed by position (label is 0) or by name."""
+    if name in kwargs:
+        return True, kwargs[name]
+    if len(args) > pos:
+        return True, args[pos]
+    return False, None
+
+
+def _put(args, kwargs, pos, name, value):
+    """Copies of ``args`` / ``kwargs`` with the parameter set to ``value``: inside ``args``
+    when the caller gave it by position, else by name. Never both."""
+    args, kwargs = list(args), dict(kwargs)
+    if name not in kwargs and pos is not None and len(args) > pos:
+        args[pos] = value
+    else:
+        kwargs[name] = value
+    return tuple(args), kwargs
+
+
+def _is_int(v) -> bool:
+    return isinstance(v, numbers.Integral) and not isinstance(v, bool)
+
+
+def _is_float(v) -> bool:
+    return isinstance(v, float)
+
+
+def _cast(v, kind):
+    """``v`` as the int or float type Streamlit infers, else None (not a finite number)."""
+    if not _is_number(v) or not math.isfinite(v):
+        return None
+    return float(v) if kind == "float" else int(round(v))
+
+
+def _inside(v, lo, hi) -> bool:
+    return (lo is None or v >= lo) and (hi is None or v <= hi) and abs(v) <= _JS_MAX
+
+
+def _own_number_input(args, kwargs, value):
+    given, caller_value = _param(args, kwargs, 3, "value")
+    if given and caller_value is None:
+        return None                                              # an empty box is allowed
+    lo, hi = _arg(args, kwargs, 1, "min_value"), _arg(args, kwargs, 2, "max_value")
+    step = _arg(args, kwargs, 4, "step")
+    refs = [lo, hi, step] + ([caller_value] if given and caller_value != "min" else [])
+    all_int = all(r is None or _is_int(r) for r in refs)
+    all_float = all(r is None or _is_float(r) for r in refs)
+    if not all_int and not all_float:
+        return None                                              # Streamlit would refuse this call
+    kind = "float" if all_float else "int"                       # no bound at all: a float box
+    v = _cast(value, kind)
+    if v is None or not _inside(v, lo, hi):
+        return None
+    return _put(args, kwargs, 3, "value", v)
+
+
+def _own_slider(args, kwargs, value):
+    lo, hi = _arg(args, kwargs, 1, "min_value"), _arg(args, kwargs, 2, "max_value")
+    start = _arg(args, kwargs, 3, "value")
+    step = _arg(args, kwargs, 4, "step")
+    pair = isinstance(value, (list, tuple))
+    parts = list(value) if pair else [value]
+    if pair and len(parts) != 2:
+        return None
+    refs = [r for r in (lo, hi, step) if r is not None]
+    if isinstance(start, (list, tuple)):
+        refs += [r for r in start if r is not None]
+    elif start is not None:
+        refs.append(start)
+    if any(not _is_number(r) for r in refs):                     # dates and times: pass the value on, unchanged
+        ref = next((r for r in (lo, hi) if r is not None), None)
+        if ref is None or any(type(p) is not type(ref) for p in parts):
+            return None
+        out = parts
+    else:
+        if any(_is_float(r) for r in refs) and any(_is_int(r) for r in refs):
+            return None                                          # mixed types: Streamlit would refuse
+        kind = "float" if any(_is_float(r) for r in refs) else "int"
+        out = [_cast(p, kind) for p in parts]
+        if any(p is None or not _inside(p, lo, hi) for p in out):
+            return None
+    if pair and out[0] > out[1]:
+        return None
+    new = (tuple(out) if isinstance(value, tuple) else out) if pair else out[0]
+    return _put(args, kwargs, 3, "value", new)
+
+
+def _own_toggle(args, kwargs, value):
+    if not isinstance(value, (bool, np.bool_)):
+        return None
+    return _put(args, kwargs, 1, "value", bool(value))
+
+
+def _raw_options(args, kwargs):
+    """The caller's options as a list, only for a type that is safe to read twice."""
+    raw = _arg(args, kwargs, 1, "options", None)
+    return list(raw) if isinstance(raw, (list, tuple, range, dict)) else None
+
+
+def _index_of(options, value):
+    for i, o in enumerate(options):
+        try:
+            if bool(o == value):
+                return i
+        except Exception:
+            continue
+    return None
+
+
+def _own_single_choice(args, kwargs, value):
+    """radio / selectbox: ``index=`` is the position of the held value in the raw options."""
+    given, caller_index = _param(args, kwargs, 2, "index")
+    options = _raw_options(args, kwargs)
+    if (given and caller_index is None) or options is None or kwargs.get("accept_new_options"):
+        return None
+    index = _index_of(options, value)
+    return None if index is None else _put(args, kwargs, 2, "index", index)
+
+
+def _own_multiselect(args, kwargs, value):
+    options = _raw_options(args, kwargs)
+    if options is None or not isinstance(value, (list, tuple)):
+        return None
+    limit = kwargs.get("max_selections")
+    if limit is not None and len(value) > limit:
+        return None
+    if any(_index_of(options, v) is None for v in value):
+        return None
+    return _put(args, kwargs, 2, "default", list(value))
+
+
+def _own_pills(args, kwargs, value):
+    """pills / segmented_control: ``default=`` is keyword only."""
+    options = _raw_options(args, kwargs)
+    if options is None:
+        return None
+    if kwargs.get("selection_mode", "single") == "multi":
+        if not isinstance(value, (list, tuple)) or any(_index_of(options, v) is None for v in value):
+            return None
+        limit = kwargs.get("max_selections")
+        if limit is not None and len(value) > limit:
+            return None
+        return _put(args, kwargs, None, "default", list(value))
+    if isinstance(value, (list, tuple)) or _index_of(options, value) is None:
+        return None
+    return _put(args, kwargs, None, "default", value)
+
+
+def _own_select_slider(args, kwargs, value):
+    options = _raw_options(args, kwargs)
+    if options is None:
+        return None
+    pair = isinstance(value, (list, tuple))
+    held = list(value) if pair else [value]
+    if pair and len(held) != 2:
+        return None
+    if any(_index_of(options, v) is None for v in held):
+        return None
+    return _put(args, kwargs, 2, "value", value)
+
+
+_OWN_DEFAULT = {
+    "number_input": _own_number_input,
+    "slider": _own_slider,
+    "toggle": _own_toggle,
+    "checkbox": _own_toggle,
+    "radio": _own_single_choice,
+    "selectbox": _own_single_choice,
+    "multiselect": _own_multiselect,
+    "pills": _own_pills,
+    "segmented_control": _own_pills,
+    "select_slider": _own_select_slider,
+}
+
+
+def _own_default(name, args, kwargs, value):
+    """``(args, kwargs)`` for widget ``name`` with its default set to the session-state
+    ``value`` it already holds. Returns the caller's own arguments when there is nothing
+    safe to set (value None, not one of the options, the wrong type, ...)."""
+    if value is None or name not in _OWN_DEFAULT:
+        return args, kwargs
+    out = _OWN_DEFAULT[name](args, kwargs, value)
+    return (args, kwargs) if out is None else out
+
+
 # widget name -> how to fit its state (positions: label is 0)
 _FITTERS = {
     "number_input": lambda st, a, k: _fit_numeric(st, a, k),
@@ -175,6 +383,8 @@ _FITTERS = {
     "segmented_control": lambda st, a, k: _fit_choice(st, a, k, several=True),
     "pills": lambda st, a, k: _fit_choice(st, a, k, several=True),
     "multiselect": lambda st, a, k: _fit_choice(st, a, k, several=True),
+    "toggle": lambda st, a, k: None,                             # nothing to fit; only the own default
+    "checkbox": lambda st, a, k: None,
 }
 
 
@@ -190,8 +400,20 @@ def _say(st, say, args, kwargs, out):
     return out
 
 
-def _wrap(st, original, fit, method=False, notes=False):
-    """``original`` with ``fit`` run first. ``method``: a DeltaGenerator method (it gets ``self``).
+def _with_own_default(st, name, args, kwargs):
+    """``(args, kwargs)`` after the widget's own default was set from its session-state value."""
+    try:
+        key = kwargs.get("key")
+        if key is not None and key in st.session_state:
+            return _own_default(name, args, kwargs, st.session_state[key])
+    except Exception:                                            # never the crash: use the caller's arguments
+        pass
+    return args, kwargs
+
+
+def _wrap(st, original, fit, name, method=False, notes=False):
+    """``original`` with ``fit`` run first, then the widget's own default set from its state.
+    ``name``: the widget's name. ``method``: a DeltaGenerator method (it gets ``self``).
     ``notes``: caption a value the fit had to move (number boxes)."""
     if method:
         @functools.wraps(original)
@@ -200,6 +422,7 @@ def _wrap(st, original, fit, method=False, notes=False):
                 fit(st, args, kwargs)
             except Exception:                                    # a guard must never be the crash
                 pass
+            args, kwargs = _with_own_default(st, name, args, kwargs)
             out = original(self, *args, **kwargs)
             return _say(st, self, args, kwargs, out) if notes else out
     else:
@@ -209,6 +432,7 @@ def _wrap(st, original, fit, method=False, notes=False):
                 fit(st, args, kwargs)
             except Exception:
                 pass
+            args, kwargs = _with_own_default(st, name, args, kwargs)
             out = original(*args, **kwargs)
             return _say(st, st, args, kwargs, out) if notes else out
     setattr(guarded, _MARK, True)
@@ -222,7 +446,7 @@ def install(st) -> None:
     for name, fit in _FITTERS.items():
         original = getattr(st, name, None)
         if original is not None and not getattr(original, _MARK, False):
-            setattr(st, name, _wrap(st, original, fit, notes=name == "number_input"))
+            setattr(st, name, _wrap(st, original, fit, name, notes=name == "number_input"))
         method = getattr(DeltaGenerator, name, None)
         if method is not None and not getattr(method, _MARK, False):
-            setattr(DeltaGenerator, name, _wrap(st, method, fit, method=True, notes=name == "number_input"))
+            setattr(DeltaGenerator, name, _wrap(st, method, fit, name, method=True, notes=name == "number_input"))
