@@ -2555,6 +2555,8 @@ def _bytype_log_from_portfolio(portfolio) -> List[dict]:
             # The partner's own balances, as "partner_<category>" (bridge to 59½).
             for k, v in (record.get("partner_by_type") or {}).items():
                 row["partner_" + str(k)] = float(v)
+            if record.get("roth_penalty_free") is not None:
+                row["roth_penalty_free"] = float(record["roth_penalty_free"])
             out.append(row)
         except (KeyError, TypeError, ValueError):
             continue
@@ -2568,8 +2570,9 @@ def _accessible_percentiles(bytype_logs: List[List[dict]], withdrawal_logs: List
     withdrawal and penalty — all cross-path medians so the bridge chart and its
     verdict are computed on the SAME statistical object.
 
-    Accessible = cash + taxable brokerage + Roth (contribution basis APPROXIMATED
-    by the full Roth balance), plus the 401(k) when Rule of 55 applies, the partner's
+    Accessible = cash + taxable brokerage + penalty-free Roth (owner-specific
+    basis/seasoned conversion layers from the engine; full Roth balance only
+    for older logs without that field), plus the 401(k) when Rule of 55 applies, the partner's
     401(k) once THEY pass 59.5, and one year's 72(t) payment while a schedule runs. Penalized = traditional 401k/IRA + HSA
     (shown in full, including any part Rule of 55 frees). The
     reported ``accessible`` is the SUM of the per-source medians (so the stacked
@@ -2612,7 +2615,8 @@ def _accessible_percentiles(bytype_logs: List[List[dict]], withdrawal_logs: List
             r = d.get(a)
             cash.append(float(r.get("cash", 0.0)) if r else 0.0)
             taxable.append(float(r.get("taxable", 0.0)) if r else 0.0)
-            roth.append((float(r.get("roth_ira", 0.0)) + float(r.get("roth_401k", 0.0))) if r else 0.0)
+            roth.append(float(r["roth_penalty_free"]) if r and r.get("roth_penalty_free") is not None
+                        else (float(r.get("roth_ira", 0.0)) + float(r.get("roth_401k", 0.0))) if r else 0.0)
             k401_all = float(r.get("traditional_401k", 0.0)) if r else 0.0
             k401_partner = float(r.get("partner_traditional_401k", 0.0)) if r else 0.0
             ira_partner = float(r.get("partner_traditional_ira", 0.0)) if r else 0.0

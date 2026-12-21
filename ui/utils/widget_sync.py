@@ -157,12 +157,14 @@ DIRECT_MAPPINGS: Dict[str, tuple] = {
     # account_inputs
     "ai_your_401k":       ("YOUR_401K", _as_int(10_000, 0, 100_000_000)),
     "ai_your_roth":       ("YOUR_ROTH_IRA", _as_int(3_500, 0, 100_000_000)),
+    "ai_your_roth401k":   ("YOUR_ROTH_401K", _as_int(0, 0, 100_000_000)),
     "ai_your_trad":       ("YOUR_TRADITIONAL_IRA", _as_int(0, 0, 100_000_000)),
     "ai_your_hsa":        ("YOUR_HSA", _as_int(500, 0, 100_000_000)),
     "ai_your_brk":        ("YOUR_BROKERAGE", _as_int(2_500, 0, 100_000_000)),
     "ai_your_cash":       ("YOUR_CASH", _as_int(4_000, 0, 100_000_000)),
     "ai_partner_401k":    ("PARTNER_401K", _as_int(7_000, 0, 100_000_000)),
     "ai_partner_roth":    ("PARTNER_ROTH_IRA", _as_int(2_500, 0, 100_000_000)),
+    "ai_partner_roth401k": ("PARTNER_ROTH_401K", _as_int(0, 0, 100_000_000)),
     "ai_partner_brk":     ("PARTNER_BROKERAGE", _as_int(1_000, 0, 100_000_000)),
     "ai_partner_cash":    ("PARTNER_CASH", _as_int(3_000, 0, 100_000_000)),
 

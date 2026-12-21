@@ -448,6 +448,22 @@ Applied in addition to guardrails.
 | `ROTH_CONVERSION_TARGET_BRACKET` | `None` | Convert enough to fill up to this income; `None` = the top of the 12% bracket for the filing status. |
 | `ROTH_CONVERSION_MAX_ANNUAL` | `$100,000` | Hard cap per year. |
 | `ROTH_CONVERSION_STOP_AGE` | `67` | Stop once SS starts pushing up ordinary income. |
+| `ROTH_LADDER_ENABLED` | `False` | `False` keeps the optimistic simplification that Roth withdrawals are always tax- and penalty-free. `True` applies IRS rules per owner: Roth IRA contributions first, conversion cohorts FIFO (10% recapture on the taxable part inside five taxable years and before 59.5), then earnings (taxable until qualified: five taxable years from the first Roth year and 59.5); Roth 401(k) withdrawals are pro-rata basis/earnings under their own clock. |
+| `YOUR_ROTH_IRA_CONTRIBUTION_BASIS` / `PARTNER_...` | `None` | Opening Roth IRA contribution basis. `None` = unknown, so the whole opening balance counts as basis and the five-year clock as seasoned (the legacy assumption, now explicit). Set a number (0 allowed) to model earnings. |
+| `YOUR_FIRST_ROTH_IRA_TAX_YEAR` / `PARTNER_...` | `None` | First Roth IRA tax year for the qualified-distribution clock. `None` = unknown/seasoned. |
+| `YOUR_ROTH_401K` / `PARTNER_ROTH_401K` | `0` | Opening designated Roth 401(k) balance, with matching `..._BASIS` (`None` = all basis) and `YOUR_FIRST_ROTH_401K_TAX_YEAR` / `PARTNER_...` clock fields. |
+| `YOUR_TRADITIONAL_IRA_BASIS` / `PARTNER_...` | `0` | After-tax traditional IRA basis (Form 8606), recovered pro-rata on withdrawals and conversions. |
+
+Conversions always land in the converting owner's own Roth IRA, which is
+created if that owner has none; a Roth 401(k) is not an IRA conversion
+destination, and converted dollars never cross owners. Conversion tax is
+paid from cash/taxable first; only if outside money cannot cover it does the
+draw fall back to the normal withdrawal order, and an unpaid remainder makes
+the year insolvent. Roth catch-ups and mega-backdoor in-plan rollovers go to
+the designated Roth 401(k), not the Roth IRA. Backdoor Roth contributions
+are recorded as nontaxable conversion cohorts, which assumes no pre-tax
+traditional IRA pro-rata tax; mega-backdoor converted earnings are assumed
+to be zero (converted before they accrue).
 
 ### ACA health insurance
 

@@ -7,9 +7,10 @@ the median annual portfolio withdrawal, and gives a verdict plus the first year
 
 Reads ``primary_result['accessible_by_year']`` (per-year median accessible balance
 by source, surfaced from the engine's per-account yearly balances) and
-``withdrawals_by_year`` (annual draw + source). NOTE: Roth is the full Roth
-balance as a proxy for contribution basis (the engine doesn't track basis), so
-accessible Roth is slightly overstated by any unrealized growth.
+``withdrawals_by_year`` (annual draw + source). Roth counts only the
+engine's owner-specific penalty-free amount (contribution basis plus seasoned
+conversion layers; a nonqualified Roth 401(k) counts as none, since its
+distributions are pro-rata earnings).
 """
 from __future__ import annotations
 
@@ -139,7 +140,7 @@ def render(st, results: dict = None, chart_key: str = "bridge_gauge") -> None:
         # Shared concept colors: the same account is the same color in every chart.
         ("Cash", cash, concept_color("Cash", st)),
         ("Taxable brokerage", taxable, concept_color("Taxable brokerage", st)),
-        ("Roth (basis, approx.)", roth, concept_color("Roth IRA", st)),
+        ("Roth (penalty-free)", roth, concept_color("Roth IRA", st)),
         *([("401(k) via Rule of 55", rule55, concept_color("401(k)", st))] if any(rule55) else []),
         *([("Partner's 401(k) (past 59½)", partner_open, concept_color("Partner 401(k)", st))] if any(partner_open) else []),
         *([("72(t) payment (one year)", sepp, concept_color("Traditional IRA", st))] if any(sepp) else []),

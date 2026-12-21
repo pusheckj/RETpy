@@ -23,12 +23,14 @@ _YOU = [
      ("ai_your_roth", "Roth IRA ($)", "YOUR_ROTH_IRA", 3_500, 1_000)],
     [("ai_your_trad", "Traditional IRA ($)", "YOUR_TRADITIONAL_IRA", 0, 1_000),
      ("ai_your_hsa", "HSA ($)", "YOUR_HSA", 500, 500)],
+    [("ai_your_roth401k", "Roth 401(k) ($)", "YOUR_ROTH_401K", 0, 1_000)],
     [("ai_your_brk", "Taxable brokerage ($)", "YOUR_BROKERAGE", 2_500, 1_000),
      ("ai_your_cash", "Cash ($)", "YOUR_CASH", 4_000, 500)],
 ]
 _PARTNER = [
     [("ai_partner_401k", "401(k) ($)", "PARTNER_401K", 7_000, 1_000),
      ("ai_partner_roth", "Roth IRA ($)", "PARTNER_ROTH_IRA", 2_500, 1_000)],
+    [("ai_partner_roth401k", "Roth 401(k) ($)", "PARTNER_ROTH_401K", 0, 1_000)],
     [("ai_partner_brk", "Taxable brokerage ($)", "PARTNER_BROKERAGE", 1_000, 1_000),
      ("ai_partner_cash", "Cash ($)", "PARTNER_CASH", 3_000, 500)],
 ]
@@ -53,7 +55,8 @@ def render(st) -> None:
 
         if safe_int(get_override(st, "PARTNER_AGE", 0), 0) <= 0:
             # Single household: no partner accounts (About you zeroes them too).
-            for k in ("PARTNER_401K", "PARTNER_ROTH_IRA", "PARTNER_BROKERAGE", "PARTNER_CASH"):
+            for k in ("PARTNER_401K", "PARTNER_ROTH_IRA", "PARTNER_ROTH_401K",
+                      "PARTNER_BROKERAGE", "PARTNER_CASH"):
                 set_override(st, k, 0)
             return
 
