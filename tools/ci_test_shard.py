@@ -41,9 +41,9 @@ WEIGHTS = {
     "test_freedom_milestones_section.py": 70,
     "test_bg_extras.py": 40,              # most of the file is integration tier
     "test_welcome_routing.py": 20,        # welcome screen only, no simulation
-    "test_theme_persistence.py": 20,
+    "test_theme_persistence.py": 80,  # dark-mode test measured 71.1s/79.2s in CI
     "test_guided_setup.py": 40,
-    "test_r2_debts_flows.py": 40,
+    "test_r2_debts_flows.py": 60,     # check-up trip test: 20.2s one run, >120s a run the next
     "test_privacy.py": 150,
     "test_widget_default_race.py": 150,
     "test_stable_slots.py": 120,

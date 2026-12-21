@@ -251,7 +251,10 @@ def test_skip_then_continue(wizard):
 def _app(monkeypatch):
     from streamlit.testing.v1 import AppTest
     monkeypatch.setenv("RETIREMENT_SIM_HOSTED", "1")
-    at = AppTest.from_file(APP, default_timeout=60).run()
+    # 300s like the other full-app fixtures: the switching test chains several
+    # full-app runs (check-up, planner, back) at the same 60s per-run limit the
+    # theme-persistence test measured past in CI (71.1s/79.2s, 2026-12-21).
+    at = AppTest.from_file(APP, default_timeout=300).run()
     at.button(key="device_skip").click().run()
     return at
 
