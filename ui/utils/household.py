@@ -31,7 +31,8 @@ PARTNER_AMOUNT_KEYS = (
     "PARTNER_OTHER_MONTHLY", "PARTNER_MONTHLY_SPENDING",
 )
 # Partner settings that fall back to "same as you" (None) with no partner.
-PARTNER_OPTIONAL_KEYS = ("PARTNER_RETIREMENT_AGE", "PARTNER_PLAN_UNTIL_AGE", "PARTNER_SS_CLAIM_AGE")
+PARTNER_OPTIONAL_KEYS = ("PARTNER_RETIREMENT_AGE", "PARTNER_PLAN_UNTIL_AGE", "PARTNER_SS_CLAIM_AGE",
+                         "PARTNER_BROKERAGE_COST_BASIS")  # None = unknown basis, not $0
 
 
 def household_of(overrides: dict) -> str:

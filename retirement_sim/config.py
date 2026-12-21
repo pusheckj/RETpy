@@ -124,12 +124,22 @@ YOUR_ROTH_IRA = 3_500
 YOUR_TRADITIONAL_IRA = 0
 YOUR_HSA = 500
 YOUR_BROKERAGE = 2_500
+# Adjusted cost basis of YOUR_BROKERAGE (what you paid, plus reinvested
+# distributions, from the brokerage statement). None = unknown: the plan
+# assumes half the starting balance is basis and half is unrealized gain --
+# the historical assumption, kept so existing profiles do not change. Set it
+# (0 is a real value: every dollar sold is gain; more than the balance is an
+# underwater position whose sale realizes a loss) for gains taxed on your
+# actual basis. Carried in today's dollars like the rest of the model; see
+# docs/TAX_MODEL.md.
+YOUR_BROKERAGE_COST_BASIS = None
 YOUR_CASH = 4_000
 
 # Partner's accounts
 PARTNER_401K = 7_000
 PARTNER_ROTH_IRA = 2_500
 PARTNER_BROKERAGE = 1_000
+PARTNER_BROKERAGE_COST_BASIS = None  # partner's basis; None = assume half is gain (above)
 PARTNER_CASH = 3_000
 
 # Primary residence — default is RENTER (most 25-year-olds rent; homeownership

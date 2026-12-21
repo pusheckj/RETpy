@@ -51,7 +51,8 @@ All balances are in today's dollars. Enter zero for accounts you don't have.
 | `YOUR_ROTH_IRA` | `$75,000` | Roth IRA balance. Tax-free in retirement. |
 | `YOUR_TRADITIONAL_IRA` | `$15,000` | Pre-tax IRA balance. Subject to RMDs. |
 | `YOUR_HSA` | `$25,000` | Health savings account. Triple-tax-advantaged. |
-| `YOUR_BROKERAGE` | `$200,000` | Taxable brokerage. Withdrawals pay LTCG/STCG. |
+| `YOUR_BROKERAGE` | `$200,000` | Taxable brokerage. Withdrawals pay LTCG on the gain portion. |
+| `YOUR_BROKERAGE_COST_BASIS` | `None` | Adjusted basis of `YOUR_BROKERAGE`. `None` = unknown, assume half the balance is basis and half is unrealized gain. `0` is a real value; more than the balance is an underwater position. |
 | `YOUR_CASH` | `$35,000` | Savings + checking. Assumed to earn ~inflation. |
 
 ### Partner accounts
@@ -61,6 +62,7 @@ All balances are in today's dollars. Enter zero for accounts you don't have.
 | `PARTNER_401K` | `$50,000` | |
 | `PARTNER_ROTH_IRA` | `$25,000` | |
 | `PARTNER_BROKERAGE` | `$10,000` | |
+| `PARTNER_BROKERAGE_COST_BASIS` | `None` | Partner's brokerage basis; `None` = unknown (half assumed gain). |
 | `PARTNER_CASH` | `$25,000` | |
 
 Add fields for partner Traditional IRA or HSA if relevant by copying the pattern above.

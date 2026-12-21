@@ -165,6 +165,11 @@ DIRECT_MAPPINGS: Dict[str, tuple] = {
     "ai_partner_roth":    ("PARTNER_ROTH_IRA", _as_int(2_500, 0, 100_000_000)),
     "ai_partner_brk":     ("PARTNER_BROKERAGE", _as_int(1_000, 0, 100_000_000)),
     "ai_partner_cash":    ("PARTNER_CASH", _as_int(3_000, 0, 100_000_000)),
+    # Cost basis amount boxes (only drawn when the basis is known; the
+    # known/unknown toggles are derived below, since a None override -- the
+    # unknown state -- is skipped by the direct sync).
+    "ai_your_brk_basis":    ("YOUR_BROKERAGE_COST_BASIS", _as_int(0, 0, 100_000_000)),
+    "ai_partner_brk_basis": ("PARTNER_BROKERAGE_COST_BASIS", _as_int(0, 0, 100_000_000)),
 
     # spending_inputs — category breakdown + lifecycle preset
     # (Housing is now auto-derived from mortgage/rent — no sp_housing here.)
@@ -415,6 +420,8 @@ def _derive_hc_early(overrides: dict) -> int:
 # custom derivation logic (marital status, kids, rent/own, etc.)
 DERIVED_MAPPINGS: Dict[str, Any] = {
     "ay_household": household_of,
+    "ai_your_brk_basis_known": lambda ov: ov.get("YOUR_BROKERAGE_COST_BASIS") is not None,
+    "ai_partner_brk_basis_known": lambda ov: ov.get("PARTNER_BROKERAGE_COST_BASIS") is not None,
     "hi_rent_own": _derive_rent_own,
     "ri_scenario": _derive_scenario,
     "si_floor_trigger":   _derive_spending_guardrail_trigger,

@@ -12,6 +12,7 @@
 # =============================================================================
 
 # Standard library imports
+import math
 from dataclasses import dataclass, field
 from enum import Enum
 from typing import Any, Dict, List, Tuple, Optional
@@ -57,9 +58,22 @@ def _fell_short(net_delivered: float, need: float) -> bool:
 MEDICAL_EXPENSE_PORTION_PRE_MEDICARE = 0.15
 MEDICAL_EXPENSE_PORTION_POST_MEDICARE = 0.10
 
-# Default cost basis assumption for existing taxable accounts
-# Assumes 50% of balance is unrealized gains (conservative)
+# Default cost basis assumption for a taxable account whose basis is unknown
+# (cost_basis=None): 50% of the starting balance is basis, so the other 50% is
+# unrealized gain. This is the historical assumption, kept so profiles that do
+# not state a basis project exactly as before; it is NOT conservative for a
+# low-basis account. Enter the account's adjusted basis (config
+# YOUR_BROKERAGE_COST_BASIS / PARTNER_BROKERAGE_COST_BASIS, or the Accounts
+# inputs) to replace it. Basis is carried in today's (real) dollars like the
+# rest of the engine -- see docs/TAX_MODEL.md for that approximation.
 DEFAULT_COST_BASIS_RATIO = 0.5
+
+# Net capital loss deductible against other income in one year (IRS Topic
+# No. 409); the excess carries forward. $1,500 for married filing separately,
+# a status this model does not offer, so one limit covers every return here.
+# The limit is nominal in law; like the home-sale exclusion it is applied in
+# today's dollars without decay, a small simplification next to the $3,000 size.
+CAPITAL_LOSS_DEDUCTION_LIMIT = 3_000.0
 
 # Retirement lifestyle ages (go-go years, later-years reduction) live in config:
 # cfg.retirement_leisure_end_age / cfg.late_retirement_start_age.
@@ -318,17 +332,43 @@ class Account:
         account_type: Type of account determining tax treatment
         balance: Current account balance
         owner: Account owner ('you', 'partner', or 'child1', 'child2', ... for 529s)
-        cost_basis: For taxable accounts, tracks cost basis for capital gains calculation
+        cost_basis: For taxable accounts, the adjusted basis of the holdings.
+            ``None`` (the default) means unknown: the account starts at
+            ``DEFAULT_COST_BASIS_RATIO`` of its balance. An explicit value --
+            including 0, and including more than the balance (an underwater
+            position, whose sale realizes a loss) -- is preserved as given.
+            Ignored (zeroed) for non-taxable accounts.
     """
     name: str
     account_type: AccountType
     balance: float
     owner: str
-    cost_basis: float = 0.0
+    cost_basis: Optional[float] = None
 
     def __post_init__(self):
-        if self.account_type == AccountType.TAXABLE:
-            self.cost_basis = self.balance * DEFAULT_COST_BASIS_RATIO
+        if self.account_type != AccountType.TAXABLE:
+            self.cost_basis = 0.0
+            return
+        if isinstance(self.balance, bool) or not math.isfinite(float(self.balance)):
+            raise ValueError(f"taxable account {self.name!r}: balance must be finite")
+        if float(self.balance) < 0:
+            raise ValueError(f"taxable account {self.name!r}: balance cannot be negative")
+        if self.cost_basis is None:
+            self.cost_basis = float(self.balance) * DEFAULT_COST_BASIS_RATIO
+            return
+        if isinstance(self.cost_basis, bool) or not math.isfinite(float(self.cost_basis)):
+            raise ValueError(f"taxable account {self.name!r}: cost basis must be finite")
+        if float(self.cost_basis) < 0:
+            raise ValueError(f"taxable account {self.name!r}: cost basis cannot be negative")
+        if float(self.balance) == 0 and float(self.cost_basis) > 0:
+            # Basis with no holdings is a capital-loss carryforward, not
+            # account basis; accepting it here would invent a loss on the
+            # first contribution's sale. Opening carryforwards are not an
+            # input yet (documented limitation).
+            raise ValueError(
+                f"taxable account {self.name!r}: cost basis with a zero balance "
+                "is a loss carryforward, not account basis")
+        self.cost_basis = float(self.cost_basis)
 
 
 @dataclass
@@ -706,7 +746,7 @@ class AccountPortfolio:
         # wherever a STATE (not federal) taxable base is computed. See
         # _state_taxable_base().
         self.year_state_exempt_income = 0.0
-        self.year_investment_income = 0.0  # Track for NIIT calculation
+        self.year_investment_income = 0.0  # RAW net realized gain/loss (signed)
         # The partner's own-return part of the three totals above (two returns
         # only; always 0 on a joint or single return). The primary's part is
         # the total minus this, so code that sets year_ordinary_income directly
@@ -714,6 +754,14 @@ class AccountPortfolio:
         self.year_partner_income = 0.0
         self.year_partner_state_exempt = 0.0
         self.year_partner_investment = 0.0
+        # Long-term capital-loss carryforward ENTERING the current year, per
+        # return (all modeled gains/losses are long-term, so one character).
+        # year_investment_income holds this year's RAW net realized gain/loss
+        # (signed; losses are negative); the carryforward and the $3,000
+        # deduction limit turn that into the effective capital income that
+        # enters AGI/MAGI (_effective_capital_income). reset_yearly_income()
+        # is the year boundary that rolls the unused excess forward.
+        self.capital_loss_carryforward = {"you": 0.0, "partner": 0.0}
         # Retirement-income exclusion used so far this year, per person.
         self._retirement_excluded = {"you": 0.0, "partner": 0.0}
         self.total_roth_conversions = 0.0
@@ -838,7 +886,19 @@ class AccountPortfolio:
         return your_age
 
     def reset_yearly_income(self):
-        """Reset yearly income tracking at the start of each year."""
+        """Start a new tax year: roll any unused capital loss forward, then
+        clear the year's income tracking.
+
+        The year just ended nets its raw realized gain/loss against the
+        carryforward that entered it; a remaining net loss is deductible up
+        to CAPITAL_LOSS_DEDUCTION_LIMIT that year and the excess becomes the
+        carryforward entering the new year (IRS Topic No. 409). A net gain
+        consumes the carryforward entirely.
+        """
+        for ret in ("you", "partner"):
+            net = self._return_investment(ret) - self.capital_loss_carryforward[ret]
+            self.capital_loss_carryforward[ret] = (
+                max(0.0, -net - CAPITAL_LOSS_DEDUCTION_LIMIT) if net < 0 else 0.0)
         self.year_ordinary_income = 0.0
         self.year_state_exempt_income = 0.0
         self.year_investment_income = 0.0
@@ -884,20 +944,52 @@ class AccountPortfolio:
             return self.year_partner_investment
         return self.year_investment_income - self.year_partner_investment
 
+    def _effective_capital_income(self, ret: str = "you",
+                                  raw: Optional[float] = None) -> float:
+        """Capital income of a return that actually enters AGI/MAGI, given
+        ``raw`` net realized gain/loss this year (default: booked so far).
+
+        The carryforward entering the year nets against it first. A net gain
+        counts in full; a net loss counts only up to the $3,000 deduction
+        limit (the rest carries forward -- see reset_yearly_income).
+        """
+        if raw is None:
+            raw = self._return_investment(ret)
+        net = raw - self.capital_loss_carryforward[ret]
+        if net >= 0:
+            return net
+        return -min(CAPITAL_LOSS_DEDUCTION_LIMIT, -net)
+
+    def _return_magi(self, ret: str = "you") -> float:
+        """A return's MAGI so far: ordinary income plus EFFECTIVE capital
+        income (not the raw realized figure, which can be a loss far beyond
+        the deductible $3,000 or a gain a carryforward shelters)."""
+        return self._return_income(ret) + self._effective_capital_income(ret)
+
+    def _household_magi(self) -> float:
+        """Household MAGI so far, summing each return's effective figure."""
+        return self.year_ordinary_income + sum(
+            self._effective_capital_income(ret) for ret in ("you", "partner"))
+
     def _federal_model(self, ret: str = "you") -> "TaxBrackets":
         return self._partner_federal_brackets if ret == "partner" else self.federal_tax_brackets
 
     def _federal_year_tax(self, owner: str, ordinary: float, gains: float) -> Tuple[float, float]:
         """``(income tax, NIIT)`` of ``owner``'s return for a year with ``ordinary``
-        income (taxable Social Security included) and ``gains`` realized, worked out
-        on the whole year at once in IRS order (Qualified Dividends and Capital Gain
-        Tax Worksheet):
+        income (taxable Social Security included) and ``gains`` RAW net realized
+        gain/loss (signed), worked out on the whole year at once in IRS order
+        (Qualified Dividends and Capital Gain Tax Worksheet):
 
-        * the deduction (senior deduction at MAGI = ordinary + gains) takes ordinary
+        * the loss carryforward entering the year nets against ``gains``; a
+          remaining net loss deducts up to $3,000 against ordinary income and
+          the excess carries forward, so MAGI = ordinary + effective capital
+          income (``_effective_capital_income``), never the raw loss;
+        * the deduction (senior deduction at that MAGI) takes ordinary
           income first; any unused part shelters gains;
-        * gains stack on top of ordinary TAXABLE income for the 0 / 15 / 20% limits,
-          and the total is capped at the ordinary tax on all taxable income;
-        * NIIT is 3.8% of the lesser of the gains and the MAGI over its threshold.
+        * net gains stack on top of ordinary TAXABLE income for the 0 / 15 / 20%
+          limits, and the total is capped at the ordinary tax on all taxable income;
+        * NIIT is 3.8% of the lesser of the net gains and the MAGI over its
+          threshold (return of basis and sheltered gains pay none).
 
         Every event of the year is booked as the CHANGE in this figure
         (``_marginal_federal``), so the booked total always equals the whole-year
@@ -907,7 +999,8 @@ class AccountPortfolio:
         # Pure in its inputs for a given year (ages fix the deduction and the NIIT
         # threshold's real decay), and called twice per event plus inside withdrawal
         # gross-up loops with the same "before" figure, so remember this year's answers.
-        age_key = self.current_your_age
+        age_key = (self.current_your_age, self.capital_loss_carryforward["you"],
+                   self.capital_loss_carryforward["partner"])
         memo = self.__dict__.get("_federal_year_memo")
         if memo is None or memo[0] != age_key or len(memo[1]) > 512:
             memo = (age_key, {})
@@ -923,10 +1016,15 @@ class AccountPortfolio:
     def _federal_year_tax_uncached(self, owner: str, ordinary: float, gains: float) -> Tuple[float, float]:
         """``_federal_year_tax`` without the per-year memo."""
         ret = self._return_of(owner)
-        magi = ordinary + gains
+        effective = self._effective_capital_income(ret, raw=gains)
+        magi = ordinary + effective
         deduction = self.get_standard_deduction(owner, magi)
-        ordinary_taxable = max(0.0, ordinary - deduction)
+        # A net loss (effective < 0) is a deduction against ordinary income;
+        # a net gain leaves ordinary income whole and stacks on top of it.
+        ordinary_after_loss = ordinary + min(0.0, effective)
+        ordinary_taxable = max(0.0, ordinary_after_loss - deduction)
         tax = self._federal_model(ret).calculate_tax(ordinary_taxable)
+        gains = max(0.0, effective)
         if gains <= 0:
             return tax, 0.0
         status = self.return_status[ret]
@@ -966,7 +1064,7 @@ class AccountPortfolio:
         """
         ret = self._return_of(owner)
         if magi is None:
-            magi = self._return_income(ret) + self._return_investment(ret)
+            magi = self._return_magi(ret)
         years = max(0, (self.current_your_age or cfg.YOUR_AGE) - cfg.YOUR_AGE)
         if not self.two_returns:
             return cfg.get_standard_deduction(self.current_your_age, self.current_partner_age,
@@ -1003,7 +1101,67 @@ class AccountPortfolio:
         exclusion. States tax gains as ordinary income, so income that comes after a
         sale starts above the gains in the state's brackets and deduction, whichever
         of the two the engine books first."""
-        return self._state_taxable_base(ret) + self._return_investment(ret) * self._state_gain_share(ret)
+        return (self._state_taxable_base(ret)
+                + self._effective_capital_income(ret) * self._state_gain_share(ret))
+
+    def _marginal_state_capital(self, ret: str, delta_raw: float) -> float:
+        """State tax change from ``delta_raw`` more raw net gain/loss on a
+        return, as the change in the whole-year state figure. Whole-year, not
+        delta x share, because crossing into/out of a net loss, the $3,000
+        limit and a carryforward all make the effective change differ from
+        the raw one. The state's gain exclusion share applies symmetrically
+        to the effective net gain or deductible loss -- an approximation:
+        states set their own loss/carryforward rules, which are not modeled
+        state by state."""
+        state = self._state_model(ret)
+        deduction = getattr(state, "deduction", cfg.CA_STANDARD_DEDUCTION_MFJ_2024)
+        share = self._state_gain_share(ret)
+        raw = self._return_investment(ret)
+        base = self._state_taxable_base(ret)
+        before = base + self._effective_capital_income(ret, raw=raw) * share
+        after = base + self._effective_capital_income(ret, raw=raw + delta_raw) * share
+        return (state.calculate_tax(max(0.0, after - deduction))
+                - state.calculate_tax(max(0.0, before - deduction)))
+
+    def _seeded_carryforward_credit(self, ordinary_by_ret: Dict[str, float]) -> float:
+        """Tax benefit of the entering loss carryforward on income whose tax
+        was already netted out elsewhere (working-year salary via
+        working_year_cashflow, a working partner's seeded MAGI).
+
+        Marginal booking assumes the year's starting figure already reflects
+        the carryforward's $3,000 deduction; prepaid salary tax does not, so
+        without this credit the deduction would be consumed at year end
+        without ever reducing tax. Returns the federal+NIIT+state difference
+        at the seeded ordinary income and no realized gains yet; later events
+        book their change from that same starting figure, so prepaid tax
+        minus this credit plus booked changes equals the whole-year tax.
+        """
+        credit = 0.0
+        for ret, ordinary in ordinary_by_ret.items():
+            if self.capital_loss_carryforward[ret] <= 0 or ordinary <= 0:
+                continue
+            owner = "partner" if ret == "partner" else "you"
+            state = self._state_model(ret)
+            deduction = getattr(state, "deduction", cfg.CA_STANDARD_DEDUCTION_MFJ_2024)
+            base = self._state_taxable_base(ret)
+            share = self._state_gain_share(ret)
+
+            def whole_year() -> float:
+                federal, niit = self._federal_year_tax(owner, ordinary, 0.0)
+                state_tax = state.calculate_tax(max(
+                    0.0, base + self._effective_capital_income(ret, raw=0.0) * share
+                    - deduction))
+                return federal + niit + state_tax
+
+            with_carry = whole_year()
+            carry = self.capital_loss_carryforward[ret]
+            self.capital_loss_carryforward[ret] = 0.0
+            try:
+                without_carry = whole_year()
+            finally:
+                self.capital_loss_carryforward[ret] = carry
+            credit += without_carry - with_carry
+        return credit
 
     def _state_exempt_portion(self, income: float, owner: str, is_social_security: bool,
                               retirement: bool) -> float:
@@ -1020,7 +1178,7 @@ class AccountPortfolio:
         if not rules:
             return 0.0
         if is_social_security:
-            agi = self._return_income(ret) + self._return_investment(ret) + income
+            agi = self._return_magi(ret) + income
             return income if cfg.state_exempts_social_security(rules, agi) else 0.0
         if retirement:
             who = "partner" if owner == "partner" else "you"
@@ -1257,53 +1415,36 @@ class AccountPortfolio:
                         penalty = 0
 
                     elif tax_treatment == "ltcg":
-                        if account.balance > MINIMUM_PORTFOLIO_VALUE:
-                            gains_ratio = max(0, min(1, 1 - account.cost_basis / account.balance))
-                            gains = withdraw_amount * gains_ratio
-
-                            # Federal LTCG tax and NIIT: the change in the whole-year
-                            # figure (_federal_year_tax). Gains stack on TAXABLE
-                            # ordinary income (income after the deduction, which
-                            # shelters gains once ordinary income is used up), on top
-                            # of gains already realized earlier this year, so every
-                            # taxable account in the withdrawal order, and every pass
-                            # of the gross-up loop, continues where the last stopped.
-                            # Everything below is on the return of the account's
-                            # owner (one return unless an unmarried couple files two).
-                            ret = self._return_of(account.owner)
-                            federal_ltcg, niit = self._marginal_federal(
-                                account.owner, gains=gains)
-
-                            # States tax LTCG as ordinary income, less any
-                            # state capital-gains exclusion.
-                            state = self._state_model(ret)
-                            state_gains = gains * self._state_gain_share(ret)
-                            state_deduction = getattr(state, "deduction",
-                                                      cfg.CA_STANDARD_DEDUCTION_MFJ_2024)
-                            state_base = self._state_base_with_gains(ret)
-                            state_taxable_before = max(0, state_base - state_deduction)
-                            state_taxable_after = max(0, state_base + state_gains - state_deduction)
-                            state_ltcg = state.calculate_tax(state_taxable_after) - \
-                                state.calculate_tax(state_taxable_before)
-
-                            # Track investment income for NIIT
-                            self.year_investment_income += gains
-                            if ret == "partner":
-                                self.year_partner_investment += gains
-
-                            self.total_niit_paid += niit
-                            self.total_state_taxes_paid += state_ltcg
-
-                            tax = federal_ltcg + state_ltcg + niit
-
-                            # Update cost basis
-                            if account.balance > withdraw_amount:
-                                account.cost_basis *= (1 - withdraw_amount / account.balance)
-                            else:
-                                account.cost_basis = 0
-                        else:
-                            tax = 0
-                            account.cost_basis = 0
+                        # Average-cost (pro-rata) realization, signed: selling
+                        # withdraw_amount of a balance with cost_basis of basis
+                        # realizes withdraw_amount - basis_sold, where
+                        # basis_sold is the same fraction of the basis. Basis
+                        # above balance therefore realizes a LOSS (negative
+                        # gains), which nets against the year's other gains,
+                        # deducts up to $3,000, and carries forward -- it is
+                        # never clamped away. No small-balance shortcut: a
+                        # $100 account's gain/loss and basis are real too.
+                        basis_sold = account.cost_basis * withdraw_amount / account.balance
+                        gains = withdraw_amount - basis_sold
+                        ret = self._return_of(account.owner)
+                        # Federal LTCG/NIIT and state tax: the change in the
+                        # whole-year figures (_marginal_federal /
+                        # _marginal_state_capital), so gains stack on taxable
+                        # ordinary income and on gains already realized, a loss
+                        # reverses tax already booked this year, and every
+                        # account/pass continues where the last stopped. All on
+                        # the return of the account's owner.
+                        federal_ltcg, niit = self._marginal_federal(
+                            account.owner, gains=gains)
+                        state_ltcg = self._marginal_state_capital(ret, gains)
+                        # Raw net realized gain/loss this year (signed).
+                        self.year_investment_income += gains
+                        if ret == "partner":
+                            self.year_partner_investment += gains
+                        self.total_niit_paid += niit
+                        self.total_state_taxes_paid += state_ltcg
+                        tax = federal_ltcg + state_ltcg + niit
+                        account.cost_basis = max(0.0, account.cost_basis - basis_sold)
 
                     elif tax_treatment == "income":
                         # Regular income tax (after 59.5, no penalty)
@@ -1998,12 +2139,9 @@ class AccountPortfolio:
         for ret, part in shares:
             owner = "partner" if ret == "partner" else "you"
             federal, niit = self._marginal_federal(owner, gains=part)
-            state_model = self._state_model(ret)
-            state_part = part * self._state_gain_share(ret)
-            deduction = getattr(state_model, "deduction", cfg.CA_STANDARD_DEDUCTION_MFJ_2024)
-            base = self._state_base_with_gains(ret)
-            state = (state_model.calculate_tax(max(0, base + state_part - deduction))
-                     - state_model.calculate_tax(max(0, base - deduction)))
+            # Whole-year state figure, so a loss carryforward shelters a home
+            # gain the same way it shelters a brokerage gain.
+            state = self._marginal_state_capital(ret, part)
             self.year_investment_income += part
             if ret == "partner":
                 self.year_partner_investment += part
@@ -2095,14 +2233,18 @@ def create_initial_portfolio() -> AccountPortfolio:
     portfolio.add_account(Account("your_roth_ira", AccountType.ROTH_IRA, cfg.YOUR_ROTH_IRA, "you"))
     portfolio.add_account(Account("your_trad_ira", AccountType.TRADITIONAL_IRA, cfg.YOUR_TRADITIONAL_IRA, "you"))
     portfolio.add_account(Account("your_hsa", AccountType.HSA, cfg.YOUR_HSA, "you"))
-    portfolio.add_account(Account("your_brokerage", AccountType.TAXABLE, cfg.YOUR_BROKERAGE, "you"))
+    portfolio.add_account(Account(
+        "your_brokerage", AccountType.TAXABLE, cfg.YOUR_BROKERAGE, "you",
+        cost_basis=getattr(cfg, "YOUR_BROKERAGE_COST_BASIS", None)))
     portfolio.add_account(Account("your_cash", AccountType.CASH, cfg.YOUR_CASH, "you"))
     # A single household has no partner accounts, so stray partner balances
     # (an old profile, a preset's sample numbers) can't count as savings.
     if cfg.has_partner():
         portfolio.add_account(Account("partner_401k", AccountType.TRADITIONAL_401K, cfg.PARTNER_401K, "partner"))
         portfolio.add_account(Account("partner_roth_ira", AccountType.ROTH_IRA, cfg.PARTNER_ROTH_IRA, "partner"))
-        portfolio.add_account(Account("partner_brokerage", AccountType.TAXABLE, cfg.PARTNER_BROKERAGE, "partner"))
+        portfolio.add_account(Account(
+            "partner_brokerage", AccountType.TAXABLE, cfg.PARTNER_BROKERAGE, "partner",
+            cost_basis=getattr(cfg, "PARTNER_BROKERAGE_COST_BASIS", None)))
         portfolio.add_account(Account("partner_cash", AccountType.CASH, cfg.PARTNER_CASH, "partner"))
     # One 529 per child (starts at $0, funded from birth when college funding is on)
     for i in range(1, len(cfg.CHILDREN) + 1):
@@ -2579,6 +2721,14 @@ def simulate_accumulation_year(portfolio: AccountPortfolio, your_age: int, annua
     portfolio.year_ordinary_income = max(0.0, cf["your_agi"] + cf["partner_agi"])
     if portfolio.two_returns:
         portfolio.year_partner_income = max(0.0, cf["partner_agi"])
+    # Salary tax was netted out of take-home without the loss carryforward's
+    # $3,000 deduction; credit its benefit to this year's cash (below).
+    if portfolio.two_returns:
+        seeded = {"you": max(0.0, cf["your_agi"]),
+                  "partner": max(0.0, cf["partner_agi"])}
+    else:
+        seeded = {"you": portfolio.year_ordinary_income}
+    loss_carry_credit = portfolio._seeded_carryforward_credit(seeded)
 
     # ------------------------------------------------------------------
     # Housing timeline (accumulation phase). Executed BEFORE computing living
@@ -2593,7 +2743,7 @@ def simulate_accumulation_year(portfolio: AccountPortfolio, your_age: int, annua
     # federal + state + FICA (or a comp row's explicit after_tax).
     # ------------------------------------------------------------------
     your_after_tax = cf["your_take_home"]
-    household_after_tax = your_after_tax + partner_after_tax
+    household_after_tax = your_after_tax + partner_after_tax + loss_carry_credit
 
     # Living expenses for the WORKING year via the existing helper. The
     # accumulation loop runs in the all-real frame (inflation factor 1.0). This
@@ -3197,7 +3347,7 @@ def _collect_social_security(
             # state's Social Security rule applies (most states exempt it).
             for owner, ss_part in _social_security_by_return(portfolio, ss_income):
                 taxable_ss = cfg.calculate_taxable_social_security(
-                    ss_part, portfolio._return_income(owner) + portfolio._return_investment(owner),
+                    ss_part, portfolio._return_magi(owner),
                     years_from_start=max(0, your_age - cfg.YOUR_AGE),
                     status=portfolio.return_status[owner],
                 )
@@ -3250,7 +3400,7 @@ def _true_up_social_security_tax(
     ss_tax = 0.0
     for owner, ss_part in _social_security_by_return(portfolio, ss_income):
         taxable_ss = cfg.calculate_taxable_social_security(
-            ss_part, portfolio._return_income(owner) + portfolio._return_investment(owner),
+            ss_part, portfolio._return_magi(owner),
             years_from_start=max(0, (portfolio.current_your_age or cfg.YOUR_AGE) - cfg.YOUR_AGE),
             status=portfolio.return_status[owner],
         )
@@ -3447,7 +3597,7 @@ def _fund_net_expenses(
     # ------------------------------------------------------------------
     # A working partner's pay is already in year_ordinary_income (seeded at the
     # start of simulate_retirement_year), so partner_magi is not added again.
-    actual_magi = portfolio.year_ordinary_income + portfolio.year_investment_income
+    actual_magi = portfolio._household_magi()
     true_health_insurance = portfolio.quote_health_insurance_cost(
         your_age, actual_magi, healthcare_factor
     )
@@ -3637,6 +3787,12 @@ def simulate_retirement_year(
         if portfolio.two_returns:
             portfolio.year_partner_income = float(partner_magi)
     portfolio.update_ages(your_age)
+    if partner_magi > 0:
+        # The partner's salary tax (netted out of partner_income) did not
+        # reflect the loss carryforward's deduction; credit it to their cash.
+        ret = "partner" if portfolio.two_returns else "you"
+        partner_income += portfolio._seeded_carryforward_credit(
+            {ret: float(partner_magi)})
     portfolio.employer_health_coverage = partner_working and getattr(
         cfg, "PARTNER_EMPLOYER_HEALTH_COVERAGE", False)
     portfolio.update_target_portfolio(inflation_factor)

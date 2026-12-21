@@ -4,6 +4,14 @@ All notable changes to this project will be documented in this file. Format: [Ke
 
 ## [Unreleased]
 
+### Added (brokerage cost basis; capital losses now count)
+- Accounts now asks, for each taxable brokerage, **I know the brokerage cost basis**. Enter the adjusted basis from the brokerage statement and sales are taxed only on the gain above it. Leave it off and nothing changes: the plan keeps assuming half the starting balance is unrealized gain, and now says so. Basis can be $0, or more than the balance if the account is underwater. It is saved with your profile, per owner.
+- Before, there was no way to state a basis at all: every brokerage started at exactly half gain, whatever you had actually paid.
+- Selling at a loss now counts. Losses offset the same return's gains that year, up to $3,000 comes off other income, and the rest carries forward to shelter later gains. Before, a loss was silently discarded and the full gain elsewhere was still taxed. A tiny brokerage (under $100) also had its gain skipped and its basis erased; that shortcut is gone.
+- Plans that do not state a basis and never sell at a loss project as before. Stating a basis near the balance lowers projected gains tax; a near-zero basis raises it.
+- Still simplified, and now written down in `docs/TAX_MODEL.md`: basis is carried in today's dollars (in law it is not inflation-indexed, so long-held gains are understated), all gains are long-term and average-cost, and dividends/distributions are not taxed along the way.
+- Tests: `tests/test_taxable_cost_basis.py`.
+
 ### Fixed (inputs jumping to their lowest value after Skip or a restore)
 - After you skipped the guided setup or restored a saved session, a rerun that came in before the browser had applied the new values could reset them. The target retirement age went from 60 to 25, the Social Security claim age from 67 to 62, your age from 25 to 18, and the version switch could flip the app to the Money check-up.
 - Cause: values written by the app reached the browser as a separate "set value" message. The browser first drew each input at its default and applied the value one render later, so a request sent in between reported the default.

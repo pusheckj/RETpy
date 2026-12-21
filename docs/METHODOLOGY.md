@@ -128,6 +128,7 @@ Each real-excess category follows an **independent random walk**: each year's dr
 | Consumer-debt payments and balances (Section 6.3) | nominal | nominal / `cpi_index` |
 | Home-sale cost basis (`HOME_COST_BASIS`, or a purchase price × `cpi_index` at purchase) and the $250k / $500k exclusion | nominal (not indexed in law) | nominal / `cpi_index` at the sale |
 | NIIT, Additional Medicare Tax, Social Security taxation, child-tax-credit phase-out, the $2,500 student-loan cap, the senior deduction ($6,000 and its phase-out start) | nominal (frozen in law) | nominal / `cpi_index` |
+| Brokerage cost basis (`YOUR_BROKERAGE_COST_BASIS` / `PARTNER_BROKERAGE_COST_BASIS`) and the $3,000 capital-loss deduction limit | nominal in law, **approximation:** carried flat | flat in today's dollars (effectively inflation-indexed; understates gain on long-held positions -- see `docs/TAX_MODEL.md` §3.2) |
 
 **Mortgage payment.** `MORTGAGE_MONTHLY` (and a purchase's `monthly`) is all-in. Its escrow part is the home's value × its carrying rate (`HOME_CARRYING_COST_PCT`, or the purchase's `carrying_pct`), capped at the payment; the rest is principal and interest. In the plan year at `age` it costs
 

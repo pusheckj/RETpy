@@ -44,18 +44,58 @@ def _rows(st, rows) -> None:
                 set_override(st, ov, safe_int(v))
 
 
+def _basis_row(st, prefix: str, balance_key: str, basis_key: str) -> None:
+    """Optional adjusted cost basis for one taxable brokerage.
+
+    Unknown is a real state, stored as None: the plan then assumes half the
+    balance is basis and half is unrealized gain (the historical default, so
+    a profile that never touches this projects as before). The amount box is
+    only drawn once the user says they know the basis, and what it shows then
+    is stored as the explicit basis -- a prefilled half-of-balance figure is
+    never silently frozen in while the balance above it is edited. Basis may
+    exceed the balance (an underwater position); 0 means every dollar sold
+    is gain.
+    """
+    basis = get_override(st, basis_key, None)
+    known_key, amount_key = f"{prefix}_basis_known", f"{prefix}_basis"
+    ensure_default(st, known_key, basis is not None)
+    known = st.toggle(
+        "I know the brokerage cost basis", key=known_key,
+        help="What you paid for the holdings, plus reinvested distributions -- "
+             "the adjusted basis on the brokerage statement. Sales are taxed "
+             "only on the gain above it.")
+    if not known:
+        set_override(st, basis_key, None)
+        st.caption("Cost basis unknown: the plan assumes half the brokerage "
+                   "balance is unrealized gain.")
+        return
+    balance = safe_int(get_override(st, balance_key, 0), 0)
+    ensure_default(st, amount_key,
+                   safe_int(basis, balance // 2) if basis is not None else balance // 2)
+    v = st.number_input(
+        "Brokerage cost basis ($)", min_value=0, max_value=100_000_000,
+        step=1_000, key=amount_key,
+        help="May be more than the balance if the account is underwater; "
+             "selling then realizes a loss.")
+    set_override(st, basis_key, safe_int(v))
+
+
 def render(st) -> None:
     with section_expander(st, "Accounts", "account_balance"):
         st.caption("What each account holds today. The plan uses the totals.")
 
         st.markdown("**You**")
         _rows(st, _YOU)
+        _basis_row(st, "ai_your_brk", "YOUR_BROKERAGE", "YOUR_BROKERAGE_COST_BASIS")
 
         if safe_int(get_override(st, "PARTNER_AGE", 0), 0) <= 0:
             # Single household: no partner accounts (About you zeroes them too).
             for k in ("PARTNER_401K", "PARTNER_ROTH_IRA", "PARTNER_BROKERAGE", "PARTNER_CASH"):
                 set_override(st, k, 0)
+            set_override(st, "PARTNER_BROKERAGE_COST_BASIS", None)
             return
 
         st.markdown("**Partner**")
         _rows(st, _PARTNER)
+        _basis_row(st, "ai_partner_brk", "PARTNER_BROKERAGE",
+                   "PARTNER_BROKERAGE_COST_BASIS")
