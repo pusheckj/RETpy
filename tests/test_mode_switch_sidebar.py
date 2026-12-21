@@ -40,7 +40,10 @@ def _radio(at, key):
 def _welcome(monkeypatch):
     from streamlit.testing.v1 import AppTest
     monkeypatch.setenv("RETIREMENT_SIM_HOSTED", "1")
-    at = AppTest.from_file(APP, default_timeout=180).run()  # planner first draw runs the full simulation
+    # 300 s like the other full-app tests: the planner first draw runs the
+    # full simulation and measured 212 s in CI (2026-12-20), past the old
+    # 180 s limit, so this timed out on one tiered run and passed the other.
+    at = AppTest.from_file(APP, default_timeout=300).run()
     at.button(key="device_skip").click().run()
     return at
 

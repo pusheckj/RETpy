@@ -28,6 +28,10 @@ from streamlit.runtime.memory_media_file_storage import MemoryMediaFileStorage  
 from streamlit.runtime.memory_session_storage import MemorySessionStorage  # noqa: E402
 from streamlit.runtime.memory_uploaded_file_manager import MemoryUploadedFileManager  # noqa: E402
 
+# Real Runtime + real timers: runs in CI's slow+integration job, not the
+# fast shards, so a lifecycle flake there cannot stall ordinary CI.
+pytestmark = pytest.mark.integration
+
 SCRIPT = '''
 import os, sys, time, random, types
 import streamlit as st

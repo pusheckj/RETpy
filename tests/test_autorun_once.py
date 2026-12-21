@@ -13,6 +13,8 @@ the user's point of view.
 import os
 import sys
 
+import pytest
+
 _ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 _UI = os.path.join(_ROOT, "ui")
 for _p in (_ROOT, _UI):
@@ -123,6 +125,7 @@ def test_sidebar_payoff_projection_is_memoised():
 # A first run that Streamlit stops (an edit arrived) starts again
 # ---------------------------------------------------------------------------
 
+@pytest.mark.integration  # full-app AppTest, ~200-225s in CI
 def test_a_stopped_first_run_starts_again_on_the_next_rerun(monkeypatch):
     """Streamlit stops a running script when new input arrives. The stop is a BaseException, so
     the guard must stay unset and the next rerun must run the plan. Before, an edit during the

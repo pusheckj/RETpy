@@ -433,6 +433,11 @@ def _hashable(overrides: dict) -> tuple:
 # ---------------------------------------------------------------------------
 
 def _disk():
+    # RETIREMENT_SIM_DISK_CACHE=0 turns the disk tier off (the test suite sets
+    # it, so tests never read or leave behind a repo-root .sim_cache whose
+    # warmth would otherwise depend on which test ran first).
+    if os.environ.get("RETIREMENT_SIM_DISK_CACHE", "").strip().lower() in ("0", "false", "no", "off"):
+        return None
     # Hosted for other people: write NO server-side file of anyone's numbers.
     # (Results still cache in memory, keyed on a sha256 of the inputs, for at most
     # _MEM_TTL_S each, so nothing outlives a restart and no key holds raw inputs.)
@@ -1445,14 +1450,18 @@ def sweep_break_even(
 # Work functions (uncached)
 # =============================================================================
 
-# --- Parallel Monte Carlo (fork pool) with an identical in-process fallback --
+# --- Parallel Monte Carlo (worker pool) with an identical in-process fallback --
 # Each unit of work is a ``mc_parallel.sim_task`` batch: (age, n_sims, detail_k,
 # seed). Deterministic per-task seeds mean the PARALLEL result and the SERIAL
 # fallback are byte-identical — the pool only changes HOW the work runs, not the
-# numbers. We use the "fork" start method so workers inherit the parent's
-# already-configured ``cfg`` (spawn would re-import __main__, i.e. re-run the
-# whole Streamlit app in every worker). On any pool failure we transparently
-# run the same tasks in-process, so the result is identical either way.
+# numbers. Workers are forkserver/spawn processes (never forked from the
+# threaded Streamlit process, where fork can deadlock and warns on Python
+# 3.12+); each chunk carries the job's config snapshot, which the worker
+# applies itself (``mc_jobs.run_local``), and ``_workers_skip_main`` keeps
+# workers from re-importing the Streamlit app. The pool is long-lived, so
+# worker startup is paid once per process, not once per analysis. On any
+# pool failure we transparently run the same tasks in-process, so the
+# result is identical either way.
 
 _PARALLEL_MIN_TASKS = 4  # not worth spinning up a pool for trivially small work
 _POOL_TIMEOUT_S = 300    # past this the pool is dropped and the calls run serially
@@ -1507,7 +1516,7 @@ def _available_cpus() -> int:
 
 
 def _max_workers() -> int:
-    """Pool size cap: RETIREMENT_SIM_MAX_WORKERS (1 = never fork). Defaults to 8
+    """Pool size cap: RETIREMENT_SIM_MAX_WORKERS (1 = never start workers). Defaults to 8
     locally and 2 when hosted (small shared containers)."""
     from utils.hosting import is_hosted
     default = 2 if is_hosted() else 8
@@ -1522,7 +1531,7 @@ class Plan:
     """An analysis as independent, seeded engine calls (``job``, see
     retirement_sim/mc_jobs.py) plus ``finish``, which turns their results into
     the analysis result. Any mix of executors can fill the results -- this
-    process, its fork pool, or the visitor's browser (utils/browser_compute.py)
+    process, its worker pool, or the visitor's browser (utils/browser_compute.py)
     -- because every call seeds itself. ``result`` is set instead when nothing
     needs computing (cache hit, or an analysis that doesn't apply)."""
     kind: str
@@ -1817,53 +1826,125 @@ def drain_bg(entries: List[tuple], generation: int):
 
 
 def _terminate_pool(ex) -> None:
-    """Kill a pool's worker processes (best effort), so a hung one cannot linger."""
-    for proc in list((getattr(ex, "_processes", None) or {}).values()):
+    """Kill a pool's worker processes (best effort) and reap them, so a hung
+    or abandoned worker cannot linger as a zombie that blocks interpreter
+    exit (which is how a pool failure used to hang the whole test process)."""
+    procs = list((getattr(ex, "_processes", None) or {}).values())
+    for proc in procs:
         try:
             proc.terminate()
         except Exception:
             pass
+    deadline = time.time() + 5
+    for proc in procs:
+        try:
+            proc.join(max(0.0, deadline - time.time()))
+            if proc.is_alive() and hasattr(proc, "kill"):
+                proc.kill()
+                proc.join(1)
+        except Exception:
+            pass
 
 
-def _run_calls(job: Dict[str, Any], indices: List[int], progress_callback=None) -> List[Any]:
+# The synchronous analysis pool: separate from the background-extras pool so a
+# visitor's main run never queues behind another session's follow-up sweeps
+# (the background workers are niced; these are not). Long-lived like it.
+_sync_pool = None
+_sync_pool_lock = threading.Lock()
+_sync_methods = ["forkserver", "spawn"]
+
+
+def _sync_executor():
+    """The shared synchronous pool, started on first use."""
+    global _sync_pool
+    with _sync_pool_lock:
+        if _sync_pool is None:
+            import atexit
+            ctx = _mp.get_context(_sync_methods[0])
+            if _sync_methods[0] == "forkserver":
+                ctx.set_forkserver_preload(["retirement_sim.mc_jobs"])
+            n = max(2, min(_available_cpus() - 1, _max_workers()))
+            _sync_pool = _cf.ProcessPoolExecutor(max_workers=n, mp_context=ctx)
+            atexit.register(_sync_shutdown)
+        return _sync_pool
+
+
+def _sync_shutdown() -> None:
+    global _sync_pool
+    with _sync_pool_lock:
+        pool, _sync_pool = _sync_pool, None
+    if pool is not None:
+        _terminate_pool(pool)
+        pool.shutdown(wait=False, cancel_futures=True)
+
+
+def _sync_reset_pool(broken) -> None:
+    """Forget a pool that broke or hung, killing its workers; the next run
+    starts a fresh one."""
+    global _sync_pool
+    with _sync_pool_lock:
+        if _sync_pool is broken:
+            _sync_pool = None
+    _terminate_pool(broken)
+    try:
+        broken.shutdown(wait=False, cancel_futures=True)
+    except Exception:
+        pass
+
+
+def _run_calls(job: Dict[str, Any], indices: List[int], progress_callback=None,
+               executor=None, _retried: bool = False) -> List[Any]:
     """Run ``job``'s calls at ``indices`` (cfg already configured by the caller).
 
-    Tries a fork ``ProcessPoolExecutor`` first (workers inherit the parent's
-    fully-configured ``cfg``); on ANY failure falls back to running the same
-    calls in-process. Because each call carries its own seed, both paths yield
-    identical results -- the pool is a pure speed optimization.
+    Tries the forkserver/spawn worker pool first -- each chunk carries the
+    job's config snapshot, so no worker inherits this process's state and
+    nothing is forked from a Streamlit script thread; on ANY failure falls
+    back to running the same calls in-process. Because each call carries its
+    own seed, both paths yield identical results -- the pool is a pure speed
+    optimization. ``executor`` is a test seam for the timeout/fallback path.
     """
     calls, patches = job["calls"], job.get("patches", [])
     total = len(indices)
-    n_cores = _available_cpus()
-    max_workers = _max_workers()
-    if (total >= _PARALLEL_MIN_TASKS and n_cores > 1 and max_workers > 1
-            and hasattr(_mp, "get_context")):
+    if (executor is not None or (total >= _PARALLEL_MIN_TASKS and _available_cpus() > 1
+            and _max_workers() > 1 and "base" in job and hasattr(_mp, "get_context"))):
+        ex = executor
         try:
-            ctx = _mp.get_context("fork")
-            n_workers = max(2, min(n_cores - 1, max_workers))
-            results_by_pos: Dict[int, Any] = {}
+            if ex is None:
+                ex = _sync_executor()
+            # Interleaved chunks, so slow and quick calls spread over workers.
+            n_chunks = max(1, min(total, 2 * (getattr(ex, "_max_workers", None) or _available_cpus())))
+            chunks = [indices[k::n_chunks] for k in range(n_chunks)]
+            chunks = [c for c in chunks if c]
+            # The pool pickles the job on its own thread; the snapshot shares
+            # lists/dicts with the live config, which the next edit changes.
+            pool_job = {**job, "base": copy.deepcopy(job.get("base")),
+                        "patches": copy.deepcopy(patches)}
+            with _workers_skip_main():
+                futs = {ex.submit(mc_jobs.run_local, pool_job, chunk): chunk for chunk in chunks}
+            results: Dict[int, Any] = {}
             done = 0
-            # No ``with`` block: its exit is shutdown(wait=True), which would wait
-            # out a hung worker and make the timeout below useless.
-            ex = _cf.ProcessPoolExecutor(max_workers=n_workers, mp_context=ctx)
-            try:
-                futs = {ex.submit(mc_jobs.run_call, calls[i], patches): pos
-                        for pos, i in enumerate(indices)}
-                # Generous overall timeout: a real fork deadlock (rare) raises
-                # TimeoutError -> caught below -> clean serial fallback, instead
-                # of freezing the UI forever.
-                for fut in _cf.as_completed(futs, timeout=_POOL_TIMEOUT_S):
-                    results_by_pos[futs[fut]] = fut.result()
-                    done += 1
-                    _emit_progress(progress_callback, done, total)
-                return [results_by_pos[pos] for pos in range(total)]
-            except BaseException:
-                _terminate_pool(ex)         # a hung worker must not outlive the deadline
-                raise
-            finally:
-                ex.shutdown(wait=False, cancel_futures=True)
-        except Exception as e:  # BrokenProcessPool, fork/pickle issues, ...
+            # Generous overall timeout: a hung worker raises TimeoutError ->
+            # the pool is reset (workers killed and reaped) and the calls run
+            # serially, instead of freezing the UI or the test process.
+            for fut in _cf.as_completed(futs, timeout=_POOL_TIMEOUT_S):
+                for i, r in zip(futs[fut], fut.result()):
+                    results[i] = r
+                done += len(futs[fut])
+                _emit_progress(progress_callback, done, total)
+            return [results[i] for i in indices]
+        except Exception as e:  # BrokenProcessPool, pickle issues, timeout, task error...
+            for fut in list(locals().get("futs", {})):
+                fut.cancel()
+            if executor is None and ex is not None:
+                if isinstance(e, OSError) and len(_sync_methods) > 1 and not _retried:
+                    # No local socket for forkserver (some sandboxes): spawn.
+                    logger.warning("worker pool: %s unavailable (%s); trying %s",
+                                   _sync_methods[0], e, _sync_methods[1])
+                    _sync_reset_pool(ex)
+                    del _sync_methods[0]
+                    return _run_calls(job, indices, progress_callback, _retried=True)
+                if isinstance(e, (_cf.TimeoutError, BrokenProcessPool)):
+                    _sync_reset_pool(ex)    # hung/broken workers must not be reused
             logger.warning("parallel MC pool unavailable (%s); running serially in-process", e)
     out = []
     for pos, i in enumerate(indices, 1):

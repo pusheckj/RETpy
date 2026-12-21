@@ -60,7 +60,8 @@ class Waker:
 
     def watch(self, handle) -> None:
         with self._lock:
-            self._handles.append(handle)
+            if not self._stopped:      # a stopped waker (session gone) takes no new work
+                self._handles.append(handle)
 
     def poke(self) -> None:
         with self._lock:
@@ -131,7 +132,7 @@ def request_rerun(session, data) -> bool:
     is left alone: this returns False, and the caller asks again later. Returns True when
     a run was started, or when the session is shutting down and needs no run."""
     state = getattr(session, "_state", None)
-    if getattr(state, "name", None) == "SHUTDOWN_REQUESTED":
+    if getattr(state, "name", None) in ("SHUTDOWN_REQUESTED", "SHUTDOWN"):
         return True
     if getattr(session, "_scriptrunner", None) is not None:
         return False
@@ -156,8 +157,23 @@ class _LiveRequest:
                             context_info=getattr(ctx, "context_info", None))
 
     def __call__(self) -> None:
+        # The session (and its event loop) can be gone by the time a timer
+        # fires: the visitor closed the tab, or a test tore its Runtime down.
+        # Asking a closed loop to run something raises RuntimeError, and
+        # there is nobody left to rerun for, so stop instead of logging an
+        # error and re-arming retries against a dead session.
+        if self.loop.is_closed():
+            self._stop_waker()
+            return
         data = rerun_data(**self._fields)
-        self.loop.call_soon_threadsafe(self._on_loop, data)
+        try:
+            self.loop.call_soon_threadsafe(self._on_loop, data)
+        except RuntimeError:            # closed between the check and the call
+            self._stop_waker()
+
+    def _stop_waker(self) -> None:
+        if self.waker is not None:
+            self.waker.stop()
 
     def _on_loop(self, data) -> None:
         try:

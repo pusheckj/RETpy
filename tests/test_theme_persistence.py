@@ -18,7 +18,10 @@ def _is_dark(at) -> bool:
 def _app(monkeypatch):
     from streamlit.testing.v1 import AppTest
     monkeypatch.setenv("RETIREMENT_SIM_HOSTED", "1")
-    at = AppTest.from_file(APP, default_timeout=60).run()
+    # 300s like the other full-app fixtures: this test chains several full-app
+    # runs (welcome, setup, check-up, planner) and measured 71.1s/79.2s total
+    # in CI (2026-12-21), past the old 60s per-run limit on both duplicate runs.
+    at = AppTest.from_file(APP, default_timeout=300).run()
     at.button(key="device_skip").click().run()
     return at
 
