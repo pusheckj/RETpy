@@ -49,7 +49,7 @@ WEIGHTS = {
     "test_stable_slots.py": 120,
     "test_page_script.py": 60,
     "test_profile_selectbox_echo.py": 60,
-    "test_investments_section.py": 40,    # planner sidebar test measured ~27s
+    "test_investments_section.py": 150,   # planner sidebar test measured 200.6s total in CI (slow runner)
     "test_consistent_numbers.py": 80,
     "test_ui_seam.py": 60,
 }

@@ -115,10 +115,11 @@ def test_planner_sidebar_shows_the_sections_in_order(monkeypatch):
         return [self.options.index(self.format_func(v)) for v in values]
     monkeypatch.setattr(et.ButtonGroup, "indices", property(indices))
     monkeypatch.setenv("RETIREMENT_SIM_HOSTED", "1")
-    # 180 s: with a cold result cache the first draw runs the whole simulation
-    # (89 s on main already, so 90 s was flaky; more runs now survive to the
-    # plan end after the volatility-drag fix, which adds about 15%).
-    at = AppTest.from_file(os.path.join(_UI, "app.py"), default_timeout=180).run()
+    # 300 s, like the peer full-planner fixtures: with a cold result cache
+    # the first draw runs the whole simulation (89 s on main already, so
+    # 90 s was flaky; measured 200.6 s total in CI on 2026-12-21, past the
+    # old 180 s limit).
+    at = AppTest.from_file(os.path.join(_UI, "app.py"), default_timeout=300).run()
     at.button(key="device_skip").click().run()
     next(b for b in at.button if b.label == "Open the retirement planner").click().run()
     at.button(key="gs_skip").click().run()
