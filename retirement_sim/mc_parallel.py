@@ -64,6 +64,8 @@ def _bytype_from_portfolio(portfolio) -> List[Dict[str, float]]:
             # The partner's own balances, as "partner_<category>" (bridge to 59½).
             for k, v in (record.get("partner_by_type") or {}).items():
                 row["partner_" + str(k)] = float(v)
+            if record.get("roth_penalty_free") is not None:
+                row["roth_penalty_free"] = float(record["roth_penalty_free"])
             out.append(row)
         except (KeyError, TypeError, ValueError):
             continue

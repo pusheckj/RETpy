@@ -172,12 +172,46 @@ def render_body(st) -> None:
     ensure_default(st, "ea_ladder", bool(get_override(st, "ROTH_LADDER_ENABLED", False)))
     v = st.toggle(
         "Enforce the 5-year conversion ladder", key="ea_ladder",
-        help="Converted money can be withdrawn without tax or penalty 5 years "
-             "after each conversion. When on, the plan tracks each year's "
-             "conversion and enforces that wait. That's stricter and more "
-             "realistic than assuming Roth money is always available.",
+        help="When on, Roth withdrawals follow the IRS rules for each owner: "
+             "Roth IRA contributions first, then conversions oldest-first "
+             "(10% recapture on the taxable part inside 5 years and before "
+             "59½), then earnings, which are taxable until the account is "
+             "qualified (5 tax years from your first Roth year and 59½). "
+             "Roth 401(k) withdrawals are pro-rata earnings instead. When "
+             "off, the plan keeps the optimistic simplification that Roth "
+             "money is always tax- and penalty-free.",
     )
     set_override(st, "ROTH_LADDER_ENABLED", bool(v))
+    if v:
+        st.caption(
+            "Opening Roth history is unknown unless you enter it: by default "
+            "the whole starting balance counts as contribution basis and its "
+            "5-year clock as already seasoned. Enter -1 to keep that "
+            "assumption, or a basis / first Roth tax year for each person."
+        )
+        for label, basis_key, year_key, widget in (
+                ("Your", "YOUR_ROTH_IRA_CONTRIBUTION_BASIS",
+                 "YOUR_FIRST_ROTH_IRA_TAX_YEAR", "ea_your_roth"),
+                ("Partner", "PARTNER_ROTH_IRA_CONTRIBUTION_BASIS",
+                 "PARTNER_FIRST_ROTH_IRA_TAX_YEAR", "ea_partner_roth")):
+            c1, c2 = st.columns(2)
+            with c1:
+                cur = get_override(st, basis_key, None)
+                ensure_default(st, widget + "_basis",
+                               -1 if cur is None else safe_int(cur, -1))
+                b = st.number_input(
+                    f"{label} Roth IRA contribution basis ($, -1 = unknown)",
+                    min_value=-1, max_value=100_000_000, step=1_000,
+                    key=widget + "_basis")
+                set_override(st, basis_key, None if b < 0 else safe_int(b))
+            with c2:
+                cur = get_override(st, year_key, None)
+                ensure_default(st, widget + "_year",
+                               -1 if cur is None else safe_int(cur, -1))
+                y = st.number_input(
+                    f"{label} first Roth IRA tax year (-1 = unknown)",
+                    min_value=-1, max_value=2100, step=1, key=widget + "_year")
+                set_override(st, year_key, None if y < 0 else safe_int(y))
     conversions_on = bool(get_override(st, "ENABLE_ROTH_CONVERSION", True))
     if v and not conversions_on:
         st.warning(

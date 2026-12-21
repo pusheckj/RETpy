@@ -122,6 +122,19 @@ PARTNER_EMPLOYER_HEALTH_COVERAGE = True
 YOUR_401K = 10_000
 YOUR_ROTH_IRA = 3_500
 YOUR_TRADITIONAL_IRA = 0
+# Roth opening history (per owner). None = unknown, and the engine applies
+# the legacy assumption explicitly: the whole opening Roth balance is
+# contribution/designated basis and its five-year clock is already seasoned.
+# Set a basis (0 is allowed: all earnings) and/or the first Roth tax year to
+# model earnings taxation, conversion recapture and the qualified-
+# distribution clock accurately when ROTH_LADDER_ENABLED is on.
+YOUR_ROTH_IRA_CONTRIBUTION_BASIS = None
+YOUR_FIRST_ROTH_IRA_TAX_YEAR = None
+YOUR_ROTH_401K = 0
+YOUR_ROTH_401K_BASIS = None
+YOUR_FIRST_ROTH_401K_TAX_YEAR = None
+# After-tax basis inside the traditional IRA (Form 8606). 0 = all pre-tax.
+YOUR_TRADITIONAL_IRA_BASIS = 0
 YOUR_HSA = 500
 YOUR_BROKERAGE = 2_500
 YOUR_CASH = 4_000
@@ -129,6 +142,13 @@ YOUR_CASH = 4_000
 # Partner's accounts
 PARTNER_401K = 7_000
 PARTNER_ROTH_IRA = 2_500
+PARTNER_ROTH_IRA_CONTRIBUTION_BASIS = None
+PARTNER_FIRST_ROTH_IRA_TAX_YEAR = None
+PARTNER_ROTH_401K = 0
+PARTNER_ROTH_401K_BASIS = None
+PARTNER_FIRST_ROTH_401K_TAX_YEAR = None
+PARTNER_TRADITIONAL_IRA = 0
+PARTNER_TRADITIONAL_IRA_BASIS = 0
 PARTNER_BROKERAGE = 1_000
 PARTNER_CASH = 3_000
 
@@ -4082,12 +4102,22 @@ SEPP_72T_MIN_YEARS = 5
 # voluntary Roth conversions and cost six figures in extra lifetime tax.
 SEPP_72T_CARVEOUT = 0.0
 
-# --- Roth conversion ladder --------------------------------------------------
-# Converted principal becomes withdrawable tax- and penalty-free 5 years after
-# each conversion. Enabling this makes the model track conversions as dated
-# cohorts and ENFORCE the seasoning rule, so unseasoned money is penalized —
-# stricter (and more realistic) than the default "Roth is always accessible"
-# simplification. Pair with ENABLE_ROTH_CONVERSION to actually build the ladder.
+# --- Roth distribution rules ------------------------------------------------
+# ROTH_LADDER_ENABLED is the switch between two explicit assumptions:
+#   False (default, backward compatible): Roth distributions are always
+#     tax- and penalty-free. That is an optimistic simplification, NOT tax
+#     law -- it ignores earnings taxation, conversion recapture and the
+#     qualified-distribution five-year clock.
+#   True: IRS rules per owner and account type. Roth IRA ordering is regular
+#     contributions, then conversion cohorts FIFO (taxable part before
+#     nontaxable, 10% recapture on the taxable part inside five taxable
+#     years and before 59.5), then earnings (taxable unless qualified:
+#     five taxable years from the first Roth IRA year AND 59.5). Designated
+#     Roth 401(k) distributions are pro-rata basis/earnings unless qualified
+#     under that account's own five-year clock plus 59.5. Unknown opening
+#     history defaults to full basis + seasoned clock (see the basis fields
+#     above); set those fields to override.
+# The name is kept for saved-profile compatibility.
 ROTH_LADDER_ENABLED = False
 ROTH_LADDER_SEASONING_YEARS = 5
 

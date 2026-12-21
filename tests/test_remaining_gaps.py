@@ -188,10 +188,18 @@ class TestRothCatchUp:
             assert cf["your_401k"] == 32_500 and cf["your_401k_roth"] == 8_000
             assert cf["your_agi"] == pytest.approx(220_000 - 24_500)
             p = sim.create_initial_portfolio()
-            k0, r0 = p.accounts["your_401k"].balance, p.accounts["your_roth_ira"].balance
+            k0 = p.accounts["your_401k"].balance
+            # No opening Roth 401(k) balance, so the account is created by
+            # the catch-up contribution itself.
+            r0 = p.accounts["your_roth_401k"].balance \
+                if "your_roth_401k" in p.accounts else 0.0
+            ira0 = p.accounts["your_roth_ira"].balance
             sim.simulate_accumulation_year(p, 55, 0.0)
             assert p.accounts["your_401k"].balance - k0 == pytest.approx(24_500 + cf["your_match"])
-            assert p.accounts["your_roth_ira"].balance - r0 >= 8_000
+            # The catch-up is a designated Roth 401(k) contribution, not a
+            # Roth IRA contribution.
+            assert p.accounts["your_roth_401k"].balance - r0 == pytest.approx(8_000)
+            assert p.accounts["your_roth_ira"].balance - ira0 < 8_000
 
     def test_take_home_pays_for_it(self, monkeypatch):
         with applied(self.ov(55, 220_000, 32_500)):

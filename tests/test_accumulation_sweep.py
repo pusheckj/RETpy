@@ -25,7 +25,10 @@ from retirement_sim.account_simulation import (
 
 
 def _added(portfolio, before, name):
-    return portfolio.accounts[name].balance - before[name]
+    # An account created during the year (e.g. the designated Roth 401(k)
+    # first funded by a mega-backdoor rollover) starts from $0.
+    acct = portfolio.accounts.get(name)
+    return (acct.balance if acct else 0.0) - before.get(name, 0.0)
 
 
 def _snapshot(portfolio):
@@ -192,11 +195,18 @@ class TestFullProfileNoLeak:
             # and employer money (401k employee + match, HSA + match) funds the
             # retirement accounts and is intentionally excluded from this
             # income identity.
+            # The designated Roth 401(k)s belong here too: mega-backdoor
+            # in-plan rollovers (and Roth catch-up deferrals, netted out of
+            # take-home) are after-tax money. PR #4 routes the sample
+            # profile's $9,000 mega-backdoor there instead of the Roth IRA;
+            # omitting it reads as a leak that never happened.
             after_tax_funded = (
                 "your_brokerage",
                 "partner_brokerage",
                 "your_roth_ira",
                 "partner_roth_ira",
+                "your_roth_401k",
+                "partner_roth_401k",
                 "child1_529",
                 "child2_529",
             )

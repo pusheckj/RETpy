@@ -125,7 +125,7 @@ def test_sidebar_payoff_projection_is_memoised():
 # A first run that Streamlit stops (an edit arrived) starts again
 # ---------------------------------------------------------------------------
 
-@pytest.mark.integration  # full-app AppTest, ~200-225s in CI
+@pytest.mark.integration  # full-app AppTest, ~200-225s in CI; 317.7s total on a slow runner
 def test_a_stopped_first_run_starts_again_on_the_next_rerun(monkeypatch):
     """Streamlit stops a running script when new input arrives. The stop is a BaseException, so
     the guard must stay unset and the next rerun must run the plan. Before, an edit during the
@@ -150,7 +150,9 @@ def test_a_stopped_first_run_starts_again_on_the_next_rerun(monkeypatch):
             raise StopException()
         return real(*a, **k)
 
-    at = AppTest.from_file(os.path.join(_UI, "app.py"), default_timeout=300).run()
+    # 600s like the persist restore/owner runs: one script run here measured
+    # past the old 300s limit in CI (317.7s whole-test) on a slow runner.
+    at = AppTest.from_file(os.path.join(_UI, "app.py"), default_timeout=600).run()
     at.button(key="device_skip").click().run()
     next(b for b in at.button if b.label == "Open the retirement planner").click().run()
     monkeypatch.setattr(sr, "plan_full_analysis", stopped_once)
