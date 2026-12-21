@@ -83,3 +83,58 @@ def after_side_panel():
         out[name] = (dict(PROFILES[name]), dict(at.session_state["user_overrides"]))
     assert len(out) == 4
     return out
+
+
+# ---------------------------------------------------------------------------
+# CI failure annotations
+#
+# GitHub Actions logs need a sign-in to read; run annotations do not. Under
+# Actions, each failing test is also reported as an ::error:: annotation (and
+# the slowest tests as one ::warning::), so a red run names its failures on
+# the run page and through the API, without opening the log. Actions keeps
+# only the first few annotations per step, so failures are chunked into a
+# handful of long messages instead of one per test. Local runs are untouched.
+
+_CI_FAILURES: list = []          # (nodeid, short failure text)
+_CI_DURATIONS: list = []         # (seconds, nodeid), call phase only
+
+
+def _in_actions() -> bool:
+    return os.environ.get("GITHUB_ACTIONS") == "true"
+
+
+def pytest_runtest_logreport(report) -> None:
+    if not _in_actions():
+        return
+    if report.when == "call":
+        _CI_DURATIONS.append((report.duration, report.nodeid))
+    if report.failed:
+        text = str(report.longrepr) if report.longrepr else ""
+        _CI_FAILURES.append((report.nodeid, text[-1500:]))
+
+
+def _annotation(level: str, title: str, body: str) -> None:
+    esc = body.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
+    os.write(1, f"::{level} title={title}::{esc}\n".encode())
+
+
+def pytest_sessionfinish(session, exitstatus) -> None:
+    if not _in_actions():
+        return
+    if _CI_FAILURES:
+        blocks = [f"FAILED {nodeid}\n{text}" for nodeid, text in _CI_FAILURES]
+        chunks, chunk = [], ""
+        for block in blocks:
+            if chunk and len(chunk) + len(block) > 6000:
+                chunks.append(chunk)
+                chunk = ""
+            chunk += block + "\n\n"
+        if chunk:
+            chunks.append(chunk)
+        for i, chunk in enumerate(chunks, 1):
+            _annotation("error", f"pytest failures {i}/{len(chunks)} "
+                                 f"({len(_CI_FAILURES)} failing)", chunk.rstrip())
+    slowest = sorted(_CI_DURATIONS, reverse=True)[:30]
+    if slowest:
+        body = "\n".join(f"{secs:8.1f}s  {nodeid}" for secs, nodeid in slowest)
+        _annotation("warning", "pytest slowest tests", body)
