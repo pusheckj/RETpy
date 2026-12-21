@@ -4,6 +4,13 @@ All notable changes to this project will be documented in this file. Format: [Ke
 
 ## [Unreleased]
 
+### Added (brokerage cost basis; capital losses now count)
+- Accounts now asks, for each taxable brokerage, **I know the brokerage cost basis**. Enter the adjusted basis from the brokerage statement and sales are taxed only on the gain above it. Leave it off and nothing changes: the plan keeps assuming half the starting balance is unrealized gain, and now says so. Basis can be $0, or more than the balance if the account is underwater. It is saved with your profile, per owner.
+- Before, there was no way to state a basis at all: every brokerage started at exactly half gain, whatever you had actually paid.
+- Selling at a loss now counts. Losses offset the same return's gains that year, up to $3,000 comes off other income, and the rest carries forward to shelter later gains. Before, a loss was silently discarded and the full gain elsewhere was still taxed. A tiny brokerage (under $100) also had its gain skipped and its basis erased; that shortcut is gone.
+- Plans that do not state a basis and never sell at a loss project as before. Stating a basis near the balance lowers projected gains tax; a near-zero basis raises it.
+- Still simplified, and now written down in `docs/TAX_MODEL.md`: basis is carried in today's dollars (in law it is not inflation-indexed, so long-held gains are understated), all gains are long-term and average-cost, and dividends/distributions are not taxed along the way.
+- Tests: `tests/test_taxable_cost_basis.py`.
 ### Fixed (Roth basis, conversions and early withdrawals)
 - A Roth conversion could lose money or put it in the wrong person's account. If the person converting had no Roth IRA, the converted dollars either vanished while the tax was still charged, or landed in their partner's Roth IRA. Conversions now always go to the converting person's own Roth IRA, creating one if needed. A Roth 401(k) alone no longer counts as the destination.
 - With **Enforce the 5-year conversion ladder** on, Roth withdrawals now follow the IRS rules for each person separately. Roth IRA money comes out as contributions first, then conversions oldest first (with the 10% recapture tax on the taxable part inside five years and before 59½), then earnings. Earnings are taxed until the account is qualified, which needs five tax years from the first Roth year as well as age 59½, so a first Roth opened late is no longer tax-free at 59½. Roth 401(k) withdrawals are part basis and part earnings instead of contributions-first. With the ladder off, the plan keeps the old optimistic assumption that Roth money is always tax- and penalty-free; the switch now says so plainly.

@@ -235,7 +235,21 @@ class TestLifecycleFeaturesDefaultOff:
         # order (ca721b3, alone: {45: 0.2325, 50: 0.7615}). Measured by checking out each
         # commit. The premium growth is the large, intended cost increase (CHANGELOG:
         # earliest age +1 year on the demo households). Previously {45: 0.2655, 50: 0.757}.
-        assert results == {45: 0.2185, 50: 0.704}   # 6% premium growth + IRS-order tax
+        # REBASELINED 2026-12-21 for taxable cost basis / capital losses
+        # (PR #5): signed average-cost realization, loss netting, the $3,000
+        # deduction and per-return carryforward, effective capital income in
+        # MAGI, and removal of the sub-$100 tax/basis-erasure shortcut. This
+        # default profile states no basis, so it keeps the 50% starting
+        # assumption; the only mechanisms that can move it are underwater
+        # sales now producing a tax benefit (previously discarded) and the
+        # tiny-account shortcut going away. That is a small tax reduction in
+        # expectation, so success should move up or stay flat; the pin moves
+        # slightly DOWN (-0.45pp / -0.2pp, 9 and 4 paths of 2000) from
+        # chaotic reshuffling of marginal withdrawal paths, the same caveat
+        # as the 2026-08-23/26 entries. Paired-seed check at N=4000: main
+        # {45: 0.2112, 50: 0.6917} vs PR #5 {45: 0.207, 50: 0.699} -- mixed
+        # signs, within noise. Previously {45: 0.2185, 50: 0.704}.
+        assert results == {45: 0.214, 50: 0.702}   # capital losses now count
 
 
 # ==============================================================================
