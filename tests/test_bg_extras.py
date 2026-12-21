@@ -492,10 +492,21 @@ def _planner_can_rerun(monkeypatch):
 
 
 def _planner(monkeypatch):
-    """The hosted planner past its walkthrough, first run done (500 simulations)."""
+    """The hosted planner past its walkthrough, first run done (500 simulations).
+
+    The follow-ups queue to a manual executor that never releases them, instead
+    of draining inline one per script run: the inline drain (goal levers, FI,
+    SWR and the 2,000-simulation mortgage sweep) cost minutes in every test
+    that only needs the main result, and whether it had finished caching the
+    plans by the time a test clicked Run decided if that Run queued anything
+    at all. Each test below replaces the queue with its own entries.
+    """
     from streamlit.testing.v1 import AppTest
     monkeypatch.setenv("RETIREMENT_SIM_HOSTED", "1")
-    monkeypatch.setenv("RETIREMENT_SIM_BG_EXTRAS", "0")
+    monkeypatch.setenv("RETIREMENT_SIM_BG_EXTRAS", "1")
+    monkeypatch.setenv("RETIREMENT_SIM_BROWSER_COMPUTE", "0")
+    monkeypatch.setattr(sr, "_bg_executor", lambda: ManualExecutor())
+    monkeypatch.setattr(session_wake, "make_waker", lambda: FakeWaker())
     at = AppTest.from_file(APP, default_timeout=300).run()
     at.button(key="device_skip").click().run()
     next(b for b in at.button if b.label == "Open the retirement planner").click().run()
@@ -533,10 +544,14 @@ def test_a_run_queues_the_follow_ups_in_the_pool_and_a_rerun_shows_them(monkeypa
     monkeypatch.setenv("RETIREMENT_SIM_BROWSER_COMPUTE", "0")        # no browser workers: the server's pool
     monkeypatch.setattr(sr, "_bg_executor", lambda: ex)
     monkeypatch.setattr(session_wake, "make_waker", lambda: waker)
-    ov = dict(at.session_state["user_overrides"])
-    ov["YOUR_AGE"] += 1                                               # an edit: the results go stale
-    at.session_state["user_overrides"] = ov
-    at.run()
+    if session_wake.KEY in at.session_state:                          # _planner's waker, not this test's
+        del at.session_state[session_wake.KEY]
+    # An edit through the widget, so it sticks: writing user_overrides directly
+    # is reverted by the sidebar, which writes the widget value back every
+    # render -- the Run then hit the plan cache, stored the follow-ups inline
+    # and queued nothing.
+    age = at.number_input(key="ay_your_age")
+    age.set_value(age.value + 1).run()
     for key in ("fi_result", "swr_result", "goal_levers_result", "mortgage_paydown_result"):
         if key in at.session_state:                                   # the first run's, computed inline
             del at.session_state[key]
