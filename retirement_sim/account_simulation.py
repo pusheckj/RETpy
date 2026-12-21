@@ -325,6 +325,16 @@ class Account:
     balance: float
     owner: str
     cost_basis: float = 0.0
+    # Roth opening history. None = unknown: the portfolio applies the legacy
+    # assumption (whole opening balance is contribution/designated basis and
+    # the five-year clock is already seasoned). An explicit 0 is meaningful:
+    # the opening balance is all earnings / unseasoned history is supplied
+    # separately via first_roth_tax_year.
+    roth_contribution_basis: Optional[float] = None
+    first_roth_tax_year: Optional[int] = None
+    # After-tax basis inside a traditional account (Form 8606 / after-tax
+    # 401(k) basis). 0 = the legacy all-pre-tax assumption.
+    traditional_basis: float = 0.0
 
     def __post_init__(self):
         if self.account_type == AccountType.TAXABLE:
@@ -536,7 +546,7 @@ def _withdrawal_order(your_age: float, is_medical: bool) -> List[Tuple[List["Acc
                 ([AccountType.CASH], "none"),
                 ([AccountType.HSA], "none"),  # Tax-free for medical
                 ([AccountType.TAXABLE], "ltcg"),
-                ([AccountType.ROTH_401K, AccountType.ROTH_IRA], "roth_early"),
+                ([AccountType.ROTH_401K, AccountType.ROTH_IRA], "roth"),
                 ([AccountType.TRADITIONAL_401K, AccountType.TRADITIONAL_IRA], "income_early"),
             ]
         return [
@@ -544,7 +554,7 @@ def _withdrawal_order(your_age: float, is_medical: bool) -> List[Tuple[List["Acc
             ([AccountType.HSA], "none"),
             ([AccountType.TAXABLE], "ltcg"),
             ([AccountType.TRADITIONAL_401K, AccountType.TRADITIONAL_IRA], "income"),
-            ([AccountType.ROTH_401K, AccountType.ROTH_IRA], "none"),
+            ([AccountType.ROTH_401K, AccountType.ROTH_IRA], "roth"),
         ]
 
     if your_age < cfg.EARLY_WITHDRAWAL_AGE_401K_IRA:
@@ -552,7 +562,7 @@ def _withdrawal_order(your_age: float, is_medical: bool) -> List[Tuple[List["Acc
             ([AccountType.CASH], "none"),
             ([AccountType.TAXABLE], "ltcg"),
             # Roth CONTRIBUTIONS can be withdrawn tax/penalty-free
-            ([AccountType.ROTH_401K, AccountType.ROTH_IRA], "roth_early"),
+            ([AccountType.ROTH_401K, AccountType.ROTH_IRA], "roth"),
             # Traditional accounts: income tax + 10% penalty
             ([AccountType.TRADITIONAL_401K, AccountType.TRADITIONAL_IRA], "income_early"),
             # HSA for non-medical: income tax + 20% penalty (WORST option, last resort)
@@ -564,7 +574,7 @@ def _withdrawal_order(your_age: float, is_medical: bool) -> List[Tuple[List["Acc
         ([AccountType.CASH], "none"),
         ([AccountType.TAXABLE], "ltcg"),
         ([AccountType.TRADITIONAL_401K, AccountType.TRADITIONAL_IRA], "income"),
-        ([AccountType.ROTH_401K, AccountType.ROTH_IRA], "none"),
+        ([AccountType.ROTH_401K, AccountType.ROTH_IRA], "roth"),
         # A non-medical HSA draw keeps its 20% additional tax until age 65
         # (cfg.EARLY_WITHDRAWAL_AGE_HSA), NOT 59.5 — tagging it "income" across the
         # whole >=59.5 branch skipped the penalty for ages 59.5-64 and made the
@@ -732,18 +742,30 @@ class AccountPortfolio:
         # "no carve-out — the schedule acts on the whole traditional balance".
         self.sepp_carveout_balance = None
         self.total_sepp_distributions = 0.0
-        # Roth conversion ladder: dated cohorts of converted PRINCIPAL, so the
-        # 5-year seasoning rule can be enforced. [(age_converted, amount), ...]
+        # --- Roth ledgers (per owner, IRA and designated Roth kept apart) ---
+        # IRS ordering aggregates one owner's Roth IRAs, never spouses and
+        # never a Roth IRA with a designated Roth 401(k).  ``roth_conversion_
+        # cohorts`` stays as the historical [(primary_age, gross_amount)]
+        # compatibility view; the remaining taxable/nontaxable layers live in
+        # _roth_ira_cohorts and are consumed FIFO.
         self.roth_conversion_cohorts: List[Tuple[float, float]] = []
-        # Cumulative ORDINARY Roth contribution basis: direct/backdoor Roth IRA
-        # contributions and mega-backdoor after-tax 401(k) dollars, plus whatever
-        # Roth balance the household started with. Unlike converted principal this
-        # money is ALWAYS withdrawable tax- and penalty-free at any age, so the
-        # ROTH_LADDER_ENABLED branch must count it as free room -- otherwise
-        # enabling the ladder penalizes contributions that the IRS never
-        # penalizes. Maintained by add_account() and contribute().
+        self._roth_ira_basis: Dict[str, float] = {}
+        self._roth_ira_cohorts: Dict[str, List[Dict[str, float]]] = {}
+        self._roth_ira_cohorts_gross: Dict[str, List[Dict[str, float]]] = {}
+        # First Roth IRA tax year per owner; 0 is the legacy "seasoned"
+        # sentinel for an opening balance with unknown history, None means
+        # no Roth IRA funding has happened yet.
+        self._roth_ira_first_year: Dict[str, Optional[int]] = {}
+        self._roth_401k_basis: Dict[str, float] = {}
+        self._roth_401k_first_year: Dict[str, Optional[int]] = {}
+        # In-plan Roth rollover recapture layers per owner.
+        self._roth_401k_rollovers: Dict[str, List[Dict[str, float]]] = {}
+        self._traditional_ira_basis: Dict[str, float] = {}
+        self._roth_opening_credited: Dict[str, Tuple[str, str, float]] = {}
+        # Compatibility scalar: remaining Roth IRA contribution basis plus
+        # remaining designated Roth basis, household-wide.  Kept in sync by
+        # _sync_roth_compat(); new code should use the per-owner ledgers.
         self.roth_contribution_basis = 0.0
-        # Roth basis consumed so far by penalty-free ladder draws.
         self._roth_basis_drawn = 0.0
         # Contributions stopped because Coast FIRE kicked in (for reporting).
         self.coasting = False
@@ -796,14 +818,79 @@ class AccountPortfolio:
         if self.initial_retirement_portfolio > 0:
             self.target_portfolio_inflation_adjusted = self.initial_retirement_portfolio * inflation_factor
 
+    # ------------------------------------------------------------------
+    # Roth ledger helpers
+    # ------------------------------------------------------------------
+    def _sync_roth_compat(self):
+        self.roth_contribution_basis = (
+            sum(self._roth_ira_basis.values()) + sum(self._roth_401k_basis.values()))
+
+    def _tax_year_for_age(self, your_age: float) -> int:
+        return int(cfg.CURRENT_YEAR + round(float(your_age) - float(cfg.YOUR_AGE)))
+
+    def _note_roth_first_year(self, ledger, owner, tax_year):
+        current = ledger.get(owner)
+        if current is None or (current != 0 and tax_year < current):
+            ledger[owner] = int(tax_year)
+
+    def _ensure_roth_account(self, owner: str, account_type: AccountType) -> Account:
+        """First existing same-owner account of ``account_type`` (insertion
+        order, so multiple Roth IRAs aggregate deterministically), creating
+        one if none exists.  A conversion therefore never has nowhere to go
+        and never lands in the other owner's account."""
+        for account in self.accounts.values():
+            if account.owner == owner and account.account_type == account_type:
+                return account
+        prefix = "your" if owner == "you" else owner
+        base = f"{prefix}_roth_ira" if account_type == AccountType.ROTH_IRA \
+            else f"{prefix}_roth_401k"
+        name, suffix = base, 2
+        while name in self.accounts:
+            name = f"{base}_{suffix}"
+            suffix += 1
+        account = Account(name, account_type, 0.0, owner)
+        self.add_account(account)
+        return account
+
     def add_account(self, account: Account):
+        # Replacing an account must not double-count its opening basis.
+        credited = self._roth_opening_credited.pop(account.name, None)
+        if credited is not None:
+            owner, kind, amount = credited
+            ledger = (self._roth_ira_basis if kind == "ira"
+                      else self._roth_401k_basis if kind == "401k"
+                      else self._traditional_ira_basis)
+            ledger[owner] = max(0.0, ledger.get(owner, 0.0) - amount)
         self.accounts[account.name] = account
-        # A starting Roth balance is (for a pre-retirement household) contribution
-        # basis, so credit it: the default non-ladder path already assumes Roth
-        # draws come from contributions, and the ladder must not be stricter about
-        # money that was never a conversion.
         if account.account_type in (AccountType.ROTH_IRA, AccountType.ROTH_401K):
-            self.roth_contribution_basis += max(0.0, float(account.balance))
+            is_ira = account.account_type == AccountType.ROTH_IRA
+            basis_ledger = self._roth_ira_basis if is_ira else self._roth_401k_basis
+            year_ledger = (self._roth_ira_first_year if is_ira
+                           else self._roth_401k_first_year)
+            if account.roth_contribution_basis is None:
+                # Legacy unknown-history assumption, now explicit: the whole
+                # opening balance is basis.  Supplying an explicit basis
+                # (including 0) overrides it.
+                basis = max(0.0, float(account.balance))
+            else:
+                basis = max(0.0, float(account.roth_contribution_basis))
+            basis_ledger[account.owner] = basis_ledger.get(account.owner, 0.0) + basis
+            self._roth_opening_credited[account.name] = (
+                account.owner, "ira" if is_ira else "401k", basis)
+            if account.first_roth_tax_year is not None:
+                self._note_roth_first_year(
+                    year_ledger, account.owner, int(account.first_roth_tax_year))
+            elif float(account.balance) > 0 and year_ledger.get(account.owner) is None:
+                # Unknown opening history: seasoned clock (legacy default).
+                year_ledger[account.owner] = 0
+            self._sync_roth_compat()
+        elif account.account_type == AccountType.TRADITIONAL_IRA:
+            basis = max(0.0, float(account.traditional_basis or 0.0))
+            if basis:
+                self._traditional_ira_basis[account.owner] = (
+                    self._traditional_ira_basis.get(account.owner, 0.0) + basis)
+                self._roth_opening_credited[account.name] = (
+                    account.owner, "trad_ira", basis)
 
     def get_total_balance(self) -> float:
         return sum(a.balance for a in self.accounts.values())
@@ -1143,22 +1230,219 @@ class AccountPortfolio:
         if self.sepp_carveout_balance:
             self.sepp_carveout_balance *= (1.0 + annual_return)
 
-    def contribute(self, account_name: str, amount: float):
-        if account_name in self.accounts:
-            self.accounts[account_name].balance += amount
-            if self.accounts[account_name].account_type == AccountType.TAXABLE:
-                self.accounts[account_name].cost_basis += amount
-            elif self.accounts[account_name].account_type in (
-                AccountType.ROTH_IRA, AccountType.ROTH_401K
-            ):
-                # Direct/backdoor Roth IRA and mega-backdoor after-tax 401(k)
-                # dollars: always penalty-free basis. (Roth CONVERSIONS bypass
-                # contribute() -- perform_roth_conversion credits the balance
-                # directly and records a dated cohort instead.)
-                self.roth_contribution_basis += max(0.0, float(amount))
+    def contribute(self, account_name: str, amount: float,
+                   roth_source: Optional[str] = None,
+                   taxable_amount: float = 0.0,
+                   your_age: Optional[float] = None):
+        """Deposit ``amount`` and classify Roth dollars by source.
+
+        ``roth_source`` is one of ``contribution`` (direct Roth IRA),
+        ``conversion`` (backdoor / converted principal; ``taxable_amount``
+        is the part included in income), ``designated`` (Roth 401(k)
+        deferral / catch-up) or ``in_plan_rollover`` (mega-backdoor;
+        ``taxable_amount`` is converted earnings subject to recapture).
+        The default infers contribution for a Roth IRA and designated for a
+        Roth 401(k), preserving the old call sites that mean those things.
+        """
+        if account_name not in self.accounts:
+            return
+        account = self.accounts[account_name]
+        amount = float(amount)
+        account.balance += amount
+        if account.account_type == AccountType.TAXABLE:
+            account.cost_basis += amount
+            return
+        if account.account_type not in (AccountType.ROTH_IRA, AccountType.ROTH_401K):
+            return
+        age = self.current_your_age if your_age is None else your_age
+        tax_year = self._tax_year_for_age(age)
+        if amount < 0:
+            # A negative deposit is a distribution for ledger purposes:
+            # consume layers in IRS order (tax itself is the caller's job).
+            self._consume_roth_ledger(account, -amount, age)
+            return
+        if amount == 0:
+            return
+        owner = account.owner
+        if account.account_type == AccountType.ROTH_IRA:
+            source = roth_source or "contribution"
+            self._note_roth_first_year(self._roth_ira_first_year, owner, tax_year)
+            if source == "conversion":
+                taxable = min(amount, max(0.0, float(taxable_amount or 0.0)))
+                cohort = {"tax_year": float(tax_year), "taxable": taxable,
+                          "nontaxable": amount - taxable}
+                self._roth_ira_cohorts.setdefault(owner, []).append(dict(cohort))
+                self._roth_ira_cohorts_gross.setdefault(owner, []).append(cohort)
+            else:
+                self._roth_ira_basis[owner] = \
+                    self._roth_ira_basis.get(owner, 0.0) + amount
+        else:
+            source = roth_source or "designated"
+            self._note_roth_first_year(self._roth_401k_first_year, owner, tax_year)
+            # Designated deferrals and in-plan rollovers both become basis
+            # (the taxable part of a rollover was included in income).
+            self._roth_401k_basis[owner] = \
+                self._roth_401k_basis.get(owner, 0.0) + amount
+            if source == "in_plan_rollover":
+                taxable = min(amount, max(0.0, float(taxable_amount or 0.0)))
+                self._roth_401k_rollovers.setdefault(owner, []).append(
+                    {"tax_year": float(tax_year), "taxable": taxable,
+                     "nontaxable": amount - taxable})
+        self._sync_roth_compat()
+
+    def _roth_balance(self, owner: str, account_type: AccountType) -> float:
+        return sum(a.balance for a in self.accounts.values()
+                   if a.owner == owner and a.account_type == account_type)
+
+    def _consume_roth_ledger(self, account: Account, amount: float,
+                             your_age: float) -> Tuple[float, float]:
+        """Consume Roth layers for a distribution of ``amount``.
+
+        Returns ``(taxable_earnings, penalty_base)`` under IRS ordering,
+        without booking tax.  Roth IRA: regular contributions, then
+        conversion cohorts FIFO (taxable part before nontaxable), then
+        earnings.  Designated Roth: pro-rata basis/earnings, with in-plan
+        rollover recapture approximated by allocating basis consumed to
+        the oldest rollover layers first.
+        """
+        owner = account.owner
+        owner_age = self.owner_age(owner, your_age)
+        tax_year = self._tax_year_for_age(your_age)
+        under_595 = owner_age < cfg.EARLY_WITHDRAWAL_AGE_401K_IRA
+        remaining = max(0.0, float(amount))
+        if account.account_type == AccountType.ROTH_IRA:
+            first = self._roth_ira_first_year.get(owner)
+            qualified = (first is not None and tax_year >= first + 5
+                         and not under_595)
+            basis = self._roth_ira_basis.get(owner, 0.0)
+            take = min(remaining, basis)
+            self._roth_ira_basis[owner] = basis - take
+            remaining -= take
+            self._roth_basis_drawn += take
+            penalty_base = 0.0
+            for cohort in self._roth_ira_cohorts.get(owner, []):
+                if remaining <= 0:
+                    break
+                for layer in ("taxable", "nontaxable"):
+                    if remaining <= 0:
+                        break
+                    take = min(remaining, cohort[layer])
+                    cohort[layer] -= take
+                    remaining -= take
+                    self._roth_basis_drawn += take
+                    if (layer == "taxable" and under_595
+                            and tax_year < cohort["tax_year"] + 5):
+                        penalty_base += take
+            earnings = remaining
+            self._sync_roth_compat()
+            if qualified:
+                return 0.0, 0.0
+            if under_595:
+                penalty_base += earnings
+            return earnings, penalty_base
+        # Designated Roth 401(k): pro-rata, never contributions-first.
+        total = self._roth_balance(owner, AccountType.ROTH_401K)
+        basis = self._roth_401k_basis.get(owner, 0.0)
+        first = self._roth_401k_first_year.get(owner)
+        qualified = (first is not None and tax_year >= first + 5
+                     and not under_595)
+        if total <= 0:
+            return 0.0, 0.0
+        basis_share = min(1.0, max(0.0, basis / total))
+        basis_consumed = min(basis, remaining * basis_share)
+        earnings = max(0.0, remaining - basis_consumed)
+        self._roth_401k_basis[owner] = basis - basis_consumed
+        self._roth_basis_drawn += basis_consumed
+        penalty_base = earnings if under_595 else 0.0
+        # Recapture: basis consumed is allocated to rollover layers FIFO.
+        alloc = basis_consumed
+        for cohort in self._roth_401k_rollovers.get(owner, []):
+            if alloc <= 0:
+                break
+            for layer in ("taxable", "nontaxable"):
+                if alloc <= 0:
+                    break
+                take = min(alloc, cohort[layer])
+                cohort[layer] -= take
+                alloc -= take
+                if (layer == "taxable" and under_595
+                        and tax_year < cohort["tax_year"] + 5):
+                    penalty_base += take
+        self._sync_roth_compat()
+        if qualified:
+            return 0.0, 0.0
+        return earnings, penalty_base
+
+    def _roth_distribution_tax(self, account: Account, amount: float,
+                               your_age: float) -> Tuple[float, float]:
+        """``(income_tax, penalty)`` for a Roth distribution, consuming the
+        owner's ledger.  With ROTH_LADDER_ENABLED off this is the legacy
+        simplification (Roth always tax/penalty-free) -- an explicit
+        optimistic assumption, not tax law; the ledger still consumes in
+        IRS order so the accounting stays coherent."""
+        earnings, penalty_base = self._consume_roth_ledger(account, amount, your_age)
+        if not getattr(cfg, "ROTH_LADDER_ENABLED", False):
+            return 0.0, 0.0
+        tax = (self.calculate_marginal_tax_on_income(earnings, owner=account.owner)
+               if earnings > 0 else 0.0)
+        penalty = penalty_base * cfg.EARLY_WITHDRAWAL_PENALTY_401K_IRA
+        if penalty > 0:
+            self.total_early_withdrawal_penalties += penalty
+        return tax, penalty
+
+    def _traditional_taxable_portion(self, account: Account,
+                                     amount: float) -> float:
+        """Taxable part of a traditional distribution, recovering basis
+        pro-rata (aggregate for the owner's traditional IRAs, per-account
+        for a 401(k)) and reducing the basis ledger."""
+        amount = max(0.0, float(amount))
+        if account.account_type == AccountType.TRADITIONAL_IRA:
+            basis = self._traditional_ira_basis.get(account.owner, 0.0)
+            total = self._roth_balance(account.owner, AccountType.TRADITIONAL_IRA)
+            if basis <= 0 or total <= 0:
+                return amount
+            recovered = min(basis, amount * min(1.0, basis / total))
+            self._traditional_ira_basis[account.owner] = basis - recovered
+            return amount - recovered
+        basis = max(0.0, float(account.traditional_basis or 0.0))
+        if basis <= 0 or account.balance <= 0:
+            return amount
+        recovered = min(basis, amount * min(1.0, basis / account.balance))
+        account.traditional_basis = basis - recovered
+        return amount - recovered
+
+    def roth_penalty_free_amount(self, your_age: float) -> float:
+        """Roth dollars reachable without the 10% additional tax at
+        ``your_age`` (primary age): per owner, Roth IRA basis plus seasoned
+        conversion layers (full balance once the owner is 59.5), and a
+        designated Roth balance only once qualified -- a nonqualified
+        designated distribution is pro-rata earnings, so none of it is
+        counted as penalty-free bridge fuel."""
+        tax_year = self._tax_year_for_age(your_age)
+        total = 0.0
+        owners = {a.owner for a in self.accounts.values()
+                  if a.account_type in (AccountType.ROTH_IRA, AccountType.ROTH_401K)}
+        for owner in owners:
+            owner_age = self.owner_age(owner, your_age)
+            ira_balance = self._roth_balance(owner, AccountType.ROTH_IRA)
+            if owner_age >= cfg.EARLY_WITHDRAWAL_AGE_401K_IRA:
+                total += max(0.0, ira_balance)
+            else:
+                seasoned = sum(
+                    c["taxable"] + c["nontaxable"]
+                    for c in self._roth_ira_cohorts.get(owner, [])
+                    if tax_year >= c["tax_year"] + 5)
+                total += min(max(0.0, ira_balance),
+                             self._roth_ira_basis.get(owner, 0.0) + seasoned)
+            first = self._roth_401k_first_year.get(owner)
+            if (owner_age >= cfg.EARLY_WITHDRAWAL_AGE_401K_IRA
+                    and first is not None and tax_year >= first + 5):
+                total += max(0.0, self._roth_balance(owner, AccountType.ROTH_401K))
+        return total
 
     def withdraw_tax_efficient(self, amount_needed: float, is_medical: bool = False,
-                               your_age: float = 60) -> Tuple[float, float]:
+                               your_age: float = 60,
+                               allowed_account_types=None) -> Tuple[float, float]:
         """
         Withdraw enough to cover a NET cash need, funding the income tax and
         early-withdrawal penalties out of additional withdrawals ("gross-up").
@@ -1190,7 +1474,8 @@ class AccountPortfolio:
             if net_shortfall <= GROSSUP_TOLERANCE:
                 break
             withdrawn, cost = self._withdraw_single_pass(
-                net_shortfall, is_medical=is_medical, your_age=your_age
+                net_shortfall, is_medical=is_medical, your_age=your_age,
+                allowed_account_types=allowed_account_types,
             )
             total_withdrawn += withdrawn
             total_cost += cost
@@ -1205,8 +1490,37 @@ class AccountPortfolio:
 
         return total_withdrawn, total_cost
 
+    def pay_roth_conversion_tax(self, amount: float,
+                                your_age: float = 60) -> Tuple[float, float, float]:
+        """Fund conversion tax from outside accounts first.
+
+        Policy (explicit): cash/taxable first, grossed up for tax on the
+        funding withdrawal.  Only if outside money cannot deliver the full
+        net amount does the draw fall back to the normal withdrawal order
+        (which may touch Roth/traditional money and its tax/penalties).
+        Returns ``(gross_withdrawn, funding_cost, shortfall)``; a positive
+        shortfall means the tax could not be fully paid from the portfolio
+        and the caller must not book the year as solvent on that basis.
+        """
+        if amount <= 0:
+            return 0.0, 0.0, 0.0
+        gross, cost = self.withdraw_tax_efficient(
+            amount, is_medical=False, your_age=your_age,
+            allowed_account_types=(AccountType.CASH, AccountType.TAXABLE))
+        delivered = gross - cost
+        shortfall = amount - delivered
+        if shortfall > GROSSUP_TOLERANCE:
+            gross2, cost2 = self.withdraw_tax_efficient(
+                shortfall, is_medical=False, your_age=your_age)
+            gross += gross2
+            cost += cost2
+            delivered += gross2 - cost2
+            shortfall = amount - delivered
+        return gross, cost, max(0.0, shortfall)
+
     def _withdraw_single_pass(self, amount_needed: float, is_medical: bool = False,
-                              your_age: float = 60) -> Tuple[float, float]:
+                              your_age: float = 60,
+                              allowed_account_types=None) -> Tuple[float, float]:
         """
         Withdraw a GROSS target from accounts in tax-efficient order, applying
         early-withdrawal penalties, and return the gross withdrawn plus the
@@ -1237,7 +1551,24 @@ class AccountPortfolio:
         for account_types, base_treatment in withdrawal_order:
             if remaining <= 0:
                 break
-            for account in self.accounts.values():
+            if allowed_account_types is not None:
+                account_types = [t for t in account_types
+                                 if t in allowed_account_types]
+                if not account_types:
+                    continue
+            candidates = list(self.accounts.values())
+            if base_treatment == "roth" and getattr(cfg, "ROTH_LADDER_ENABLED", False):
+                # Owner-aware: an owner past 59.5 (no penalty) before a
+                # younger owner; Roth IRA (basis-first ordering) before a
+                # designated Roth 401(k) (pro-rata earnings).
+                indexed = list(enumerate(candidates))
+                indexed.sort(key=lambda pair: (
+                    0 if self.owner_age(pair[1].owner, your_age)
+                    >= cfg.EARLY_WITHDRAWAL_AGE_401K_IRA else 1,
+                    0 if pair[1].account_type == AccountType.ROTH_IRA else 1,
+                    pair[0]))
+                candidates = [a for _, a in indexed]
+            for account in candidates:
                 if remaining <= 0:
                     break
                 if account.account_type in account_types and account.balance > 0:
@@ -1306,17 +1637,26 @@ class AccountPortfolio:
                             account.cost_basis = 0
 
                     elif tax_treatment == "income":
-                        # Regular income tax (after 59.5, no penalty)
+                        # Regular income tax (after 59.5, no penalty); any
+                        # after-tax traditional basis is recovered tax-free.
+                        taxable = (self._traditional_taxable_portion(
+                            account, withdraw_amount)
+                            if account.account_type in _TRADITIONAL_TYPES
+                            else withdraw_amount)
                         tax = self.calculate_marginal_tax_on_income(
-                            withdraw_amount, owner=account.owner,
+                            taxable, owner=account.owner,
                             retirement=account.account_type in _TRADITIONAL_TYPES)
 
                     elif tax_treatment == "income_early":
                         # Income tax PLUS 10% early withdrawal penalty — unless
                         # an exception applies (Rule of 55 on an employer plan,
                         # or an active 72(t) SEPP schedule).
+                        taxable = (self._traditional_taxable_portion(
+                            account, withdraw_amount)
+                            if account.account_type in _TRADITIONAL_TYPES
+                            else withdraw_amount)
                         tax = self.calculate_marginal_tax_on_income(
-                            withdraw_amount, owner=account.owner,
+                            taxable, owner=account.owner,
                             retirement=account.account_type in _TRADITIONAL_TYPES)
                         # 72(t) coverage is NOT claimed here. A SEPP exempts only
                         # the SCHEDULED distribution, and that distribution never
@@ -1333,7 +1673,7 @@ class AccountPortfolio:
                         # The owner's own age and separation date decide the penalty.
                         is_partner = account.owner == "partner"
                         penalty = cfg.calculate_early_withdrawal_penalty(
-                            withdraw_amount, account.account_type.value,
+                            taxable, account.account_type.value,
                             self.owner_age(account.owner, your_age),
                             separation_age=(self.partner_separation_age if is_partner
                                             else self.separation_age),
@@ -1352,36 +1692,13 @@ class AccountPortfolio:
                             )
                             self.total_early_withdrawal_penalties += penalty
 
-                    elif tax_treatment == "roth_early":
-                        # Roth before 59.5. Default simplification: assume the
-                        # draw comes from contributions, which are always
-                        # tax/penalty-free.
-                        tax = 0
-                        penalty = 0
-                        if getattr(cfg, "ROTH_LADDER_ENABLED", False):
-                            # Ladder mode ENFORCES the 5-year rule instead: only
-                            # SEASONED conversion principal PLUS ordinary
-                            # contribution basis escapes the penalty. Anything
-                            # beyond that is earnings or unseasoned conversion
-                            # money and is penalized.
-                            #
-                            # roth_contribution_basis is what the comment always
-                            # claimed but nothing actually tracked: direct/backdoor
-                            # Roth contributions and mega-backdoor after-tax 401(k)
-                            # dollars. Omitting it meant free_room was 0 for a Roth
-                            # made entirely of contributions, so enabling the
-                            # ladder penalized money the IRS never penalizes and
-                            # made the strategy look strictly worse than leaving it
-                            # off.
-                            seasoned = self.seasoned_conversion_basis(your_age)
-                            basis = getattr(self, "roth_contribution_basis", 0.0)
-                            used = getattr(self, "_roth_basis_drawn", 0.0)
-                            free_room = max(0.0, seasoned + basis - used)
-                            penalized = max(0.0, withdraw_amount - free_room)
-                            self._roth_basis_drawn = used + min(withdraw_amount, free_room)
-                            if penalized > 0:
-                                penalty = penalized * cfg.EARLY_WITHDRAWAL_PENALTY_401K_IRA
-                                self.total_early_withdrawal_penalties += penalty
+                    elif tax_treatment == "roth":
+                        # Per-owner, per-account-type Roth rules (see
+                        # _roth_distribution_tax).  Runs at every age so the
+                        # qualified-distribution five-year clock still taxes
+                        # earnings after 59.5 when it has not run.
+                        tax, penalty = self._roth_distribution_tax(
+                            account, withdraw_amount, your_age)
 
                     account.balance -= withdraw_amount
                     remaining -= withdraw_amount
@@ -1397,8 +1714,10 @@ class AccountPortfolio:
                             self._current_year_withdrawals.get(category, 0.0) + withdraw_amount
                         )
 
-        # Use home equity as last resort
-        if remaining > 0 and self.home_equity > 0 and cfg.USE_HOME_AS_BACKUP:
+        # Use home equity as last resort (never for a restricted draw such
+        # as conversion-tax funding from outside accounts)
+        if (remaining > 0 and allowed_account_types is None
+                and self.home_equity > 0 and cfg.USE_HOME_AS_BACKUP):
             home_contribution = min(remaining, self.home_equity)
             self.home_equity -= home_contribution
             self.home_equity_used += home_contribution
@@ -1475,27 +1794,25 @@ class AccountPortfolio:
             0.0, gross * cfg.HOME_EQUITY_ACCESSIBLE_PCT - self.home_equity_used
         )
 
-    def seasoned_conversion_basis(self, your_age: float) -> float:
-        """Converted principal that has cleared the 5-year seasoning rule.
+    def seasoned_conversion_basis(self, your_age: float,
+                                  owner: Optional[str] = None) -> float:
+        """Converted principal (gross, before any withdrawals) that has
+        cleared its five-taxable-year recapture period (household total, or
+        one owner's).  Remaining layers are in _roth_ira_cohorts."""
+        tax_year = self._tax_year_for_age(your_age)
+        owners = [owner] if owner is not None else list(self._roth_ira_cohorts_gross)
+        return sum(c["taxable"] + c["nontaxable"]
+                   for o in owners for c in self._roth_ira_cohorts_gross.get(o, [])
+                   if tax_year >= c["tax_year"] + 5)
 
-        This is the accessible rung of a Roth conversion ladder: principal
-        converted at least ``ROTH_LADDER_SEASONING_YEARS`` ago comes out tax- and
-        penalty-free even before 59.5. Money converted more recently has not
-        seasoned yet.
-        """
-        years = getattr(cfg, "ROTH_LADDER_SEASONING_YEARS", 5)
-        return sum(
-            amount for (converted_at, amount) in self.roth_conversion_cohorts
-            if float(your_age) - float(converted_at) >= years
-        )
-
-    def unseasoned_conversion_basis(self, your_age: float) -> float:
-        """Converted principal still inside its 5-year window."""
-        years = getattr(cfg, "ROTH_LADDER_SEASONING_YEARS", 5)
-        return sum(
-            amount for (converted_at, amount) in self.roth_conversion_cohorts
-            if float(your_age) - float(converted_at) < years
-        )
+    def unseasoned_conversion_basis(self, your_age: float,
+                                    owner: Optional[str] = None) -> float:
+        """Converted principal (gross) still inside its five-year window."""
+        tax_year = self._tax_year_for_age(your_age)
+        owners = [owner] if owner is not None else list(self._roth_ira_cohorts_gross)
+        return sum(c["taxable"] + c["nontaxable"]
+                   for o in owners for c in self._roth_ira_cohorts_gross.get(o, [])
+                   if tax_year < c["tax_year"] + 5)
 
     def record_year(self, year: int, age: int):
         # A year has elapsed since the last snapshot -> pay down the mortgage and
@@ -1522,6 +1839,7 @@ class AccountPortfolio:
             # The partner's share of by_type, so penalty-free access can follow
             # each owner's own age (an older partner's 401(k) opens first).
             'partner_by_type': self.get_balance_by_type("partner"),
+            'roth_penalty_free': self.roth_penalty_free_amount(age),
             'accounts': {name: acc.balance for name, acc in self.accounts.items()},
             'home_equity': self.home_equity, 'home_equity_used': self.home_equity_used,
             # Loan state, so the UI can chart real home equity (value − principal)
@@ -1531,8 +1849,50 @@ class AccountPortfolio:
         }
         self.yearly_history.append(record)
 
+    def _convert_for_owner(self, owner: str, amount: float,
+                           your_age: float) -> Tuple[float, float]:
+        """Convert ``amount`` of ``owner``'s traditional money into that
+        owner's Roth IRA (created if missing, before anything is drained).
+        Returns ``(converted, tax)``; tax is on the taxable portion only --
+        traditional IRA basis is recovered pro-rata across the owner's
+        traditional IRAs, 401(k) basis pro-rata within the account."""
+        destination = self._ensure_roth_account(owner, AccountType.ROTH_IRA)
+        remaining = max(0.0, float(amount))
+        converted = 0.0
+        taxable_total = 0.0
+        for account in list(self.accounts.values()):
+            if remaining <= 0:
+                break
+            if account.owner != owner or account.account_type not in _TRADITIONAL_TYPES:
+                continue
+            take = min(remaining, max(0.0, account.balance))
+            if take <= 0:
+                continue
+            taxable = self._traditional_taxable_portion(account, take)
+            account.balance -= take
+            remaining -= take
+            converted += take
+            taxable_total += taxable
+        if converted <= 0:
+            return 0.0, 0.0
+        destination.balance += converted
+        tax_year = self._tax_year_for_age(your_age)
+        self._note_roth_first_year(self._roth_ira_first_year, owner, tax_year)
+        cohort = {"tax_year": float(tax_year), "taxable": taxable_total,
+                  "nontaxable": converted - taxable_total}
+        self._roth_ira_cohorts.setdefault(owner, []).append(dict(cohort))
+        self._roth_ira_cohorts_gross.setdefault(owner, []).append(cohort)
+        self.roth_conversion_cohorts.append((float(your_age), float(converted)))
+        tax = self.calculate_marginal_tax_on_income(taxable_total, owner=owner)
+        return converted, tax
+
     def perform_roth_conversion(self, your_age: int) -> Tuple[float, float]:
-        """Perform Roth conversion to fill up lower tax brackets."""
+        """Perform Roth conversion to fill up lower tax brackets.
+
+        Converted dollars always land in the SAME owner's Roth IRA, which
+        is created if the owner has none (a Roth 401(k) is not an IRA
+        conversion destination).  They never disappear and never cross
+        owners."""
         if not cfg.ENABLE_ROTH_CONVERSION:
             return 0.0, 0.0
         if your_age >= cfg.ROTH_CONVERSION_STOP_AGE:
@@ -1544,105 +1904,60 @@ class AccountPortfolio:
                            - self.year_ordinary_income)
         if bracket_room <= 0:
             return 0.0, 0.0
-
         conversion_target = min(bracket_room, cfg.ROTH_CONVERSION_MAX_ANNUAL)
-
-        trad_available = 0
+        # Plan the per-owner allocation (insertion order, as before) before
+        # draining anything, so destinations can be validated/created first.
+        planned: Dict[str, float] = {}
+        remaining = conversion_target
         for account in self.accounts.values():
-            if account.account_type in [AccountType.TRADITIONAL_401K, AccountType.TRADITIONAL_IRA]:
-                trad_available += account.balance
-
-        if trad_available <= 0:
-            return 0.0, 0.0
-
-        conversion_amount = min(conversion_target, trad_available)
-
-        # CONSERVATION (#18b): route converted dollars to the SAME owner's Roth
-        # IRA. A Roth conversion is per-account (you cannot convert your partner's
-        # traditional balance into your own Roth), so drain each owner's
-        # traditional accounts and credit the matching owner's Roth. Track the
-        # converted amount per owner while draining, then deposit to that owner's
-        # Roth (falling back to any available Roth if the owner lacks one).
-        remaining_conversion = conversion_amount
-        converted_by_owner: dict = {}
-        for account in self.accounts.values():
-            if remaining_conversion <= 0:
+            if remaining <= 0:
                 break
-            if account.account_type in [AccountType.TRADITIONAL_401K, AccountType.TRADITIONAL_IRA]:
-                convert_from_this = min(remaining_conversion, account.balance)
-                if convert_from_this <= 0:
-                    continue
-                account.balance -= convert_from_this
-                remaining_conversion -= convert_from_this
-                converted_by_owner[account.owner] = (
-                    converted_by_owner.get(account.owner, 0.0) + convert_from_this
-                )
-
-        # Map each owner to their Roth IRA; deposit converted dollars there.
-        roth_by_owner = {
-            acct.owner: name
-            for name, acct in self.accounts.items()
-            if acct.account_type == AccountType.ROTH_IRA
-        }
-        for owner, amount in converted_by_owner.items():
-            target = roth_by_owner.get(owner)
-            if target is None:
-                # Owner has no Roth IRA: fall back to any available Roth so the
-                # converted dollars are not lost (conservation over attribution).
-                target = next(iter(roth_by_owner.values()), None)
-            if target is not None:
-                self.accounts[target].balance += amount
-
-        tax_paid = self.calculate_marginal_tax_on_income(conversion_amount)
+            if account.account_type in _TRADITIONAL_TYPES and account.balance > 0:
+                take = min(remaining, account.balance)
+                planned[account.owner] = planned.get(account.owner, 0.0) + take
+                remaining -= take
+        if not planned:
+            return 0.0, 0.0
+        conversion_amount = 0.0
+        tax_paid = 0.0
+        for owner, amount in planned.items():
+            converted, tax = self._convert_for_owner(owner, amount, your_age)
+            conversion_amount += converted
+            tax_paid += tax
         self.total_roth_conversions += conversion_amount
         self.roth_conversion_taxes += tax_paid
-        # Record the cohort so the ladder's 5-year seasoning can be enforced.
-        self.roth_conversion_cohorts.append((float(your_age), float(conversion_amount)))
         self.total_taxes_paid += tax_paid
-
         return conversion_amount, tax_paid
 
     def _perform_roth_conversion_two_returns(self, your_age: int) -> Tuple[float, float]:
         """Roth conversion for an unmarried couple: each person fills THEIR OWN
         return up to the target for its filing status, converting their own
-        traditional money into their own Roth IRA. The yearly cap
-        (ROTH_CONVERSION_MAX_ANNUAL) is shared by the household."""
+        traditional money into their own Roth IRA (created if missing). The
+        yearly cap (ROTH_CONVERSION_MAX_ANNUAL) is shared by the household."""
         cap_left = float(cfg.ROTH_CONVERSION_MAX_ANNUAL)
         total_converted = 0.0
         total_tax = 0.0
-        roth_by_owner = {
-            acct.owner: name
-            for name, acct in self.accounts.items()
-            if acct.account_type == AccountType.ROTH_IRA
-        }
         for owner in ("you", "partner"):
             room = max(0.0, cfg.roth_conversion_target(self.return_status[owner])
                        - self._return_income(owner))
             target = min(room, cap_left)
             if target <= 0:
                 continue
-            converted = 0.0
-            for account in self.accounts.values():
-                if converted >= target:
-                    break
-                if account.owner == owner and account.account_type in _TRADITIONAL_TYPES:
-                    take = min(target - converted, account.balance)
-                    if take > 0:
-                        account.balance -= take
-                        converted += take
-            if converted <= 0:
+            available = sum(a.balance for a in self.accounts.values()
+                            if a.owner == owner
+                            and a.account_type in _TRADITIONAL_TYPES
+                            and a.balance > 0)
+            amount = min(target, available)
+            if amount <= 0:
                 continue
-            roth = roth_by_owner.get(owner) or next(iter(roth_by_owner.values()), None)
-            if roth is not None:
-                self.accounts[roth].balance += converted
-            total_tax += self.calculate_marginal_tax_on_income(converted, owner=owner)
+            converted, tax = self._convert_for_owner(owner, amount, your_age)
             total_converted += converted
+            total_tax += tax
             cap_left -= converted
         if total_converted <= 0:
             return 0.0, 0.0
         self.total_roth_conversions += total_converted
         self.roth_conversion_taxes += total_tax
-        self.roth_conversion_cohorts.append((float(your_age), float(total_converted)))
         self.total_taxes_paid += total_tax
         return total_converted, total_tax
 
@@ -2092,8 +2407,18 @@ def create_initial_portfolio() -> AccountPortfolio:
     """Create portfolio with current account balances."""
     portfolio = AccountPortfolio()
     portfolio.add_account(Account("your_401k", AccountType.TRADITIONAL_401K, cfg.YOUR_401K, "you"))
-    portfolio.add_account(Account("your_roth_ira", AccountType.ROTH_IRA, cfg.YOUR_ROTH_IRA, "you"))
-    portfolio.add_account(Account("your_trad_ira", AccountType.TRADITIONAL_IRA, cfg.YOUR_TRADITIONAL_IRA, "you"))
+    portfolio.add_account(Account(
+        "your_roth_ira", AccountType.ROTH_IRA, cfg.YOUR_ROTH_IRA, "you",
+        roth_contribution_basis=getattr(cfg, "YOUR_ROTH_IRA_CONTRIBUTION_BASIS", None),
+        first_roth_tax_year=getattr(cfg, "YOUR_FIRST_ROTH_IRA_TAX_YEAR", None)))
+    if getattr(cfg, "YOUR_ROTH_401K", 0):
+        portfolio.add_account(Account(
+            "your_roth_401k", AccountType.ROTH_401K, cfg.YOUR_ROTH_401K, "you",
+            roth_contribution_basis=getattr(cfg, "YOUR_ROTH_401K_BASIS", None),
+            first_roth_tax_year=getattr(cfg, "YOUR_FIRST_ROTH_401K_TAX_YEAR", None)))
+    portfolio.add_account(Account(
+        "your_trad_ira", AccountType.TRADITIONAL_IRA, cfg.YOUR_TRADITIONAL_IRA, "you",
+        traditional_basis=float(getattr(cfg, "YOUR_TRADITIONAL_IRA_BASIS", 0) or 0)))
     portfolio.add_account(Account("your_hsa", AccountType.HSA, cfg.YOUR_HSA, "you"))
     portfolio.add_account(Account("your_brokerage", AccountType.TAXABLE, cfg.YOUR_BROKERAGE, "you"))
     portfolio.add_account(Account("your_cash", AccountType.CASH, cfg.YOUR_CASH, "you"))
@@ -2101,7 +2426,24 @@ def create_initial_portfolio() -> AccountPortfolio:
     # (an old profile, a preset's sample numbers) can't count as savings.
     if cfg.has_partner():
         portfolio.add_account(Account("partner_401k", AccountType.TRADITIONAL_401K, cfg.PARTNER_401K, "partner"))
-        portfolio.add_account(Account("partner_roth_ira", AccountType.ROTH_IRA, cfg.PARTNER_ROTH_IRA, "partner"))
+        portfolio.add_account(Account(
+            "partner_roth_ira", AccountType.ROTH_IRA, cfg.PARTNER_ROTH_IRA, "partner",
+            roth_contribution_basis=getattr(
+                cfg, "PARTNER_ROTH_IRA_CONTRIBUTION_BASIS", None),
+            first_roth_tax_year=getattr(cfg, "PARTNER_FIRST_ROTH_IRA_TAX_YEAR", None)))
+        if getattr(cfg, "PARTNER_ROTH_401K", 0):
+            portfolio.add_account(Account(
+                "partner_roth_401k", AccountType.ROTH_401K, cfg.PARTNER_ROTH_401K,
+                "partner",
+                roth_contribution_basis=getattr(cfg, "PARTNER_ROTH_401K_BASIS", None),
+                first_roth_tax_year=getattr(
+                    cfg, "PARTNER_FIRST_ROTH_401K_TAX_YEAR", None)))
+        if getattr(cfg, "PARTNER_TRADITIONAL_IRA", 0):
+            portfolio.add_account(Account(
+                "partner_trad_ira", AccountType.TRADITIONAL_IRA,
+                cfg.PARTNER_TRADITIONAL_IRA, "partner",
+                traditional_basis=float(
+                    getattr(cfg, "PARTNER_TRADITIONAL_IRA_BASIS", 0) or 0)))
         portfolio.add_account(Account("partner_brokerage", AccountType.TAXABLE, cfg.PARTNER_BROKERAGE, "partner"))
         portfolio.add_account(Account("partner_cash", AccountType.CASH, cfg.PARTNER_CASH, "partner"))
     # One 529 per child (starts at $0, funded from birth when college funding is on)
@@ -2473,8 +2815,10 @@ def _simulate_partner_working_year(
     cf = working_year_cashflow(your_age, partner_working=True, you_working=False)
     portfolio.contribute("partner_401k",
                          cf["partner_401k"] - cf["partner_401k_roth"] + cf["partner_match"])
-    if cf["partner_401k_roth"] > 0:     # Roth catch-up (no Roth 401(k) account: the Roth IRA)
-        portfolio.contribute("partner_roth_ira", cf["partner_401k_roth"])
+    if cf["partner_401k_roth"] > 0:     # Roth catch-up: designated Roth 401(k)
+        acct = portfolio._ensure_roth_account("partner", AccountType.ROTH_401K)
+        portfolio.contribute(acct.name, cf["partner_401k_roth"],
+                             roth_source="designated")
     if cf["partner_roth"] > 0:
         portfolio.contribute("partner_roth_ira", cf["partner_roth"])
     return cf["partner_take_home"], cf["partner_agi"], cf["partner_roth"]
@@ -2529,16 +2873,23 @@ def simulate_accumulation_year(portfolio: AccountPortfolio, your_age: int, annua
     portfolio.contribute("your_401k", your_401k_contribution - cf["your_401k_roth"]
                          + your_401k_match)
     if cf["your_401k_roth"] > 0:
-        portfolio.contribute("your_roth_ira", cf["your_401k_roth"])
+        acct = portfolio._ensure_roth_account("you", AccountType.ROTH_401K)
+        portfolio.contribute(acct.name, cf["your_401k_roth"],
+                             roth_source="designated")
 
     # Mega backdoor Roth: after-tax 401(k) contributions up to the 415(c) total-
     # additions limit (after the employee deferral + employer match), converted
-    # in-plan to Roth (routed to the Roth bucket for tax-free growth). Funded from
-    # take-home (added to after-tax electives below), so it reallocates savings
-    # from the taxable brokerage sweep into Roth. 0% -> no-op / byte-identical.
+    # in-plan to the designated Roth 401(k) -- not the Roth IRA, whose ordering
+    # rules differ.  The after-tax principal is nontaxable; earnings converted
+    # in-plan are not modeled (assumed converted before they accrue), so the
+    # recapture layer's taxable part is 0.  Funded from take-home (added to
+    # after-tax electives below), so it reallocates savings from the taxable
+    # brokerage sweep into Roth. 0% -> no-op.
     your_after_tax_401k = cf["your_after_tax_401k"]
     if your_after_tax_401k > 0:
-        portfolio.contribute("your_roth_ira", your_after_tax_401k)
+        acct = portfolio._ensure_roth_account("you", AccountType.ROTH_401K)
+        portfolio.contribute(acct.name, your_after_tax_401k,
+                             roth_source="in_plan_rollover", taxable_amount=0.0)
 
     your_hsa_contribution = cf["your_hsa"]
     # Your deferral plus your employer's deposit (not paid from take-home).
@@ -2562,7 +2913,9 @@ def simulate_accumulation_year(portfolio: AccountPortfolio, your_age: int, annua
         portfolio.contribute("partner_401k",
                              cf["partner_401k"] - cf["partner_401k_roth"] + cf["partner_match"])
         if cf["partner_401k_roth"] > 0:
-            portfolio.contribute("partner_roth_ira", cf["partner_401k_roth"])
+            acct = portfolio._ensure_roth_account("partner", AccountType.ROTH_401K)
+            portfolio.contribute(acct.name, cf["partner_401k_roth"],
+                                 roth_source="designated")
         if cf["partner_roth"] > 0:
             portfolio.contribute("partner_roth_ira", cf["partner_roth"])
     partner_after_tax = cf["partner_take_home"]
@@ -2718,7 +3071,8 @@ def simulate_accumulation_year(portfolio: AccountPortfolio, your_age: int, annua
             # (total_brokerage may still be > 0 if a user-set floor applies.)
             portfolio.overspent_years += 1
 
-        portfolio.contribute("your_roth_ira", your_roth_contribution)  # Backdoor Roth
+        portfolio.contribute("your_roth_ira", your_roth_contribution,
+                             roth_source="conversion", taxable_amount=0.0)  # Backdoor
         _contribute_529s(portfolio, child_529s)
         portfolio.contribute("your_brokerage", max(0.0, to_brokerage))
         portfolio.contribute("partner_brokerage", max(0.0, to_brokerage_partner))
@@ -2759,7 +3113,8 @@ def simulate_accumulation_year(portfolio: AccountPortfolio, your_age: int, annua
         # money is real (it came out of spending), so the trim must not drop it.
         to_brokerage += min(extra_saved, max(0.0, raw_residual))
 
-        portfolio.contribute("your_roth_ira", your_roth_contribution)  # Backdoor Roth
+        portfolio.contribute("your_roth_ira", your_roth_contribution,
+                             roth_source="conversion", taxable_amount=0.0)  # Backdoor
         _contribute_529s(portfolio, child_529s)
         portfolio.contribute("your_brokerage", to_brokerage)
 
@@ -3405,8 +3760,10 @@ def _fund_net_expenses(
     # modeling assumption is that Roth-conversion tax is paid from OUTSIDE funds
     # (taxable/cash), not by shrinking the conversion. Fund it with a real
     # withdrawal so total portfolio dollars actually decrease by the tax paid.
+    roth_tax_shortfall = 0.0
     if roth_tax > 0:
-        portfolio.withdraw_tax_efficient(roth_tax, is_medical=False, your_age=your_age)
+        _gross, _cost, roth_tax_shortfall = portfolio.pay_roth_conversion_tax(
+            roth_tax, your_age=your_age)
 
     total_withdrawn = withdrawn_medical + withdrawn_other
     # NET cash actually delivered to spending: taxes and penalties on a withdrawal
@@ -3500,6 +3857,10 @@ def _fund_net_expenses(
     # penalties reduce what is available to spend. Using the gross figure reported
     # depletion a year late and could turn a final-year depletion into a counted
     # success. (A premium excess is returned only after this test would pass.)
+    if roth_tax_shortfall > GROSSUP_TOLERANCE:
+        # The conversion tax itself could not be paid from the portfolio:
+        # the year is not solvent merely because living expenses were met.
+        return False, rmd_total, reinvested_surplus
     if _fell_short(net_delivered, net_expenses):
         return False, rmd_total, reinvested_surplus
 

@@ -4,6 +4,14 @@ All notable changes to this project will be documented in this file. Format: [Ke
 
 ## [Unreleased]
 
+### Fixed (Roth basis, conversions and early withdrawals)
+- A Roth conversion could lose money or put it in the wrong person's account. If the person converting had no Roth IRA, the converted dollars either vanished while the tax was still charged, or landed in their partner's Roth IRA. Conversions now always go to the converting person's own Roth IRA, creating one if needed. A Roth 401(k) alone no longer counts as the destination.
+- With **Enforce the 5-year conversion ladder** on, Roth withdrawals now follow the IRS rules for each person separately. Roth IRA money comes out as contributions first, then conversions oldest first (with the 10% recapture tax on the taxable part inside five years and before 59½), then earnings. Earnings are taxed until the account is qualified, which needs five tax years from the first Roth year as well as age 59½, so a first Roth opened late is no longer tax-free at 59½. Roth 401(k) withdrawals are part basis and part earnings instead of contributions-first. With the ladder off, the plan keeps the old optimistic assumption that Roth money is always tax- and penalty-free; the switch now says so plainly.
+- Your starting Roth history can be entered when the ladder is on: contribution basis and first Roth tax year for each person. Leaving them unknown keeps the old assumption that the whole starting balance is basis and the five-year clock has already run, so saved plans do not change. There are also Roth 401(k) balance boxes, and Roth catch-ups and mega-backdoor money now go into the Roth 401(k) instead of the Roth IRA.
+- Conversion tax is paid from cash and taxable brokerage first. If that cannot cover it, the plan says so instead of quietly leaving the tax unpaid. The bridge-to-59½ chart now counts only penalty-free Roth money (basis and seasoned conversions), not the whole Roth balance.
+- Results can move for plans with the ladder on, a large age gap, Roth earnings drawn early, or catch-up / mega-backdoor money: those plans generally show a little more tax than before. Plans with the ladder off and no catch-up or mega-backdoor money are unchanged apart from the conversion-destination fix.
+- Tests: `tests/test_roth_basis_conversions.py`.
+
 ### Fixed (inputs jumping to their lowest value after Skip or a restore)
 - After you skipped the guided setup or restored a saved session, a rerun that came in before the browser had applied the new values could reset them. The target retirement age went from 60 to 25, the Social Security claim age from 67 to 62, your age from 25 to 18, and the version switch could flip the app to the Money check-up.
 - Cause: values written by the app reached the browser as a separate "set value" message. The browser first drew each input at its default and applied the value one render later, so a request sent in between reported the default.
