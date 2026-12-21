@@ -208,7 +208,7 @@ The tax applies to the **lesser** of net investment income (here: realized broke
 
 Per person enrolled in Medicare (65+), `calculate_medicare_irmaa` charges the Part B premium of the MAGI tier, the Part D surcharge of that tier, and `MEDICARE_SUPPLEMENTAL_MONTHLY_PER_PERSON` ($200 a month: an **estimate** of a Part D plan, about $40, plus a Medigap Plan G, about $160; not a CMS figure). The 'medicare_*' healthcare bands then act as an all-in floor (`METHODOLOGY.md`). `MEDICARE_MONTHLY_PREMIUM` ($805.80, a couple at the standard tier) is a reference figure the engine does not read.
 
-In law the tier is set by MAGI from **two years earlier** (2024 income sets 2026 premiums). The engine keeps its convention of testing the **current year's** MAGI: close for a steady retirement, two years early around a big change in income.
+The tier is set by MAGI from **two years earlier** (2024 income sets 2026 premiums; SSA MAGI is AGI plus tax-exempt interest, usually from two-year-old IRS data). The engine records each return's MAGI every working and retirement year — wages, withdrawals, Roth conversions, realized and home-sale gains, taxable Social Security — and prices each enrollee from their own return's figure two years before, so a conversion or home sale at 63–64 sets premiums at 65–66 and a spike at 66 is charged at 68. Tax-exempt interest is not an input, so recorded MAGI is AGI as recognized. Plans starting at 64/65+ can seed the two pre-plan years (`IRMAA_PRIOR_MAGI_*`); unset, the first premium years fall back to current-year MAGI, stated as an assumption in `config.py`. SSA-44 relief after a qualifying life-changing event (work stoppage/reduction and the other listed events) is modeled only when explicitly switched on with the event age (`IRMAA_SSA44_RELIEF` / `IRMAA_SSA44_EVENT_AGE`); a Roth conversion or capital gain is not a qualifying event and relief is never assumed.
 
 ### 7.1 2026 tiers (monthly, per person)
 
@@ -223,7 +223,7 @@ CMS fact sheet, November 14, 2025. Standard Part B premium $202.90; Part B deduc
 | > $410,000 | > $205,000 | $649.20 | $83.30 |
 | ≥ $750,000 | ≥ $500,000 | $689.90 | $91.00 |
 
-An unmarried couple's household MAGI is split evenly and each person is tested on the individual tiers. IRMAA tiers are indexed, so they are held flat in the real frame.
+An unmarried couple is priced per return: each person is tested on their own return's two-year-old MAGI against the individual tiers (halving the household total misstates both tiers when incomes are uneven). IRMAA tiers are indexed, so they are held flat in the real frame. Married filing separately — its own IRMAA tiers, and generally no premium tax credit — is not modeled and is rejected instead of being treated as MFJ. Remaining approximations: Medicare starts for the whole year at integer age 65 (no birthday-month proration), every enrollee is assumed to buy Part D plus Medigap (so Part D IRMAA always applies in a surcharge tier), and there is no premium Part A, late-enrollment penalty, disability Medicare, or delayed Part B under employer coverage.
 
 ### 7.2 ACA premium tax credit (2026)
 
@@ -237,9 +237,9 @@ Before Medicare, marketplace members pay `min(MAGI × applicable %, full benchma
 | 200% – 250% | 6.60% → 8.44% |
 | 250% – 300% | 8.44% → 9.96% |
 | 300% – 400% | 9.96% |
-| 400% and above | no credit (full price) |
+| above 400% | no credit (full price) |
 
-The enhanced credits expired December 31, 2025, so the 400% cliff is back. **Legislative watch:** the House passed a 3-year extension in January 2026; the Senate had not acted as of November 2026, so current law is modeled. FPL is the 2025 HHS guideline ($15,650 + $5,500 per extra person), which sets 2026 coverage. The benchmark premium for a 40-year-old is $625 a month (KFF, a secondary source). Below 100% FPL the law generally gives no credit (Medicaid); the model does not make that cut.
+The enhanced credits expired December 31, 2025, so the 400% cliff is back: the IRS rule is household income "at least 100 percent but not more than 400 percent" of FPL, so exactly 400% keeps the credit and one dollar above loses it. **Legislative watch:** the House passed a 3-year extension in January 2026; the Senate had not acted as of November 2026, so current law is modeled. FPL is the 2025 HHS guideline ($15,650 + $5,500 per extra person), which sets 2026 coverage. The benchmark premium for a 40-year-old is $625 a month (KFF, a secondary source). ACA MAGI is AGI plus **nontaxable** Social Security (all benefits count; taxable SS is already in AGI) — claiming SS at 62 while on the marketplace therefore raises the premium share. An unmarried couple is two tax households, each priced on its own MAGI and household size, children on the primary's return. Below 100% FPL the law generally gives no credit (Medicaid in expansion states, a coverage gap elsewhere); Medicaid/CHIP and cost-sharing reductions are not modeled by state, and `ACA_BELOW_100_FPL_POLICY` states the convention: `"subsidized"` (default; the 2.10% band runs down, a Medicaid-like reading) or `"full_price"` (the coverage-gap reading). Employer coverage remains a binary assumption: a working partner's plan covers the pre-Medicare household, with no affordability/minimum-value test.
 
 ---
 

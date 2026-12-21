@@ -241,13 +241,12 @@ class TestACASubsidyCliff:
         )
         assert premium <= income_just_below * 0.0996 + 1  # small float tolerance
 
-    def test_at_cliff_pays_full_premium(self):
-        """At exactly 400% FPL, no subsidy — pay full $18,000/year."""
+    def test_at_cliff_keeps_the_credit(self):
+        """At exactly 400% FPL the credit remains (IRS: "not more than 400
+        percent"); one dollar above pays the full premium."""
         cliff = cfg.ACA_SUBSIDY_CLIFF
-        premium = cfg.calculate_aca_premium(cliff)
-        assert premium == cfg.ACA_BASE_ANNUAL_PREMIUM, (
-            f"Expected full premium ${cfg.ACA_BASE_ANNUAL_PREMIUM:,} at cliff, got ${premium:,}"
-        )
+        assert cfg.calculate_aca_premium(cliff) == cliff * 0.0996
+        assert cfg.calculate_aca_premium(cliff + 1) == cfg.ACA_BASE_ANNUAL_PREMIUM
 
     def test_above_cliff_pays_full_premium(self):
         """Above the cliff, always pay full unsubsidized premium."""

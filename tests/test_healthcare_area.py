@@ -225,7 +225,9 @@ def test_cliff_helper_names_the_subsidy_lost_at_400_percent_fpl():
     bench = 12 * 2134.11
     top = 0.1022
     assert cfg.aca_marketplace_cliff(edge - 1, [35, 35], [5, 3], 4) == (False, 0.0)
-    over, lost = cfg.aca_marketplace_cliff(edge, [35, 35], [5, 3], 4)
+    # Exactly 400% FPL keeps the credit (IRS "not more than 400 percent").
+    assert cfg.aca_marketplace_cliff(edge, [35, 35], [5, 3], 4) == (False, 0.0)
+    over, lost = cfg.aca_marketplace_cliff(edge + 1, [35, 35], [5, 3], 4)
     assert over is True
     assert lost == pytest.approx(bench - edge * top, abs=0.2)
 
@@ -234,7 +236,7 @@ def test_cliff_credit_lost_is_capped_at_the_bronze_price():
     _area("AL:1", "bronze")
     edge = 4 * cfg.aca_fpl(4)
     bronze = cfg.aca_household_prices_annual([35, 35], [5, 3])[1]
-    over, lost = cfg.aca_marketplace_cliff(edge, [35, 35], [5, 3], 4)
+    over, lost = cfg.aca_marketplace_cliff(edge + 1, [35, 35], [5, 3], 4)
     assert over and 0 < lost <= bronze + 1e-9
     # A household whose Silver credit exceeds the Bronze price loses only the Bronze price.
     assert lost == pytest.approx(min(12 * 2134.11 - edge * 0.1022, bronze), abs=0.2)

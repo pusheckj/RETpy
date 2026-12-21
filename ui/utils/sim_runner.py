@@ -1018,7 +1018,8 @@ def _price_in_use(key: str, age: int):
 _AREA_HEALTH_KEYS = ("ACA_AREA_SILVER_MONTHLY", "ACA_AREA_TIERS", "ACA_AREA_PLAN_RATIO",
                      "ACA_AREA_OOP_ANNUAL", "ACA_PREMIUM_GROWTH_NOMINAL",
                      "ACA_APPLICABLE_PCT_BANDS", "ACA_FPL_FIRST_PERSON",
-                     "ACA_FPL_PER_ADDITIONAL_PERSON", "ACA_SUBSIDY_CLIFF_PCT")
+                     "ACA_FPL_PER_ADDITIONAL_PERSON", "ACA_SUBSIDY_CLIFF_PCT",
+                     "ACA_BELOW_100_FPL_POLICY")
 
 
 def _health_params(age: int, core: float) -> dict:
@@ -1059,7 +1060,17 @@ def _health_params(age: int, core: float) -> dict:
     magi = 0.5 * core + income + conversion
     medicare = 0.0
     if on_medicare:
-        medicare = float(cfg.calculate_medicare_irmaa(magi, factor, enrollees=len(on_medicare)))
+        if cfg.files_two_returns():
+            # Quick-rule estimate only: the split of this proxy MAGI between
+            # the two returns is unknown here, so assume it evenly and price
+            # each enrollee on their own return's tiers. The engine itself
+            # prices each return's actual two-year-old MAGI.
+            medicare = float(cfg.calculate_medicare_irmaa(
+                magi / 2.0, factor, enrollees=len(on_medicare),
+                status=cfg.return_status("you")))
+        else:
+            medicare = float(cfg.calculate_medicare_irmaa(
+                magi, factor, enrollees=len(on_medicare)))
         if getattr(cfg, "MODEL_HEALTHCARE_COST_FLOOR", False):
             medicare = max(medicare, sum(cfg.healthcare_cost_per_adult(a, factor) for a in on_medicare))
     bands = getattr(cfg, "HEALTHCARE_COSTS_BY_AGE", None)

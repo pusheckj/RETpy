@@ -235,7 +235,13 @@ class TestLifecycleFeaturesDefaultOff:
         # order (ca721b3, alone: {45: 0.2325, 50: 0.7615}). Measured by checking out each
         # commit. The premium growth is the large, intended cost increase (CHANGELOG:
         # earliest age +1 year on the demo households). Previously {45: 0.2655, 50: 0.757}.
-        assert results == {45: 0.2185, 50: 0.704}   # 6% premium growth + IRS-order tax
+        # REBASELINED 2026-12-21 for the healthcare timing corrections: IRMAA now
+        # reads MAGI from two years earlier (conversion income at 63-64 prices
+        # 65-66, later spikes shift two years out instead of landing at once),
+        # ACA MAGI adds back nontaxable Social Security, and exactly 400% FPL
+        # keeps the credit. Net on this household: success up a little, as the
+        # delayed IRMAA outweighs the SS add-back. Previously {45: 0.2185, 50: 0.704}.
+        assert results == {45: 0.2245, 50: 0.7075}   # + IRMAA lookback / ACA MAGI fixes
 
 
 # ==============================================================================

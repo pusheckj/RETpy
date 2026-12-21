@@ -192,7 +192,12 @@ class TestAca2026:
         assert full == pytest.approx(2 * 625 * 2.714 / 1.278 * 12)
         below = cfg.calculate_aca_premium_age_rated(4 * fpl2 - 1, [60, 60], 2)
         assert below == pytest.approx((4 * fpl2 - 1) * 0.0996)
-        assert cfg.calculate_aca_premium_age_rated(4 * fpl2, [60, 60], 2) == pytest.approx(full)
+        # IRS: PTC at "not more than 400 percent" of FPL -- exactly 400%
+        # keeps the credit; one dollar above loses it all.
+        assert cfg.calculate_aca_premium_age_rated(4 * fpl2, [60, 60], 2) == \
+            pytest.approx(4 * fpl2 * 0.0996)
+        assert cfg.calculate_aca_premium_age_rated(4 * fpl2 + 1, [60, 60], 2) == \
+            pytest.approx(full)
 
     def test_legacy_path_uses_the_2026_table(self):
         magi = cfg.FPL_FAMILY_OF_4 * 2.0
