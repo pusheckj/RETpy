@@ -259,25 +259,60 @@ with π the expected general inflation (`EXPECTED_INFLATION`). This is the same 
 
 ## 7. Withdrawal order
 
-The engine uses a strict tax-efficient withdrawal hierarchy that differs before and after age 59½.
+The engine uses a strict tax-efficient withdrawal hierarchy
+(`_withdrawal_order`). The split is the **primary's** age; the penalty on a
+traditional draw is then decided by the **account owner's** age, so a
+younger partner's traditional account is penalized even after the primary
+passes 59½. Mandatory draws come first each retirement year, before this
+waterfall funds spending: RMDs, then any SEPP payment, then Social
+Security, and Roth conversions after the spending withdrawals
+(Section 14).
 
-### 7.1 Before age 59½ (early retirement)
+### 7.1 Before age 59½ (early retirement), non-medical need
 
 1. Cash reserves
-2. Taxable brokerage (LTCG treatment, no penalty)
-3. Roth IRA **contributions** (always penalty- and tax-free)
-4. Traditional 401(k) / IRA (ordinary income + 10% early-withdrawal penalty)
-5. HSA for non-medical use (ordinary income + 20% penalty)
+2. Taxable brokerage (long-term gains at the average embedded-gain ratio;
+   Section 16 and `TAX_MODEL.md` §3.2)
+3. Roth 401(k) / Roth IRA — the **whole balance** is reachable at this
+   step, not only contributions. With `ROTH_LADDER_ENABLED` off (the
+   default) the draw is tax- and penalty-free however large, including
+   earnings and unseasoned conversions: an optimistic simplification. With
+   the ladder on, only contribution basis plus conversion principal
+   seasoned five years is free; the excess owes the 10% additional tax and
+   no income tax (`TAX_MODEL.md` §10.2).
+4. Traditional 401(k) / IRA (ordinary income + 10% early-withdrawal
+   penalty, unless an opt-in exception applies: Rule of 55 on a 401(k)
+   after separating at 55+, `RULE_OF_55_ENABLED`; a scheduled SEPP payment
+   is taken separately, before this waterfall, `SEPP_72T_ENABLED` —
+   `TAX_MODEL.md` §8)
+5. HSA for non-medical use (ordinary income + 20% penalty before 65)
 
-### 7.2 Age 59½ and later
+### 7.2 Age 59½ and later, non-medical need
 
 1. Cash reserves
 2. Taxable brokerage (LTCG)
-3. Traditional 401(k) / IRA (ordinary income)
-4. Roth IRA (tax-free)
-5. HSA for qualified medical expenses (tax-free)
+3. Traditional 401(k) / IRA (ordinary income; a younger partner's account
+   is still penalized until their own 59½, subject to the same exceptions)
+4. Roth 401(k) / Roth IRA (tax-free in the model; the qualified-distribution
+   five-year clock from the first Roth year is not tracked, so a first Roth
+   opened after 54½ is shown tax-free at 59½ when the law would still tax
+   earnings)
+5. HSA for non-medical use (ordinary income + 20% penalty until 65;
+   ordinary income only from 65)
 
-**Rationale.** Drawing from taxable first realizes LTCG at preferential rates while letting Roth and HSA compound longest. Roth is saved for last because it has no RMD during the owner's life and produces the lowest future tax drag for heirs. HSA is preserved for its triple-tax-free status on medical spending.
+### 7.3 Medical need, at any age
+
+A qualified-medical need is funded in a different order: cash, then **HSA
+second** (tax-free), then taxable, then Roth before 59½ / traditional at or
+after 59½, then the other of those two. Non-medical HSA money is last in
+the non-medical order above; it is never the medical source of last resort.
+
+**Rationale.** Drawing from taxable first realizes LTCG at preferential
+rates while letting Roth compound longest; Roth is drawn before traditional
+only before 59½, where the traditional draw carries the 10% penalty, and
+saved after it once that penalty is gone. HSA money is spent early on
+qualified medical costs, where it is tax-free, and last on anything else,
+where the 20% additional tax makes it the most expensive source before 65.
 
 ---
 
@@ -361,6 +396,23 @@ is one (`PARTNER_AGE > 0`), married or not.
 
 **Medicare premiums** are priced per enrollee (`calculate_medicare_irmaa`): the 2026 Part B premium of the income tier ($202.90 at the standard tier), the tier's Part D surcharge, and an estimated $200 a month for a Part D plan and a Medigap policy (`MEDICARE_SUPPLEMENTAL_MONTHLY_PER_PERSON`). That is $4,835 a person a year at the standard tier, so at 65–74 premiums now exceed the $4,000 per-person share of the 'medicare_base' band and set the cost; from 75 the bands still set it. **IRMAA** tiers start above $218,000 joint / $109,000 individual (2026 CMS tiers; `MEDICARE_IRMAA_BRACKETS_MFJ`). In law the tier uses MAGI from two years earlier; the engine uses the current year's MAGI. See `TAX_MODEL.md` §7 for the tables.
 
+**Healthcare limits worth knowing.** IRMAA is priced on the current year's
+MAGI, not the statutory two-year lookback, with no SSA-44 life-changing-event
+redetermination and no tax-exempt-interest addback; an unmarried couple's
+MAGI is split evenly rather than priced per return. ACA household income
+counts only taxable Social Security, so a pre-65 household claiming Social
+Security is underpriced and can miss the 400% FPL cliff — a known optimistic
+bias, spelled out in `TAX_MODEL.md` §7.2. The marketplace model is one
+household MAGI and size: no separate tax households, dependent-income rules,
+employer-offer/COBRA affordability rules beyond the working-partner switch,
+Medicaid/CHIP, cost-sharing reductions or state credits, and no
+married-filing-separately credit ineligibility (that status is unsupported).
+Medicare starts at 65 for each adult: no disability/ESRD early Medicare, no
+Part A premiums, no Medicare Advantage versus Medigap choice, a flat
+$200/month supplemental estimate with no age/state/plan variation, no
+late-enrollment penalties or creditable-coverage rules, and no separate
+Part A/B/D cost sharing beyond the age-band floors above.
+
 If `LTC_ENABLED = True`, an additional long-term-care shock is modeled in late-life years. See `config.py` for the LTC parameters.
 
 ---
@@ -430,9 +482,33 @@ When `ENABLE_ROTH_CONVERSION = True`, the engine executes **bracket-filling** Ro
 
 - Convert Traditional → Roth each year until ordinary income reaches the top of the **12% federal bracket** for the filing status (**$100,800** joint, **$50,400** single, **$67,450** head of household in 2026; compared with income before the standard deduction, so the fill is conservative). Federal brackets are CPI-indexed in reality, so in the all-real frame this ceiling is held flat at its 2026 real value. An unmarried couple fills each person's own return from their own traditional balance.
 - Hard cap of **$100,000** per year on any single conversion.
-- Conversions **stop** in the year the household reaches `SS_CLAIM_AGE`, because SS plus RMDs typically push taxable income above the 12% bracket ceiling.
+- Conversions **stop** once the primary reaches `ROTH_CONVERSION_STOP_AGE`
+  (default 67). That is an independent setting, not `SS_CLAIM_AGE`: changing
+  the claim age does not move the conversion stop, and a partner's age does
+  not extend it.
 
-Conversion income is added to ordinary income for the year and taxed accordingly. The 5-year rule per conversion is not modeled — Roth earnings are assumed available after 59½ without separate tracking.
+Conversion income is added to ordinary income for the year and taxed
+accordingly. Room is the fill target minus ordinary income already
+recognized that year (`year_ordinary_income`, or each return's own income
+on two returns), computed **before** the standard deduction — so the fill
+is conservative in that sense — but it does not reserve room for capital
+gains already realized, and it is set before the taxable-Social-Security
+true-up, so the year's total MAGI and taxable income can exceed the nominal
+bracket-fill target even though conversion income itself is capped as
+described. Within a retirement year the order is RMDs first, then any SEPP
+payment, then Social Security and the spending withdrawals, and conversions
+after them; an RMD therefore consumes conversion room, as in law it must be
+taken before converting.
+
+Every conversion is recorded as a dated cohort. Whether the per-conversion
+five-year rule then bites depends on `ROTH_LADDER_ENABLED`: off (default),
+converted principal and earnings alike are drawable before 59½ with no tax
+or penalty; on, only contribution basis plus principal seasoned five years
+(by the primary's age difference, household-pooled) is free and the excess
+owes 10% with no income tax. The separate qualified-distribution clock
+from the first Roth year is never tracked, so Roth earnings are tax-free
+after 59½ in the model regardless of when the first Roth was opened. Full
+detail and the starting-balance-as-basis assumption: `TAX_MODEL.md` §10.2.
 
 **Roth conversion optimizer (Deep dives -> Roth conversions).** `sim_runner.plan_roth_sweep` runs the plan at the target age with no conversions and with nine settings: fill the 12%, 22% or 24% bracket, with a yearly cap of $50K, $100K or $200K, plus your own setting if it is not one of them. Because the engine compares the fill target with income **before** the standard deduction, "fill the X% bracket" is the bracket's top plus the standard deduction for the filing status of your return (2026 joint: $133,000 / $243,600 / $435,750; `ui/utils/roth_brackets.py`, from `FEDERAL_BRACKETS_BY_STATUS` and `STANDARD_DEDUCTION_BY_STATUS`). The 65+ extra deduction is left out, so after 65 the fill stops a little short. Each setting runs the same count as the safe-withdrawal sweep (the app's simulation count, between 300 and 3,000) on the same seeds as the main run, so your own setting's success equals the plan's. The best setting has the highest success (ties: the larger median ending balance). Because every setting sees the same market paths, a setting is compared with the best path by path: it is marked "within noise" when its gap is at most 2 paired standard errors (the standard deviation of the per-path differences over the square root of the path count). Taxes are the median of `total_taxes_paid` per path: income tax and penalties paid from the accounts in retirement, in today's dollars.
 
@@ -532,11 +608,52 @@ The Money check-up has no area or children, so its line uses US average prices a
 ## 16. Known limitations
 
 - **Normal-distribution returns** under-sample fat tails and skew relative to real markets. Crisis-level drawdowns are reached only via clamping rather than emerging organically from the distribution.
-- **No tax-loss harvesting** is modeled; taxable gains are realized at their embedded-gain ratio on withdrawal.
-- **One filing status for the whole plan** (MFJ, Single or head of household; two returns for an unmarried couple). No divorce, widow(er) status or head-of-household transitions.
+- **Taxable brokerage is average-cost and all long-term.** Gains are
+  realized at the account's average embedded-gain ratio on withdrawal;
+  every starting account is assumed 50% cost basis with no input for the
+  real figure (`DEFAULT_COST_BASIS_RATIO`), contributions and reinvested
+  surplus add basis dollar-for-dollar, and withdrawals recover basis
+  pro-rata. Short-term gains, tax lots, holding periods, specific
+  identification, wash sales, tax-loss harvesting and loss carryforwards
+  are not modeled; an embedded loss is clamped to a zero gain ratio and
+  never realized. Dividends and interest are not taxed year by year.
+  See `TAX_MODEL.md` §3.2.
+- **Early access is opt-in and simplified.** Rule of 55, SEPP and the Roth
+  ladder are switches, default off. With the ladder off, Roth money —
+  earnings included — is drawable before 59½ tax- and penalty-free; with it
+  on, basis and cohorts are household-pooled, seasoned by the primary's
+  age, the whole starting Roth balance counts as contribution basis, excess
+  draws owe 10% but no income tax, and Roth 401(k) is treated like a Roth
+  IRA. The qualified-distribution five-year clock is not tracked. The SEPP
+  carve-out is a notional ledger (no segregation, no bust/retroactive
+  penalty, no IRS rate-cap validation, fixed amortization only), and the
+  Rule of 55 assumes the whole 401(k) is the current employer's plan,
+  left at or after the 55th birthday, with partial withdrawals allowed.
+  All other §72(t) exceptions are unmodeled. See `TAX_MODEL.md` §8, §10.2.
+- **One filing status for the whole plan** (MFJ, Single or head of
+  household; two returns for an unmarried couple). No divorce, widow(er)
+  status or head-of-household transitions. **Married filing separately is
+  not modeled**, and an imported or API value of "Married filing separately"
+  currently falls back silently to MFJ in `normalize_filing_status` rather
+  than being rejected — do not read such a plan as an MFS plan
+  (`TAX_MODEL.md` §1).
 - **Geography:** federal + any state or DC (2026 tables; `state_tax_data.py`, sources in `DATA_SOURCES.md`). City/county income taxes, state credits (other than California's exemption credits) and itemized deductions are not modeled; some states' figures are labelled approximate. Federal tax credits other than the child tax credit (working years only; see `TAX_MODEL.md`) are not modeled.
 - **Not modeled:** inherited IRAs (no 10-year rule accounting), pension income, rental real estate, a second home held at the same time as the main one, annuities, cash-value life insurance, business equity, deferred comp.
-- **Medicare/Medicaid** are modeled as flat age-banded costs; no long-term-care Medicaid spend-down logic, no separate Part A/B/D bracket interaction beyond IRMAA.
-- **State residency is assumed constant.** Changing residency mid-retirement (e.g. moving from CA to a no-tax state) is not modeled, except through `RETIREMENT_STATE_CHOICE`, which applies a different state to the whole retirement phase (used by the Freedom milestones check).
+- **Medicare** is per-enrollee Part B + Part D IRMAA surcharge + a flat
+  $200/month supplemental estimate, floored by age-banded all-in costs,
+  starting at 65 for each adult and priced on current-year MAGI instead of
+  the two-year lookback. No early (disability/ESRD) Medicare, Part A
+  premiums, Advantage-versus-Medigap choice, supplemental-premium variation
+  by age/state/plan, late-enrollment penalties, or separate Part A/B/D cost
+  sharing. **Medicaid/CHIP** eligibility, cost-sharing reductions and
+  long-term-care Medicaid spend-down are not modeled, and ACA household
+  income omits nontaxable Social Security (Section 11, `TAX_MODEL.md` §7).
+- **State residency is assumed constant within each phase.** Working years
+  use `STATE_CHOICE`; `RETIREMENT_STATE_CHOICE`, when set, applies a
+  different state to the **whole** retirement phase (used by the Freedom
+  milestones check). Changing residency mid-retirement (e.g. moving from CA
+  to a no-tax state at 70) is not modeled: no move-year or part-year
+  allocation, domicile or source-income rules, or credit for taxes paid to
+  another state, and `HOME_EVENTS` house moves do not change tax residency.
 - **Sequence-of-returns risk** is captured by Monte Carlo but not separately reported. Users concerned about SORR should inspect the distribution of failures by retirement-year cohort.
 - **Fixed-horizon / no-mortality model:** both spouses are assumed alive for every year through the plan's end. There is no stochastic mortality, no survivor Social Security benefit (the higher of the two benefits continuing alone after a spouse's death), no filing-status change at first death, and no widowhood expense reduction (single-person household costs are typically lower than a couple's). `PLAN_UNTIL_AGE` sets the simulation length only, not a mortality assumption.
