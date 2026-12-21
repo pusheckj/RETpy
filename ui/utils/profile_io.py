@@ -200,6 +200,12 @@ def sanitize_overrides(overrides: dict) -> dict:
             if ok:
                 out[key] = _fit_rows(rows, _MOVE_FIELDS, lambda r: r.get("action") in cfg._HOME_ACTIONS
                                      and _number(r.get("age")) is not None)
+        elif key in ("YOUR_BROKERAGE_COST_BASIS", "PARTNER_BROKERAGE_COST_BASIS"):
+            # None (unknown) or a nonnegative amount; a negative basis is
+            # damaged input the engine rejects, so drop it to the default.
+            ok, fixed = _fit(value, default)
+            if ok and (fixed is None or fixed >= 0):
+                out[key] = fixed
         else:
             ok, fixed = _fit(value, default)
             if ok:

@@ -457,6 +457,8 @@ def draw_saved(st) -> None:
     ov = _ov(st)
     _cue(st, "Check your bank, 401(k) and investing apps. Rounding to the nearest $1,000 is "
              "fine. Enter 0 for any account you don't have.".replace("$", "\\$"))
+    _cue(st, "For a taxable brokerage, the plan assumes half the balance is unrealized gain "
+             "unless you enter its cost basis later, under Accounts.")
     cols = st.columns(2)
     for i, (key, ok, label) in enumerate(_YOUR_ACCOUNTS):
         with cols[i % 2]:

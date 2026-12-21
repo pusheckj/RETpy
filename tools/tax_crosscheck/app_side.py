@@ -110,12 +110,12 @@ def _engine(fx):
     ss_taxable = 0.0
     if ss > 0:
         ss_taxable = cfg.calculate_taxable_social_security(
-            ss, p._return_income("you") + p._return_investment("you"), 0, status)
+            ss, p._return_magi("you"), 0, status)
         book(lambda: asim._true_up_social_security_tax(p, ss, 0.0))
     # The engine books every event as the change in one whole-year figure, so the booked
     # total is the year's federal income tax. Ordinary tax comes from the final year's
     # taxable ordinary income; what is left of the booked total is the gains tax.
-    magi = p.year_ordinary_income + p.year_investment_income
+    magi = p._household_magi()
     ordinary_taxable = max(0.0, p.year_ordinary_income - p.get_standard_deduction("you", magi))
     fed_ordinary = p._federal_model("you").calculate_tax(ordinary_taxable)
     return {"fed_ordinary": fed_ordinary, "ltcg_tax": booked_federal - fed_ordinary,
