@@ -4,6 +4,15 @@ All notable changes to this project will be documented in this file. Format: [Ke
 
 ## [Unreleased]
 
+### Fixed (Monte Carlo validation, seeds, and success-rate reporting)
+- Invalid Monte Carlo inputs now fail before any simulation runs instead of silently changing the answer: a seed outside [0, 2^32-1], a stock-bond correlation outside [-1, 1] (which used to draw NaN bond returns), negative or non-finite volatility, stock/bond allocations that do not sum to 100%, an unknown return-scenario name (which used to run under Conservative, then fail), an unknown historical-sequence name (which used to run a plain parametric simulation), and a simulation count below 1.
+- Path seeds wrap modulo 2^32, so a valid base seed near the top of the range no longer crashes the last paths and shrinks the success-rate denominator. Every previously valid path seed, and every planner result, is unchanged.
+- The library comparison helpers (`compare_return_scenarios`, `run_sequence_of_returns_analysis`) now replay one base seed (1000, the planner's) across every scenario/sequence by default, so their gaps are not sampling noise. Pass `random_seed=None` for the old unseeded behavior.
+- `success_rate_ci95` is now a Wilson interval (stays within 0-100% at the extremes) instead of Wald. Monte Carlo results and batches also report the success count, the requested and completed path counts, and how many paths used the home-equity backstop (`paths_using_home_equity`, `median_home_equity_used`), since success can be funded by the house while final balances exclude it.
+- Direct engine/library runs now start from the same volatility as the planner's default Historical scenario (stocks 20%, bonds 8.7%; they were 19%/8%). Planner projections are unchanged because the planner already copied the scenario values in.
+- Fixed a flaky test that asserted stock/bond sleeve returns stay within bounds the unclamped normal draws do not have; it now checks the seeded distribution and the blended-return clamp.
+- Tests: `tests/test_mc_validation.py`, updated `tests/test_mc_statistics.py` and `tests/test_simulation.py`.
+
 ### Fixed (inputs jumping to their lowest value after Skip or a restore)
 - After you skipped the guided setup or restored a saved session, a rerun that came in before the browser had applied the new values could reset them. The target retirement age went from 60 to 25, the Social Security claim age from 67 to 62, your age from 25 to 18, and the version switch could flip the app to the Money check-up.
 - Cause: values written by the app reached the browser as a separate "set value" message. The browser first drew each input at its default and applied the value one render later, so a request sent in between reported the default.

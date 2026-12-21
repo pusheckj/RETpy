@@ -706,11 +706,30 @@ class TestCorrelatedReturns:
         assert isinstance(bond_return, (float, np.floating))
 
     def test_returns_within_bounds(self):
-        """Generated returns should respect bounds."""
-        for _ in range(100):
-            stock_return, bond_return = generate_correlated_returns()
-            assert -0.50 <= stock_return <= 0.50
-            assert -0.30 <= bond_return <= 0.30
+        """Sleeve draws are unclamped normals; only the blended return is clamped.
+
+        The old version asserted sleeve bounds the design never had
+        (P(stock > 50%) is ~1.5% per draw), unseeded, so it failed most
+        fresh runs. Assert the actual contract instead, seeded: sleeve
+        moments/correlation match config, blended returns stay in the clamp.
+        """
+        import retirement_sim.config as cfg
+
+        np.random.seed(123)
+        draws = [generate_correlated_returns() for _ in range(20000)]
+        stocks = np.array([d[0] for d in draws])
+        bonds = np.array([d[1] for d in draws])
+        assert np.mean(stocks) == pytest.approx(
+            cfg.EXPECTED_STOCK_RETURN - cfg.INVESTMENT_FEE_RATE, abs=0.01)
+        assert np.std(stocks) == pytest.approx(cfg.STOCK_VOLATILITY, abs=0.01)
+        assert np.mean(bonds) == pytest.approx(
+            cfg.EXPECTED_BOND_RETURN - cfg.INVESTMENT_FEE_RATE, abs=0.005)
+        assert np.std(bonds) == pytest.approx(cfg.BOND_VOLATILITY, abs=0.005)
+        assert np.corrcoef(stocks, bonds)[0, 1] == pytest.approx(
+            cfg.STOCK_BOND_CORRELATION, abs=0.03)
+        np.random.seed(123)
+        for _ in range(1000):
+            assert -0.35 <= calculate_blended_return(0.80, 0.20) <= 0.50
 
     def test_blended_return(self):
         """Blended return should respect allocation."""

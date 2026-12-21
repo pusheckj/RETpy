@@ -19,6 +19,15 @@ def _expected_se(p, n):
     return np.sqrt(p * (1 - p) / n)
 
 
+def _expected_wilson(p, n):
+    # Wilson score interval (not Wald): stays in [0, 1] at p = 0 / 1.
+    z = 1.96
+    den = 1 + z * z / n
+    mid = (p + z * z / (2 * n)) / den
+    half = z * np.sqrt(p * (1 - p) / n + z * z / (4 * n * n)) / den
+    return max(0.0, mid - half), min(1.0, mid + half)
+
+
 class TestMonteCarloStatistics:
     """SE/CI math and preservation of existing keys."""
 
@@ -30,8 +39,10 @@ class TestMonteCarloStatistics:
 
         assert se == pytest.approx(_expected_se(p, 200))
         lo, hi = result['success_rate_ci95']
-        assert lo == pytest.approx(p - 1.96 * se)
-        assert hi == pytest.approx(p + 1.96 * se)
+        exp_lo, exp_hi = _expected_wilson(p, result['n_simulations'])
+        assert lo == pytest.approx(exp_lo)
+        assert hi == pytest.approx(exp_hi)
+        assert 0.0 <= lo <= p <= hi <= 1.0
 
     def test_scenario_se_and_ci_math(self):
         result = run_monte_carlo_with_scenario(retirement_age=50,
@@ -43,8 +54,10 @@ class TestMonteCarloStatistics:
 
         assert se == pytest.approx(_expected_se(p, 200))
         lo, hi = result['success_rate_ci95']
-        assert lo == pytest.approx(p - 1.96 * se)
-        assert hi == pytest.approx(p + 1.96 * se)
+        exp_lo, exp_hi = _expected_wilson(p, result['n_simulations'])
+        assert lo == pytest.approx(exp_lo)
+        assert hi == pytest.approx(exp_hi)
+        assert 0.0 <= lo <= p <= hi <= 1.0
 
     def test_detailed_existing_keys_present(self):
         result = run_monte_carlo_detailed(retirement_age=50, n_simulations=50,

@@ -12,6 +12,7 @@
 # =============================================================================
 
 # Standard library imports
+import math
 from dataclasses import dataclass, field
 from enum import Enum
 from typing import Any, Dict, List, Tuple, Optional
@@ -91,6 +92,131 @@ def clamp_return(annual_return: float) -> float:
     return max(MIN_BLENDED_RETURN, min(MAX_BLENDED_RETURN, annual_return))
 
 
+# Seeds are the legacy numpy/random seed domain. A batch's path seeds wrap
+# modulo 2**32 (see path_seed) so a valid base seed near the top of the range
+# does not make the last paths crash and shrink the success denominator.
+SEED_MAX = 2 ** 32 - 1
+# Base seed for the library comparison helpers, matching mc_jobs.PATH_SEED so
+# they replay the planner's common random numbers. (mc_jobs imports this
+# module, so the value is mirrored here rather than imported.)
+DEFAULT_MC_SEED = 1000
+
+
+def _validate_seed(seed: Optional[int], name: str = "random_seed") -> Optional[int]:
+    """Return ``seed`` as an int, or raise before any path runs.
+
+    ``None`` (unseeded) is allowed. Anything else must be an integer in
+    ``[0, 2**32 - 1]`` -- the domain both ``np.random.seed`` and
+    ``random.seed`` accept here. Validating at the boundary keeps an invalid
+    seed from being swallowed as per-path errors inside a batch, which would
+    silently shrink the success-rate denominator.
+    """
+    if seed is None:
+        return None
+    if isinstance(seed, bool) or not isinstance(seed, (int, np.integer)):
+        raise ValueError(f"{name} must be an integer in [0, {SEED_MAX}], got {seed!r}")
+    seed = int(seed)
+    if not 0 <= seed <= SEED_MAX:
+        raise ValueError(f"{name} must be in [0, {SEED_MAX}], got {seed}")
+    return seed
+
+
+def _validate_n_simulations(n_simulations: int, name: str = "n_simulations") -> int:
+    if isinstance(n_simulations, bool) or not isinstance(n_simulations, (int, np.integer)):
+        raise ValueError(f"{name} must be a positive integer, got {n_simulations!r}")
+    n = int(n_simulations)
+    if n < 1:
+        raise ValueError(f"{name} must be at least 1, got {n}")
+    return n
+
+
+def _finite(name: str, value: float) -> float:
+    try:
+        v = float(value)
+    except (TypeError, ValueError):
+        raise ValueError(f"{name} must be a finite number, got {value!r}") from None
+    if not math.isfinite(v):
+        raise ValueError(f"{name} must be finite, got {value!r}")
+    return v
+
+
+def _validate_return_parameters(stock_mean: float, bond_mean: float,
+                                stock_vol: float, bond_vol: float,
+                                rho: float, fee: float = 0.0) -> None:
+    """Reject return assumptions that would draw NaNs, before drawing.
+
+    A correlation outside [-1, 1] makes ``sqrt(1 - rho**2)`` NaN, and NaN
+    balances can pass shortfall comparisons as if solvent; a negative or
+    non-finite volatility is likewise meaningless. Checking first also means
+    a rejected call consumes no random numbers.
+    """
+    _finite("expected stock return", stock_mean)
+    _finite("expected bond return", bond_mean)
+    _finite("investment fee rate", fee)
+    if _finite("stock volatility", stock_vol) < 0:
+        raise ValueError(f"stock volatility must be >= 0, got {stock_vol!r}")
+    if _finite("bond volatility", bond_vol) < 0:
+        raise ValueError(f"bond volatility must be >= 0, got {bond_vol!r}")
+    if not -1.0 <= _finite("stock-bond correlation", rho) <= 1.0:
+        raise ValueError(f"stock-bond correlation must be in [-1, 1], got {rho!r}")
+
+
+def _validate_allocation(stock_alloc: float, bond_alloc: float) -> None:
+    """Allocations are fractions of one portfolio: each in [0, 1], summing
+    to 1. Anything else silently invests more (or less) than 100%."""
+    stock = _finite("stock allocation", stock_alloc)
+    bond = _finite("bond allocation", bond_alloc)
+    if not 0.0 <= stock <= 1.0 or not 0.0 <= bond <= 1.0:
+        raise ValueError(
+            f"allocations must each be in [0, 1], got stock={stock_alloc!r}, bond={bond_alloc!r}")
+    if abs(stock + bond - 1.0) > 1e-9:
+        raise ValueError(
+            f"stock + bond allocations must sum to 1, got {stock} + {bond} = {stock + bond}")
+
+
+def validate_monte_carlo_config(retirement_age: Optional[int] = None) -> None:
+    """Fail fast on Monte Carlo assumptions that would corrupt every path.
+
+    Batch runners call this before the first path so a bad config raises once
+    instead of being counted as per-path errors over a shrunken denominator.
+    """
+    _validate_return_parameters(cfg.EXPECTED_STOCK_RETURN, cfg.EXPECTED_BOND_RETURN,
+                                cfg.STOCK_VOLATILITY, cfg.BOND_VOLATILITY,
+                                cfg.STOCK_BOND_CORRELATION, cfg.INVESTMENT_FEE_RATE)
+    if _finite("inflation volatility", cfg.INFLATION_VOLATILITY) < 0:
+        raise ValueError(f"inflation volatility must be >= 0, got {cfg.INFLATION_VOLATILITY!r}")
+    for category, rate in cfg.INFLATION_RATES.items():
+        _finite(f"inflation rate[{category!r}]", rate)
+    if retirement_age is not None:
+        for age in range(int(cfg.YOUR_AGE), int(cfg.plan_end_age()) + 1):
+            _validate_allocation(*cfg.calculate_asset_allocation(age, int(retirement_age)))
+
+
+def _wilson_ci95(successes: int, n: int) -> Tuple[float, float]:
+    """Wilson score interval for a success proportion (z = 1.96).
+
+    Unlike the Wald interval (p +/- 1.96*SE) it stays inside [0, 1] and is
+    not degenerate at p = 0 or p = 1. Same formula as mc_jobs._wilson.
+    """
+    z = 1.96
+    p = successes / n
+    den = 1 + z * z / n
+    mid = (p + z * z / (2 * n)) / den
+    half = z * math.sqrt(p * (1 - p) / n + z * z / (4 * n * n)) / den
+    return (max(0.0, mid - half), min(1.0, mid + half))
+
+
+def _success_stats(successes: int, n: int) -> Dict:
+    rate = successes / n
+    return {
+        'successes': int(successes),
+        'n_simulations': int(n),
+        'success_rate': rate,
+        'success_rate_se': float(np.sqrt(rate * (1 - rate) / n)),
+        'success_rate_ci95': _wilson_ci95(successes, n),
+    }
+
+
 def update_inflation_factors(inflation_factors: Dict[str, float]) -> None:
     """
     Advance the inflation factors by one year, in an ALL-REAL (today's-dollars) frame.
@@ -116,16 +242,22 @@ def update_inflation_factors(inflation_factors: Dict[str, float]) -> None:
     Args:
         inflation_factors: Dictionary of inflation factors by category (modified in-place)
     """
-    general_rate = cfg.INFLATION_RATES['general']
+    general_rate = _finite("general inflation rate", cfg.INFLATION_RATES['general'])
+    if _finite("inflation volatility", cfg.INFLATION_VOLATILITY) < 0:
+        raise ValueError(f"inflation volatility must be >= 0, got {cfg.INFLATION_VOLATILITY!r}")
+    # Resolve (and validate) every category before drawing, so a bad rate
+    # cannot leave half the factors advanced. Draw order is unchanged.
+    pending = []
     for category, base_rate in cfg.INFLATION_RATES.items():
-        if category not in inflation_factors:
-            continue
-        if category == 'general':
-            # General CPI never grows a real liability: real dollars are the frame.
+        if category not in inflation_factors or category == 'general':
             continue
         # Real-excess = how much faster this category runs than general CPI: a fixed
         # premium (categories added to INFLATION_RATES later fall back to their gap).
-        real_excess_rate = cfg.INFLATION_REAL_EXCESS.get(category, base_rate - general_rate)
+        real_excess_rate = cfg.INFLATION_REAL_EXCESS.get(
+            category, _finite(f"inflation rate[{category!r}]", base_rate) - general_rate)
+        pending.append((category, _finite(f"real-excess inflation[{category!r}]",
+                                          real_excess_rate)))
+    for category, real_excess_rate in pending:
         # Preserve category-specific volatility, but center on the real-excess mean.
         actual_rate = np.random.normal(real_excess_rate, cfg.INFLATION_VOLATILITY)
         # Real-excess growth is small; clamp to a sane band around it.
@@ -152,6 +284,9 @@ def generate_correlated_returns() -> Tuple[float, float]:
     Returns:
         Tuple of (stock_return, bond_return) for the year (arithmetic)
     """
+    _validate_return_parameters(cfg.EXPECTED_STOCK_RETURN, cfg.EXPECTED_BOND_RETURN,
+                                cfg.STOCK_VOLATILITY, cfg.BOND_VOLATILITY,
+                                cfg.STOCK_BOND_CORRELATION, cfg.INVESTMENT_FEE_RATE)
     # Generate independent standard normal random variables
     z1 = np.random.standard_normal()
     z2 = np.random.standard_normal()
@@ -186,6 +321,12 @@ def generate_correlated_bond_for_stock(stock_return: float) -> float:
     Returns an ARITHMETIC (after-fee) bond return, matching
     generate_correlated_returns.
     """
+    _validate_return_parameters(cfg.EXPECTED_STOCK_RETURN, cfg.EXPECTED_BOND_RETURN,
+                                cfg.STOCK_VOLATILITY, cfg.BOND_VOLATILITY,
+                                cfg.STOCK_BOND_CORRELATION, cfg.INVESTMENT_FEE_RATE)
+    _finite("stock return", stock_return)
+    if cfg.STOCK_VOLATILITY <= 0:
+        raise ValueError("stock volatility must be > 0 to standardize a known stock return")
     stock_mean = cfg.EXPECTED_STOCK_RETURN - cfg.INVESTMENT_FEE_RATE
     # Standardized stock shock implied by the known stock return.
     z1 = (stock_return - stock_mean) / cfg.STOCK_VOLATILITY
@@ -230,7 +371,8 @@ def historical_replay_return(data_year: int, current_age: int, retirement_age: i
     deterministic.
     """
     stock_alloc, bond_alloc = cfg.calculate_asset_allocation(current_age, retirement_age)
-    fee = cfg.INVESTMENT_FEE_RATE
+    _validate_allocation(stock_alloc, bond_alloc)
+    fee = _finite("investment fee rate", cfg.INVESTMENT_FEE_RATE)
     pair = _hist.HISTORICAL_RETURNS.get(int(data_year))
     if pair is None:
         return cfg.geometric_portfolio_return(
@@ -257,6 +399,7 @@ def calculate_blended_return(stock_alloc: float, bond_alloc: float) -> float:
     Returns:
         Blended annual return for the portfolio
     """
+    _validate_allocation(stock_alloc, bond_alloc)
     stock_return, bond_return = generate_correlated_returns()
     return clamp_return(stock_alloc * stock_return + bond_alloc * bond_return)
 
@@ -3813,6 +3956,7 @@ def _run_retirement_phase(portfolio, retirement_age, inflation_factors,
             # stock shock, not the fixed EXPECTED_BOND_RETURN.
             bond_return = generate_correlated_bond_for_stock(stock_return)
             stock_alloc, bond_alloc = cfg.calculate_asset_allocation(current_age, retirement_age)
+            _validate_allocation(stock_alloc, bond_alloc)
             annual_return = stock_alloc * stock_return + bond_alloc * bond_return
             annual_return = clamp_return(annual_return)
         else:
@@ -3862,11 +4006,13 @@ def _run_retirement_phase(portfolio, retirement_age, inflation_factors,
 
 def _seed_rngs(seed: Optional[int]) -> None:
     """Seed both random sources the engine draws from (numpy and ``random``).
-    ``None`` leaves them as they are."""
+    ``None`` leaves them as they are. An out-of-range seed raises ValueError
+    (see ``_validate_seed``) instead of numpy's, before either RNG is touched."""
+    seed = _validate_seed(seed)
     if seed is not None:
-        np.random.seed(int(seed))
+        np.random.seed(seed)
         import random as random_module
-        random_module.seed(int(seed))
+        random_module.seed(seed)
 
 
 def path_seed(seed: Optional[int], i: int) -> Optional[int]:
@@ -3878,8 +4024,19 @@ def path_seed(seed: Optional[int], i: int) -> Optional[int]:
     year sooner, or an event fires) shifted every later path onto different
     numbers, and the success rate jumped by points instead of moving smoothly.
     It also makes a run split into chunks (seed of a chunk = seed + its first
-    path's index) give exactly the paths of one unsplit run."""
-    return None if seed is None else int(seed) + int(i)
+    path's index) give exactly the paths of one unsplit run.
+
+    The sum wraps modulo 2**32: a base seed near the top of the valid range
+    used to overflow on the last paths, which then crashed and were dropped
+    from the success denominator. Wrapping only changes inputs that used to
+    crash; every previously valid path seed is unchanged, and split/unsplit
+    equivalence still holds because both sides wrap identically."""
+    seed = _validate_seed(seed)
+    if seed is None:
+        return None
+    if isinstance(i, bool) or not isinstance(i, (int, np.integer)) or int(i) < 0:
+        raise ValueError(f"path index must be a non-negative integer, got {i!r}")
+    return (seed + int(i)) % (SEED_MAX + 1)
 
 
 def run_detailed_simulation(
@@ -3906,6 +4063,14 @@ def run_detailed_simulation(
     """
     if historical_start_year is not None and historical_sequence:
         raise ValueError("pass historical_sequence or historical_start_year, not both")
+    # Validate before seeding: an unknown sequence used to fall through to a
+    # plain parametric run (silently the wrong mode), and a bad seed should
+    # not leave the RNGs half-seeded.
+    _validate_seed(random_seed)
+    if historical_sequence and historical_sequence not in cfg.SEQUENCE_TESTS:
+        raise ValueError(
+            f"unknown historical_sequence {historical_sequence!r}; "
+            f"expected one of {sorted(cfg.SEQUENCE_TESTS)}")
     _seed_rngs(random_seed)
 
     # Guard: if retirement_age is less than current age, clamp to current age
@@ -4069,20 +4234,20 @@ def run_monte_carlo_networth(
     of the age at which the household reaches ``networth_target`` and retires.
     With ``random_seed``, path ``i`` is seeded ``random_seed + i`` (see
     ``path_seed``)."""
+    n_simulations = _validate_n_simulations(n_simulations)
+    _validate_seed(random_seed)
+    validate_monte_carlo_config()
     successes = 0
     retire_ages: List[int] = []
-    for i in range(int(n_simulations)):
+    for i in range(n_simulations):
         ok, _p, rage = run_detailed_simulation_networth(
             networth_target, max_work_age=max_work_age, random_seed=path_seed(random_seed, i))
         if ok:
             successes += 1
         retire_ages.append(rage)
-    n = max(1, int(n_simulations))
-    sr = successes / n
     return {
         'networth_target': float(networth_target),
-        'success_rate': sr,
-        'success_rate_se': float(np.sqrt(sr * (1 - sr) / n)),
+        **_success_stats(successes, n_simulations),
         'median_retire_age': float(np.median(retire_ages)) if retire_ages else None,
         'p10_retire_age': float(np.percentile(retire_ages, 10)) if retire_ages else None,
         'p90_retire_age': float(np.percentile(retire_ages, 90)) if retire_ages else None,
@@ -4099,6 +4264,9 @@ def run_monte_carlo_detailed(retirement_age: int, n_simulations: int = 1000, ran
         random_seed: Optional seed for reproducible results. Path ``i`` is
             seeded ``random_seed + i`` (see ``path_seed``).
     """
+    n_simulations = _validate_n_simulations(n_simulations)
+    _validate_seed(random_seed)
+    validate_monte_carlo_config(retirement_age)
     successes = 0
     final_balances = []
     total_taxes = []
@@ -4109,11 +4277,13 @@ def run_monte_carlo_detailed(retirement_age: int, n_simulations: int = 1000, ran
     ss_taxes = []
     ltc_costs = []
 
+    home_equity_used = []
     for i in range(n_simulations):
         success, portfolio = run_detailed_simulation(retirement_age,
                                                      random_seed=path_seed(random_seed, i))
         if success:
             successes += 1
+        home_equity_used.append(float(getattr(portfolio, 'home_equity_used', 0.0) or 0.0))
         final_balances.append(portfolio.get_total_balance())
         total_taxes.append(portfolio.total_taxes_paid)
         roth_conversions.append(portfolio.total_roth_conversions)
@@ -4123,14 +4293,13 @@ def run_monte_carlo_detailed(retirement_age: int, n_simulations: int = 1000, ran
         ss_taxes.append(portfolio.total_ss_taxes_paid)
         ltc_costs.append(portfolio.total_ltc_costs)
 
-    success_rate = successes / n_simulations
-    success_rate_se = np.sqrt(success_rate * (1 - success_rate) / n_simulations)
     return {
         'retirement_age': retirement_age,
-        'success_rate': success_rate,
-        'success_rate_se': success_rate_se,
-        'success_rate_ci95': (success_rate - 1.96 * success_rate_se,
-                              success_rate + 1.96 * success_rate_se),
+        **_success_stats(successes, n_simulations),
+        # Success can be funded by the home-equity backstop while final
+        # balances exclude the house; report the reliance next to the rate.
+        'paths_using_home_equity': int(sum(1 for v in home_equity_used if v > 0)),
+        'median_home_equity_used': float(np.median(home_equity_used)),
         'median_final': np.median(final_balances),
         'percentile_10': np.percentile(final_balances, 10),
         'percentile_25': np.percentile(final_balances, 25),
@@ -4146,12 +4315,22 @@ def run_monte_carlo_detailed(retirement_age: int, n_simulations: int = 1000, ran
     }
 
 
-def run_sequence_of_returns_analysis(retirement_age: int, n_simulations: int = 1000) -> Dict:
-    """Run sequence of returns risk analysis."""
+def run_sequence_of_returns_analysis(retirement_age: int, n_simulations: int = 1000,
+                                     random_seed: Optional[int] = DEFAULT_MC_SEED) -> Dict:
+    """Run sequence of returns risk analysis.
+
+    Every leg (baseline and each historical sequence) replays the same path
+    seeds -- common random numbers, like the planner -- so differences are
+    the sequence, not independent sampling noise. ``random_seed=None``
+    restores the old unseeded behavior.
+    """
+    n_simulations = _validate_n_simulations(n_simulations)
+    _validate_seed(random_seed)
     results = {}
 
     print(f"Running Monte Carlo baseline ({n_simulations} simulations)...")
-    mc_result = run_monte_carlo_detailed(retirement_age, n_simulations)
+    mc_result = run_monte_carlo_detailed(retirement_age, n_simulations,
+                                         random_seed=random_seed)
     results['monte_carlo'] = {
         'name': 'Random Monte Carlo',
         'success_rate': mc_result['success_rate'],
@@ -4166,9 +4345,10 @@ def run_sequence_of_returns_analysis(retirement_age: int, n_simulations: int = 1
         final_balances = []
         n_seq_runs = min(100, n_simulations)
 
-        for _ in range(n_seq_runs):
+        for i in range(n_seq_runs):
             success, portfolio = run_detailed_simulation(
-                retirement_age, verbose=False, historical_sequence=seq_name
+                retirement_age, verbose=False, historical_sequence=seq_name,
+                random_seed=path_seed(random_seed, i),
             )
             if success:
                 successes += 1
@@ -4176,6 +4356,8 @@ def run_sequence_of_returns_analysis(retirement_age: int, n_simulations: int = 1
 
         results[seq_name] = {
             'name': seq_info['name'],
+            'successes': successes,
+            'n_simulations': n_seq_runs,
             'success_rate': successes / n_seq_runs,
             'median_final': np.median(final_balances),
             'percentile_10': np.percentile(final_balances, 10),
@@ -4221,6 +4403,11 @@ def generate_correlated_returns_for_scenario(scenario: str = None) -> Tuple[floa
         Tuple of (stock_return, bond_return) for the year
     """
     params = cfg.get_return_parameters(scenario)
+    _validate_return_parameters(
+        params['stock_return'], params['bond_return'],
+        params['stock_volatility'], params['bond_volatility'],
+        params.get('stock_bond_correlation', cfg.STOCK_BOND_CORRELATION),
+        cfg.INVESTMENT_FEE_RATE)
 
     z1 = np.random.standard_normal()
     z2 = np.random.standard_normal()
@@ -4246,10 +4433,24 @@ def run_monte_carlo_with_scenario(
     random_seed: Optional[int] = None
 ) -> Dict:
     """Run Monte Carlo simulation with a specific return scenario. With
-    ``random_seed``, path ``i`` is seeded ``random_seed + i`` (see ``path_seed``)."""
+    ``random_seed``, path ``i`` is seeded ``random_seed + i`` (see ``path_seed``).
+
+    An unknown scenario raises before any simulation runs (it used to run
+    every path under the conservative fallback, then KeyError assembling the
+    result)."""
+    n_simulations = _validate_n_simulations(n_simulations)
+    _validate_seed(random_seed)
+    params = cfg.get_return_parameters(scenario)  # raises on unknown scenario
+    _validate_return_parameters(
+        params['stock_return'], params['bond_return'],
+        params['stock_volatility'], params['bond_volatility'],
+        params.get('stock_bond_correlation', cfg.STOCK_BOND_CORRELATION),
+        cfg.INVESTMENT_FEE_RATE)
+    validate_monte_carlo_config(retirement_age)
 
     successes = 0
     final_balances = []
+    home_equity_used = []
     total_taxes = []
     roth_conversions = []
     aca_premiums = []
@@ -4285,6 +4486,7 @@ def run_monte_carlo_with_scenario(
 
             stock_return, bond_return = generate_correlated_returns_for_scenario(scenario)
             stock_alloc, bond_alloc = cfg.calculate_asset_allocation(current_age, retirement_age)
+            _validate_allocation(stock_alloc, bond_alloc)
             annual_return = stock_alloc * stock_return + bond_alloc * bond_return
             annual_return = clamp_return(annual_return)
 
@@ -4352,22 +4554,20 @@ def run_monte_carlo_with_scenario(
 
         if success:
             successes += 1
+        home_equity_used.append(float(getattr(portfolio, 'home_equity_used', 0.0) or 0.0))
         final_balances.append(portfolio.get_total_balance())
         total_taxes.append(portfolio.total_taxes_paid)
         roth_conversions.append(portfolio.total_roth_conversions)
         aca_premiums.append(portfolio.total_aca_premiums + portfolio.total_medicare_premiums)
         early_penalties.append(portfolio.total_early_withdrawal_penalties)
 
-    success_rate = successes / n_simulations
-    success_rate_se = np.sqrt(success_rate * (1 - success_rate) / n_simulations)
     return {
         'retirement_age': retirement_age,
         'scenario': scenario,
         'scenario_name': cfg.RETURN_SCENARIOS[scenario]['name'],
-        'success_rate': success_rate,
-        'success_rate_se': success_rate_se,
-        'success_rate_ci95': (success_rate - 1.96 * success_rate_se,
-                              success_rate + 1.96 * success_rate_se),
+        **_success_stats(successes, n_simulations),
+        'paths_using_home_equity': int(sum(1 for v in home_equity_used if v > 0)),
+        'median_home_equity_used': float(np.median(home_equity_used)),
         'median_final': np.median(final_balances),
         'percentile_10': np.percentile(final_balances, 10),
         'percentile_25': np.percentile(final_balances, 25),
@@ -4382,7 +4582,8 @@ def run_monte_carlo_with_scenario(
 
 def compare_return_scenarios(
     retirement_ages: List[int] = None,
-    n_simulations: int = 1000
+    n_simulations: int = 1000,
+    random_seed: Optional[int] = DEFAULT_MC_SEED
 ) -> Dict:
     """
     Compare results across all return scenarios.
@@ -4390,10 +4591,15 @@ def compare_return_scenarios(
     Args:
         retirement_ages: List of retirement ages to test (default: [45, 50, 55])
         n_simulations: Number of Monte Carlo runs per scenario
+        random_seed: Base seed replayed for every scenario and age (common
+            random numbers), so scenario gaps are not sampling noise.
+            ``None`` restores the old unseeded behavior.
 
     Returns:
         Dict with results for each scenario and retirement age combination
     """
+    n_simulations = _validate_n_simulations(n_simulations)
+    _validate_seed(random_seed)
     if retirement_ages is None:
         retirement_ages = [45, 50, 55]
 
@@ -4404,7 +4610,8 @@ def compare_return_scenarios(
         results[ret_age] = {}
         for scenario in scenarios:
             print(f"Running {scenario} scenario for retirement age {ret_age}...")
-            result = run_monte_carlo_with_scenario(ret_age, scenario, n_simulations)
+            result = run_monte_carlo_with_scenario(ret_age, scenario, n_simulations,
+                                                   random_seed=random_seed)
             results[ret_age][scenario] = result
 
     return results

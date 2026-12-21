@@ -110,10 +110,17 @@ def sim_task(args) -> Dict[str, Any]:
     surface a warning instead of quietly reporting a biased rate.
     """
     age, n_sims, detail_k, seed = args
+    # A bad batch definition (n < 1, seed out of range, return assumptions
+    # that draw NaNs, allocations that do not sum to 1) raises here, once,
+    # instead of failing every path and reporting a rate over zero survivors.
+    n_sims = sim._validate_n_simulations(n_sims, "n_sims")
+    sim._validate_seed(seed, "seed")
+    sim.validate_monte_carlo_config(age)
     successes = 0
     errors = 0
     first_error = None
     finals: List[float] = []
+    home_equity_used: List[float] = []
     details: List[dict] = []
     spending_by_age: Dict[int, List[float]] = {}
     health_by_age: Dict[int, List[float]] = {}
@@ -133,6 +140,7 @@ def sim_task(args) -> Dict[str, Any]:
             successes += 1
         fb = float(portfolio.get_total_balance())
         finals.append(fb)
+        home_equity_used.append(float(getattr(portfolio, "home_equity_used", 0.0) or 0.0))
         for row in (getattr(portfolio, "spending_log", None) or []):
             spending_by_age.setdefault(int(row["age"]), []).append(float(row.get("living", 0.0)))
             health_by_age.setdefault(int(row["age"]), []).append(float(row.get("health", 0.0)))
@@ -150,7 +158,16 @@ def sim_task(args) -> Dict[str, Any]:
                     "bytype": _bytype_from_portfolio(portfolio),
                     "withdrawal_log": [dict(r) for r in (getattr(portfolio, "withdrawal_log", None) or [])],
                 })
-    return {"age": age, "n": len(finals), "successes": successes, "finals": finals,
+    home_sorted = sorted(home_equity_used)
+    median_home = (home_sorted[len(home_sorted) // 2] if len(home_sorted) % 2
+                   else (home_sorted[len(home_sorted) // 2 - 1]
+                         + home_sorted[len(home_sorted) // 2]) / 2) if home_sorted else 0.0
+    return {"age": age, "n": len(finals), "requested_n": int(n_sims),
+            "successes": successes, "finals": finals,
+            # Success may be funded by the home-equity backstop while finals
+            # exclude the house; surface the reliance with the rate.
+            "paths_using_home_equity": sum(1 for v in home_equity_used if v > 0),
+            "median_home_equity_used": float(median_home),
             "details": details, "spending_by_age": spending_by_age,
             "health_by_age": health_by_age, "cuts_by_run": cuts_by_run,
             "aca_cliff_by_age": aca_cliff_by_age,

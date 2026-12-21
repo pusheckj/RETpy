@@ -155,9 +155,12 @@ def scan_age(age: int, max_n: int, seed: int, target: float,
     market paths, and the success curve moves with the retirement age instead of
     with sampling noise (otherwise it zigzags by several points at 500 runs).
     """
+    max_n = sim._validate_n_simulations(max_n, "max_n")
+    sim._validate_seed(seed, "seed")
+    sim.validate_monte_carlo_config(age)
     successes = n = errors = 0
     first_error = None
-    for i in range(int(max_n)):
+    for i in range(max_n):
         try:
             ok, _pf = sim.run_detailed_simulation(age, verbose=False,
                                                   random_seed=sim.path_seed(seed, i))
@@ -172,29 +175,35 @@ def scan_age(age: int, max_n: int, seed: int, target: float,
             lo, hi = _wilson(successes, n, z)
             if hi < target - margin or lo > target + margin:
                 break
-    return {"age": int(age), "n": n, "successes": successes, "errors": errors,
+    return {"age": int(age), "n": n, "requested_n": int(max_n),
+            "successes": successes, "errors": errors,
             "first_error": first_error}
 
 
 def mc_summary(age: int, n: int, seed: int) -> Dict[str, float]:
     """``run_monte_carlo_detailed``: success rate and final-balance percentiles."""
-    r = sim.run_monte_carlo_detailed(int(age), n_simulations=int(n), random_seed=int(seed))
+    r = sim.run_monte_carlo_detailed(int(age), n_simulations=n, random_seed=seed)
     return {k: float(r.get(k, 0.0)) for k in
             ("success_rate", "median_final", "percentile_10", "percentile_90")}
 
 
 def networth(target: float, n: int, max_work_age: int, seed: int) -> Dict[str, Any]:
-    r = sim.run_monte_carlo_networth(float(target), n_simulations=int(n),
-                                     max_work_age=int(max_work_age), random_seed=int(seed))
-    return {k: (None if v is None else float(v)) for k, v in r.items()}
+    r = sim.run_monte_carlo_networth(float(target), n_simulations=n,
+                                     max_work_age=int(max_work_age), random_seed=seed)
+    return {k: (None if v is None
+                else [float(x) for x in v] if isinstance(v, (tuple, list))
+                else float(v)) for k, v in r.items()}
 
 
 def investable_at_retirement(age: int, n: int = 40, seed: int = 98765) -> float:
     """Median investable balance AT the retirement year across n detailed sims
     (accumulation-only, independent of retirement spending). Excludes 529.
     Path ``i`` is seeded ``seed + i``."""
+    n = sim._validate_n_simulations(n, "n")
+    sim._validate_seed(seed, "seed")
+    sim.validate_monte_carlo_config(age)
     vals = []
-    for i in range(int(n)):
+    for i in range(n):
         try:
             _ok, pf = sim.run_detailed_simulation(int(age), verbose=False,
                                                   random_seed=sim.path_seed(seed, i))
@@ -225,9 +234,12 @@ def median_year1_withdrawal(age: int, n: int = 20, seed: int = 13579) -> float:
     """Median portfolio withdrawal in the first FULL retirement year (the first
     year both of you have stopped working) across n sims at the current spending
     settings. Path ``i`` is seeded ``seed + i``, so an SWR grid reuses the same paths."""
+    n = sim._validate_n_simulations(n, "n")
+    sim._validate_seed(seed, "seed")
+    sim.validate_monte_carlo_config(age)
     target_age = first_full_retirement_age(age)
     vals = []
-    for i in range(int(n)):
+    for i in range(n):
         try:
             _ok, pf = sim.run_detailed_simulation(int(age), verbose=False,
                                                   random_seed=sim.path_seed(seed, i))
@@ -251,8 +263,11 @@ def outcomes(age: int, n: int, seed: int) -> Dict[str, Any]:
     penalties the portfolio paid, the same figure as
     ``run_monte_carlo_detailed``'s ``median_taxes``) cover the paths that ran.
     """
+    n = sim._validate_n_simulations(n, "n")
+    sim._validate_seed(seed, "seed")
+    sim.validate_monte_carlo_config(age)
     bits, finals, taxes = [], [], []
-    for i in range(int(n)):
+    for i in range(n):
         try:
             ok, pf = sim.run_detailed_simulation(int(age), verbose=False,
                                                  random_seed=sim.path_seed(seed, i))
@@ -270,6 +285,7 @@ def replay(age: int, start_years: List[int], seed: int) -> List[Dict[str, Any]]:
     (``run_detailed_simulation(historical_start_year=...)``). Deterministic:
     every start year uses the same ``seed`` for its non-market draws, so the
     years differ only by the markets they lived through."""
+    sim._validate_seed(seed, "seed")
     out = []
     for year in start_years:
         data_years = sim.historical_replay_years(int(age), int(year))
