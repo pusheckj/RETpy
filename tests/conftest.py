@@ -167,7 +167,13 @@ def pytest_runtest_logreport(report) -> None:
 
 def _annotation(level: str, title: str, body: str) -> None:
     esc = body.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
-    os.write(1, f"::{level} title={title}::{esc}\n".encode())
+    # The leading newline matters: sessionfinish runs while pytest's -q
+    # progress line ("[100%]") is still unterminated, and the Actions runner
+    # only parses workflow commands at the start of a line. Without it the
+    # failures annotation was glued to the progress line and silently
+    # dropped (2026-12-20 tiered runs: red shards, no named failures),
+    # while the slowest-tests annotation after it parsed fine.
+    os.write(1, f"\n::{level} title={title}::{esc}\n".encode())
 
 
 def pytest_sessionfinish(session, exitstatus) -> None:

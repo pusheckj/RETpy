@@ -463,7 +463,11 @@ def test_restore_runs_before_the_sidebar_draws_and_before_the_autorun_starts(mon
     Both must see the browser copy (target age 52), not the preset the session started from."""
     tab = _tab_payload(setup={"status": "done", "step": 0, "seen": []}, view={})   # the planner view, not Spending
     at = _at(monkeypatch, _ready_store(tab=tab, prefs={"n_simulations": 500}))
-    at.run()
+    # 600 s for this run only: the restore run pays the full autorun at 500
+    # sims and measured 310 s and 356 s in CI (2026-12-20), past the 300 s
+    # AppTest limit the other persist tests use, so it timed out on both
+    # tiered runs while the shard itself finished in ~14 minutes.
+    at.run(timeout=600)
     assert not at.exception
     ss = at.session_state
     assert ss["user_overrides"]["TARGET_RETIREMENT_AGE"] == 52

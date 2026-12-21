@@ -28,16 +28,16 @@ import sys
 
 # Measured fast-tier seconds per file (GitHub Actions, 2026-12-20).
 WEIGHTS = {
-    "test_persist.py": 220,               # owner full-app tests are integration now
+    "test_persist.py": 380,               # restore autorun alone measured 310-356s
     "test_mc_jobs.py": 320,
-    "test_results_tiles_wording.py": 170,
+    "test_results_tiles_wording.py": 210,  # two sweep tests measured ~97s + ~92s
     "test_fi_number.py": 110,
     "test_assumption_presets_ui.py": 60,  # planner AppTest is integration now
     "test_autorun_once.py": 30,           # stopped-run AppTest is integration now
-    "test_mode_switch_sidebar.py": 160,
+    "test_mode_switch_sidebar.py": 220,  # planner-radios test measured 212s
     "test_collapsible_tiles.py": 200,
-    "test_debts_ui.py": 150,
-    "test_top_card_layout.py": 150,
+    "test_debts_ui.py": 120,
+    "test_top_card_layout.py": 120,
     "test_freedom_milestones_section.py": 70,
     "test_bg_extras.py": 40,              # most of the file is integration tier
     "test_welcome_routing.py": 20,        # welcome screen only, no simulation
@@ -49,7 +49,7 @@ WEIGHTS = {
     "test_stable_slots.py": 120,
     "test_page_script.py": 60,
     "test_profile_selectbox_echo.py": 60,
-    "test_investments_section.py": 120,
+    "test_investments_section.py": 40,    # planner sidebar test measured ~27s
     "test_consistent_numbers.py": 80,
     "test_ui_seam.py": 60,
 }

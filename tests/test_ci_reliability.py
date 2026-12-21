@@ -139,3 +139,19 @@ def test_ci_shards_balance_estimated_duration_not_file_size():
         assert len(names & heavy) <= 2, names & heavy
     # Deterministic: same checkout, same split.
     assert module.shard_files(files, 0, 4) == shards[0]
+
+
+# ------------------------------------------------------- failure annotations
+
+def test_ci_annotation_starts_on_its_own_line(capfd):
+    """The Actions runner only parses workflow commands at a line start.
+    sessionfinish runs while pytest's -q progress line is unterminated, so
+    an annotation written without a leading newline is glued to "[100%]"
+    and dropped -- red shards that name no failing test (2026-12-20)."""
+    spec = importlib.util.spec_from_file_location(
+        "retpy_tests_conftest", os.path.join(_ROOT, "tests", "conftest.py"))
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    module._annotation("error", "pytest failures 1/1 (1 failing)", "FAILED x::y")
+    out = capfd.readouterr().out
+    assert out.startswith("\n::error title=pytest failures 1/1 (1 failing)::FAILED x::y\n")
