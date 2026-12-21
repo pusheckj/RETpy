@@ -526,20 +526,24 @@ def test_tab_copy_in_simple_mode_beats_the_forced_full_mode_for_the_owner(monkey
     assert at.session_state["app_mode"] == "simple"
 
 
-@pytest.mark.integration  # two full-app runs at 1000 sims (~390s in CI)
+# Not integration: no real pool/Runtime is needed, and the slow tier is the
+# one near its 45-minute cap on slow runners (42m, 2026-12-21) while fast
+# shards finish in 10-17m. Two full-app runs at 1000 sims; 600s per run
+# like the restore test above -- a run measured past the 300s limit on the
+# slow runner while the duplicate run's whole test took 232.7s.
 def test_owner_base_match_keeps_the_copy_and_mismatch_loads_the_file(monkeypatch, tmp_path, picker):
     profile = _owner_file(tmp_path, age=47)
     picker(monkeypatch, profile)
     base = persist.file_fp()
 
     keep = _at(monkeypatch, _ready_store(tab=_tab_payload(base=base, setup={"status": "done", "step": 0, "seen": []})),
-               profile_env=profile, hosted=False).run()
+               profile_env=profile, hosted=False).run(timeout=600)
     assert not keep.exception
     assert keep.session_state["user_overrides"]["TARGET_RETIREMENT_AGE"] == 52
     assert not keep.toast
 
     stale = _at(monkeypatch, _ready_store(tab=_tab_payload(base="0123456789abcdef")),
-                profile_env=profile, hosted=False).run()
+                profile_env=profile, hosted=False).run(timeout=600)
     assert not stale.exception
     # the file wins: the browser copy's age (52) is not restored, the file's (47) is shown
     assert stale.session_state["user_overrides"]["TARGET_RETIREMENT_AGE"] == 47
@@ -547,7 +551,8 @@ def test_owner_base_match_keeps_the_copy_and_mismatch_loads_the_file(monkeypatch
     assert [t.value for t in stale.toast] == [persist.OWNER_NOTICE]
 
 
-@pytest.mark.integration  # two full-app runs at 1000 sims (~360s in CI)
+# Fast tier for the same reason as the owner-base test above (215.5s in the
+# passing duplicate run, past the 300s per-run limit in the slow one).
 def test_a_file_edit_while_the_server_runs_keeps_the_browser_copy_until_a_restart(monkeypatch, tmp_path, picker):
     """The planner shows the profile as the server loaded it. An edit to the file changes nothing
     until a restart, so a refresh must keep the browser copy and must not claim the file loaded."""
@@ -556,13 +561,13 @@ def test_a_file_edit_while_the_server_runs_keeps_the_browser_copy_until_a_restar
     tab = _tab_payload(base=persist.file_fp(), setup={"status": "done", "step": 0, "seen": []})
 
     profile.write_text(serialize_overrides(dict(load_sample_household(), TARGET_RETIREMENT_AGE=49)))
-    running = _at(monkeypatch, _ready_store(tab=tab), profile_env=profile, hosted=False).run()
+    running = _at(monkeypatch, _ready_store(tab=tab), profile_env=profile, hosted=False).run(timeout=600)
     assert not running.exception
     assert running.session_state["user_overrides"]["TARGET_RETIREMENT_AGE"] == 52     # browser edits kept
     assert not running.toast                                                          # no false notice
 
     picker(monkeypatch, profile)                                                      # restart: loads the edit
-    restarted = _at(monkeypatch, _ready_store(tab=tab), profile_env=profile, hosted=False).run()
+    restarted = _at(monkeypatch, _ready_store(tab=tab), profile_env=profile, hosted=False).run(timeout=600)
     assert not restarted.exception
     assert restarted.session_state["user_overrides"]["TARGET_RETIREMENT_AGE"] == 49   # the file really loaded
     assert [t.value for t in restarted.toast] == [persist.OWNER_NOTICE]
