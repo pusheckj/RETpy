@@ -83,3 +83,25 @@ def after_side_panel():
         out[name] = (dict(PROFILES[name]), dict(at.session_state["user_overrides"]))
     assert len(out) == 4
     return out
+
+
+# --- TEMPORARY CI DIAGNOSTIC (muse/fix-failing-ci): remove before merge ---
+# The Actions log is not readable without sign-in, so surface each failure as a
+# workflow-command annotation (public via the check-runs API) and run the
+# newest test files first so a failure there shows up in minutes, not an hour.
+def pytest_collection_modifyitems(items):
+    first = ("test_privacy.py", "test_widget_default_race.py",
+             "test_lifecycle_events.py", "test_persist.py")
+    items.sort(key=lambda i: 0 if any(f in str(i.path) for f in first) else 1)
+
+
+def pytest_runtest_logreport(report):
+    if report.failed:
+        lines = [f"::error::FAILED {report.nodeid}"]
+        try:
+            tail = [ln for ln in str(report.longrepr).splitlines() if ln.strip()][-2:]
+            lines += [f"::error::{report.nodeid} :: {ln[:220]}" for ln in tail]
+        except Exception:
+            pass
+        for ln in lines:
+            os.write(1, (ln + "\n").encode("utf-8", "replace"))
