@@ -522,6 +522,7 @@ def test_tab_copy_in_simple_mode_beats_the_forced_full_mode_for_the_owner(monkey
     assert at.session_state["app_mode"] == "simple"
 
 
+@pytest.mark.integration  # two full-app runs at 1000 sims (~390s in CI)
 def test_owner_base_match_keeps_the_copy_and_mismatch_loads_the_file(monkeypatch, tmp_path, picker):
     profile = _owner_file(tmp_path, age=47)
     picker(monkeypatch, profile)
@@ -542,6 +543,7 @@ def test_owner_base_match_keeps_the_copy_and_mismatch_loads_the_file(monkeypatch
     assert [t.value for t in stale.toast] == [persist.OWNER_NOTICE]
 
 
+@pytest.mark.integration  # two full-app runs at 1000 sims (~360s in CI)
 def test_a_file_edit_while_the_server_runs_keeps_the_browser_copy_until_a_restart(monkeypatch, tmp_path, picker):
     """The planner shows the profile as the server loaded it. An edit to the file changes nothing
     until a restart, so a refresh must keep the browser copy and must not claim the file loaded."""

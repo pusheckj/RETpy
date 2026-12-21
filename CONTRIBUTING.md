@@ -108,6 +108,8 @@ the approach before you invest time.
 
   ```bash
   # fast tier: everything else, sharded by test file across 4 jobs
+  # (tools/ci_test_shard.py balances by measured duration; update its
+  # WEIGHTS when a file's CI duration changes materially)
   pytest tests/ -m "not slow and not integration and not e2e"
   # slow + integration tier: full Monte Carlo, real pools, real Runtime
   pytest tests/ -m "(slow or integration) and not e2e"

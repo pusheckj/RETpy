@@ -119,5 +119,23 @@ def test_ci_shards_partition_the_suite_without_overlap_or_gaps():
     shards = [module.shard_files(files, i, 4) for i in range(4)]
     flat = [f for shard in shards for f in shard]
     assert sorted(flat) == sorted(files)        # every file exactly once
-    sizes = [sum(os.path.getsize(f) for f in shard) for shard in shards]
-    assert max(sizes) < 1.5 * min(sizes)        # roughly balanced by size
+
+
+def test_ci_shards_balance_estimated_duration_not_file_size():
+    """Size balancing put persist+mc_jobs+results_tiles+fi_number in one
+    shard, which hit the 30-minute job cap while another shard took ~10
+    minutes (2026-12-20 CI). Shards must balance by estimated duration."""
+    module = _shard_module()
+    files = glob.glob(os.path.join(_ROOT, "tests", "test_*.py"))
+    shards = [module.shard_files(files, i, 4) for i in range(4)]
+    loads = [sum(module.file_weight(f) for f in shard) for shard in shards]
+    assert max(loads) < 1.15 * (sum(loads) / len(loads)), loads
+    # The measured heavy files must not pile into one shard again.
+    heavy = {"test_persist.py", "test_mc_jobs.py", "test_collapsible_tiles.py",
+             "test_mode_switch_sidebar.py", "test_debts_ui.py",
+             "test_top_card_layout.py"}
+    for shard in shards:
+        names = {os.path.basename(f) for f in shard}
+        assert len(names & heavy) <= 2, names & heavy
+    # Deterministic: same checkout, same split.
+    assert module.shard_files(files, 0, 4) == shards[0]

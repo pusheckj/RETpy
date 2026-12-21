@@ -482,6 +482,7 @@ def test_copy_lint_on_the_rendered_text(monkeypatch):
 
 # ------------------------------------------------------------------ the real app
 
+@pytest.mark.integration  # full-app AppTest, ~170s in CI
 def test_planner_click_marks_results_stale_and_does_not_raise(monkeypatch):
     from streamlit.testing.v1 import AppTest, element_tree as et
 
