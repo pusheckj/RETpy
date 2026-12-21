@@ -3,7 +3,7 @@
 After the main run, ``plan_goal_levers`` tests a few one-input changes to the
 plan -- retire later, spend less in retirement, a partner who works longer, and
 one year later plus a smaller spending cut -- each as its own seeded Monte
-Carlo at the target age (``sim_runner.Plan``, so the server, its fork pool or
+Carlo at the target age (``sim_runner.Plan``, so the server, its worker pool or
 the visitor's browser can run it). Every scenario replays the main run's market
 paths (``mc_jobs.PATH_SEED``), so a lever's change in success comes from the
 lever, not from noise; at the main run's simulation count, "no change" gives

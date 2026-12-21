@@ -360,6 +360,13 @@ def _legacy_quote(self, your_age, modified_agi, inflation_factor=1.0):
 def full_run(monkeypatch):
     from utils import sim_runner as sr
     monkeypatch.setattr(sr, "_disk", lambda: None)   # never read/write the disk tier
+    # Serial, in-process: the legacy-quote comparison below monkeypatches
+    # AccountPortfolio.quote_health_insurance_cost, and the clean forkserver
+    # worker pool (ui/utils/sim_runner.py) deliberately does not inherit
+    # monkeypatches, so pooled runs would silently use the current quote and
+    # the byte-identical assertion would fail. Pool/serial equivalence is
+    # covered by tests/test_ci_reliability.py and test_sim_runner_stability.py.
+    monkeypatch.setenv("RETIREMENT_SIM_MAX_WORKERS", "1")
 
     def run(overrides):
         sr.clear_cache(include_disk=False)

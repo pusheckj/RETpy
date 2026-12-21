@@ -32,7 +32,9 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-dev = ["pytest>=7.0", "pytest-cov>=4.0", "ruff>=0.4"]
+# ruff matches .pre-commit-config.yaml; pytest-timeout is what CI uses
+# to turn a hung test into a named failure instead of a job timeout.
+dev = ["pytest>=7.0", "pytest-cov>=4.0", "pytest-timeout>=2.3", "ruff==0.6.9"]
 notebook = ["jupyter>=1.0", "seaborn>=0.12"]
 
 [project.urls]
@@ -48,7 +50,14 @@ retirement_sim = ["data/healthcare/*/*.json"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 python_files = "test_*.py"
-markers = ["slow: full Monte Carlo runs", "e2e: browser tests (Playwright), run with RUN_E2E=1"]
+# CI tiers (see CONTRIBUTING.md): fast = not slow/integration/e2e (sharded by
+# file); slow+integration runs in parallel with it; e2e is opt-in (RUN_E2E=1).
+addopts = "--strict-markers --strict-config"
+markers = [
+    "slow: full Monte Carlo runs (CI slow+integration job, not the fast shards)",
+    "integration: real process pools / real Streamlit Runtime lifecycle (CI slow+integration job)",
+    "e2e: browser tests (Playwright), run with RUN_E2E=1",
+]
 
 [tool.ruff]
 line-length = 100

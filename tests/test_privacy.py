@@ -419,7 +419,10 @@ def planner():
     mp.setenv("RETIREMENT_SIM_HOSTED", "1")
     _planner_can_rerun(mp)
     try:
-        at = AppTest.from_file(APP_PATH, default_timeout=180).run()
+        # 300s like the other full-planner fixtures: a run here also drains the
+        # queued follow-up sweeps inline, and 180s was measured exceeded in CI
+        # (main and the fast shard, 2026-12-21) on slower runners.
+        at = AppTest.from_file(APP_PATH, default_timeout=300).run()
         at.button(key="device_skip").click().run()
         next(b for b in at.button if b.label == "Open the retirement planner").click().run()
         at.button(key="gs_skip").click().run()

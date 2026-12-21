@@ -90,22 +90,52 @@ def test_finish_plan_from_browser_skips_the_store():
 # ------------------------------------------------------------------- pool wait
 
 def test_hung_pool_worker_is_cut_off_at_the_deadline(monkeypatch):
-    parent = os.getpid()
+    """A pool whose futures never finish is abandoned at the deadline and the
+    calls run serially with the same results.
 
-    def slow_in_workers(call, patches):
-        if os.getpid() != parent:
-            time.sleep(25)                                    # a hung worker
-        return call[2][0]
+    The old version monkeypatched ``mc_jobs.run_call`` to sleep in workers,
+    but a process pool pickles that function by name -- the local stand-in
+    cannot pickle, so submission failed at once, the serial fallback ran,
+    and the test passed in milliseconds without ever hanging a worker (and
+    the half-started fork pool could then hang interpreter exit). A fake
+    executor whose futures never complete exercises the real deadline path
+    deterministically, with no processes at all."""
+    import concurrent.futures as cf
 
-    monkeypatch.setattr(mc_jobs, "run_call", slow_in_workers)
+    class HungExecutor:
+        _max_workers = 2
+
+        def __init__(self):
+            self.futures = []
+
+        def submit(self, fn, *args):
+            fut = cf.Future()                                 # never completes
+            self.futures.append(fut)
+            return fut
+
+    monkeypatch.setattr(mc_jobs, "run_call", lambda call, patches: call[2][0])
     monkeypatch.setattr(sr, "_POOL_TIMEOUT_S", 1)
-    monkeypatch.setattr(sr, "_available_cpus", lambda: 4)
-    monkeypatch.setenv("RETIREMENT_SIM_MAX_WORKERS", "2")
-    job = {"calls": [["x", 0, [i]] for i in range(4)], "patches": []}
+    job = {"base": {}, "calls": [["x", 0, [i]] for i in range(4)], "patches": []}
+    ex = HungExecutor()
     t0 = time.time()
-    out = sr._run_calls(job, [0, 1, 2, 3])
+    out = sr._run_calls(job, [0, 1, 2, 3], executor=ex)
+    elapsed = time.time() - t0
     assert out == [0, 1, 2, 3]                                # serial fallback, same results
-    assert time.time() - t0 < 10
+    assert 1 <= elapsed < 10                                  # waited for the deadline, then cut off
+    assert ex.futures and all(f.cancelled() for f in ex.futures)
+
+
+@pytest.mark.integration
+def test_worker_pool_results_match_the_serial_results(monkeypatch):
+    """The real forkserver/spawn pool (config snapshot per chunk, nothing
+    forked from this process) returns exactly the serial numbers."""
+    monkeypatch.setenv("RETIREMENT_SIM_MAX_WORKERS", "1")
+    sr.clear_cache(include_disk=False)
+    serial = sr.execute_plan(_full_plan())
+    monkeypatch.setenv("RETIREMENT_SIM_MAX_WORKERS", "4")
+    sr.clear_cache(include_disk=False)
+    pooled = sr.execute_plan(_full_plan())
+    assert pooled == serial
 
 
 # ------------------------------------------------------------ dirty shared cfg

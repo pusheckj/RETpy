@@ -144,7 +144,10 @@ def test_the_mode_switch_ignores_a_label_it_does_not_know():
 
 def _planner():
     from streamlit.testing.v1 import AppTest
-    at = AppTest.from_file(APP, default_timeout=120).run()
+    # 300s like the other full-planner fixtures: one CI run exceeded the old
+    # 120s per-run limit while the duplicate finished the whole test in 20.2s
+    # (2026-12-21) -- runner variance, not a hang.
+    at = AppTest.from_file(APP, default_timeout=300).run()
     at.button(key="device_skip").click().run()
     next(b for b in at.button if b.label == "Open the retirement planner").click().run()
     at.button(key="gs_skip").click().run()

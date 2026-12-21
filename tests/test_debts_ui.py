@@ -316,7 +316,7 @@ def test_the_version_switch_shares_debts(monkeypatch):
         return [self.options.index(self.format_func(v)) for v in values]
     monkeypatch.setattr(et.ButtonGroup, "indices", property(indices))
     monkeypatch.setenv("RETIREMENT_SIM_HOSTED", "1")
-    at = AppTest.from_file(os.path.join(UI, "app.py"), default_timeout=120).run()
+    at = AppTest.from_file(os.path.join(UI, "app.py"), default_timeout=300).run()  # measured >120s in CI
     at.button(key="device_skip").click().run()
     next(b for b in at.button if b.label == "Open the retirement planner").click().run()
     at.button(key="gs_skip").click().run()
