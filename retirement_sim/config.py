@@ -1955,7 +1955,10 @@ def normalize_filing_status(status=None) -> str:
 
     Accepts either the UI label ("Married filing jointly" / "Single" /
     "Head of household") or the short code. Unknown values fall back to MFJ so
-    existing results are unchanged.
+    existing results are unchanged -- except married filing separately, which
+    is NOT modeled (its brackets, premium-tax-credit bar and special IRMAA
+    tiers differ from every supported status) and raises instead of silently
+    becoming MFJ.
     """
     if status is None:
         status = FILING_STATUS
@@ -1963,6 +1966,12 @@ def normalize_filing_status(status=None) -> str:
     if fast is not None:   # the canonical codes and UI labels (hot path)
         return fast
     s = str(status).strip().lower()
+    if s in ("mfs", "married filing separately", "married-filing-separately",
+             "married filing separate", "married separate", "separate"):
+        raise ValueError(
+            "Married filing separately is not modeled: its tax brackets, "
+            "premium-tax-credit ineligibility and IRMAA tiers differ from "
+            "MFJ/Single/Head of household. Choose one of those statuses.")
     if s in ("mfj", "married filing jointly", "married", "m"):
         return _FILING_MFJ
     if s in ("s", "single"):
@@ -2676,12 +2685,44 @@ def calculate_niit(magi: float, net_investment_income: float,
 # 2026 figures, CMS fact sheet "2026 Medicare Parts B Premiums and Deductibles"
 # (November 14, 2025): standard Part B premium $202.90 a month per person;
 # tier boundaries and the Part B / Part D monthly surcharges below. In law the
-# tier is set by MAGI from TWO years earlier (2024 income sets 2026 premiums).
-# The engine keeps its convention of testing the CURRENT year's MAGI instead
-# (no two-year lag is tracked): close for a steady retirement, early by two
-# years around a big income change (a Roth conversion, the last working year).
-# IRMAA IS indexed to inflation, so holding its thresholds flat in this
-# all-real frame is consistent (they are deliberately not decayed).
+# tier is set by MAGI from TWO years earlier (2024 income sets 2026 premiums;
+# SSA: MAGI is AGI plus tax-exempt interest, usually from two-year-old IRS
+# data). The engine now tracks each return's MAGI by year and prices a
+# premium year from the MAGI recorded two years before it, so a Roth
+# conversion or home-sale gain at 63-64 sets the premiums at 65-66 and a
+# spike at 66 is charged at 68, not at 66. IRMAA IS indexed to inflation, so
+# holding its thresholds flat in this all-real frame is consistent (they are
+# deliberately not decayed). Tax-exempt interest is not an input anywhere in
+# the model, so recorded MAGI is AGI as the engine recognizes it (taxable
+# Social Security included, the nontaxable part excluded -- the opposite of
+# the ACA add-back below).
+# Prior-year MAGI seeding for the two-year IRMAA lookback. A plan that starts
+# at 64 or 65+ needs MAGI from before the first simulated year: premiums in
+# the first year read IRMAA_PRIOR_MAGI_2Y_AGO and in the second year
+# IRMAA_PRIOR_MAGI_1Y_AGO (the partner keys are the partner return's, for an
+# unmarried couple; on a joint return the first pair is the joint MAGI).
+# None (default) = unknown: the engine then falls back to the current year's
+# MAGI for that premium year, the old convention, as an explicit assumption
+# rather than a silent one. Set the figures (today's dollars) when the last
+# working years were much richer or poorer than the retirement years.
+IRMAA_PRIOR_MAGI_2Y_AGO = None
+IRMAA_PRIOR_MAGI_1Y_AGO = None
+PARTNER_IRMAA_PRIOR_MAGI_2Y_AGO = None
+PARTNER_IRMAA_PRIOR_MAGI_1Y_AGO = None
+
+# SSA-44 life-changing-event relief. When work stops or hours are reduced
+# (or another listed event: marriage, divorce, widowhood, loss of
+# income-producing property, a pension plan ending), SSA can set IRMAA from a
+# more recent year's MAGI instead of the two-year-old return. Relief is
+# never assumed: it applies only when IRMAA_SSA44_RELIEF is True AND
+# IRMAA_SSA44_EVENT_AGE (the primary's age in the event year) is set, and
+# then only to premium years whose lookback year predates the event, priced
+# from the current year's MAGI as the estimate filed with SSA. A Roth
+# conversion or capital gain is not a qualifying event; do not switch this
+# on for one.
+IRMAA_SSA44_RELIEF = False
+IRMAA_SSA44_EVENT_AGE = None
+
 MEDICARE_PART_B_STANDARD_MONTHLY = 202.90
 # What each Medicare member pays on top of Part B: a Part D drug plan and a
 # Medigap (supplement) policy. An ESTIMATE, not a CMS figure and not from the
@@ -2734,27 +2775,30 @@ def calculate_medicare_irmaa(magi: float, inflation_factor: float = 1.0,
 
     Per enrollee: the Part B premium of the MAGI tier, the Part D surcharge of
     that tier, and MEDICARE_SUPPLEMENTAL_MONTHLY_PER_PERSON (Part D plan +
-    Medigap estimate). Uses this year's MAGI in place of the two-year lookback.
+    Medigap estimate).
 
     Args:
-        magi: Modified AGI (the engine passes the current year's)
+        magi: Modified AGI of ONE return, from two years before the premium
+            year (the engine's lookback supplies it; a direct caller pricing
+            a hypothetical passes that return's lookback MAGI). It is never
+            a household total to be split: an unmarried couple's two returns
+            are priced separately, each on its own MAGI, because halving the
+            household total misstates both tiers whenever incomes are uneven.
         inflation_factor: Inflation adjustment for future years
         enrollees: How many people are actually enrolled in Medicare. Defaults to
             2 (a couple, both age 65+) which is the historical behavior. Pass 1
             for a single filer, or for an age-gapped couple in the years when
             only one spouse has reached MEDICARE_AGE -- billing two premiums for
             a household with one eligible person overstated the cost.
-        status: filing status whose tiers apply. Default: the active one; for
-            an unmarried couple (two returns) ``magi`` is the household's, so
-            each person is tested on half of it against the individual tiers.
+        status: filing status of the return ``magi`` came from. Default: the
+            active one. For an unmarried couple pass each person's own
+            return status (``return_status(owner)``) with their own MAGI.
 
     Returns:
         Annual Medicare premiums (Part B + Part D + supplement) for ``enrollees`` people
     """
     if status is None:
         status = normalize_filing_status()
-        if files_two_returns(status):
-            magi = magi / 2.0
     brackets = (MEDICARE_IRMAA_BRACKETS_MFJ if normalize_filing_status(status) == _FILING_MFJ
                 else MEDICARE_IRMAA_BRACKETS_SINGLE)
     _threshold, part_b_monthly, part_d_monthly = brackets[medicare_irmaa_tier(magi, status)]
@@ -2894,7 +2938,9 @@ ACA_BASE_ANNUAL_PREMIUM = ACA_BASE_MONTHLY_PREMIUM * 12
 # credits (the age-rated path sizes it by household with aca_fpl).
 FPL_FAMILY_OF_4 = 32_150
 
-# ACA subsidy cliff: no premium tax credit at or above 400% FPL. The American
+# ACA subsidy cliff: no premium tax credit ABOVE 400% FPL (IRS: household
+# income "at least 100 percent but not more than 400 percent" of FPL), so at
+# exactly 400% the credit still applies. The American
 # Rescue Plan / Inflation Reduction Act enhanced credits (no cliff, lower
 # percentages) expired December 31, 2025. Legislative watch (November 2026):
 # the House passed a 3-year extension in January 2026; the Senate has not, so
@@ -2902,13 +2948,24 @@ FPL_FAMILY_OF_4 = 32_150
 ACA_SUBSIDY_CLIFF_PCT = 4.0
 ACA_SUBSIDY_CLIFF = FPL_FAMILY_OF_4 * ACA_SUBSIDY_CLIFF_PCT
 
+# Below 100% FPL the premium tax credit generally does not apply either:
+# Medicaid covers the household in expansion states (no marketplace premium,
+# little or no out-of-pocket), while a non-expansion coverage-gap household
+# faces the full benchmark price. Medicaid/CHIP and cost-sharing reductions
+# are not modeled by state, so this is an explicit assumption, not law:
+#   "subsidized" (default, historical): the 2.10% applicable-percentage band
+#       runs down to zero MAGI -- read it as "Medicaid-like coverage at a
+#       small income share", plus the modeled out-of-pocket.
+#   "full_price": no credit below 100% FPL (the coverage-gap reading).
+ACA_BELOW_100_FPL_POLICY = "subsidized"
+
 # 2026 applicable percentage table (Rev. Proc. 2025-25 section 3.01): the share
 # of MAGI a household is expected to pay toward the benchmark Silver plan. Each
 # row is (FPL ratio low, FPL ratio high, initial %, final %); the percentage
 # rises linearly from initial to final across the band. Note the step at 133%:
 # 2.10% just below it, 3.14% at it. Above 400% FPL there is no credit (cliff).
-# Below 100% FPL there is generally no credit either (Medicaid territory); that
-# is not modeled, the 2.10% band runs down to zero.
+# Below 100% FPL there is generally no credit either (Medicaid territory);
+# ACA_BELOW_100_FPL_POLICY states the convention used there.
 ACA_APPLICABLE_PCT_BANDS = (
     (0.00, 1.33, 0.0210, 0.0210),
     (1.33, 1.50, 0.0314, 0.0419),
@@ -3102,7 +3159,9 @@ def pre_medicare_health_quote(modified_agi: float, adult_ages, kid_ages=(),
         band = 0.0
     full = (band if band > 0 else float(get("ACA_BASE_ANNUAL_PREMIUM"))) * price_scale
     fpl_pct = magi / FPL_FAMILY_OF_4
-    if fpl_pct >= ACA_SUBSIDY_CLIFF_PCT:
+    if fpl_pct > ACA_SUBSIDY_CLIFF_PCT or (
+            fpl_pct < 1.0 and str(get("ACA_BELOW_100_FPL_POLICY", "subsidized"))
+            == "full_price"):
         household_aca = full
     else:
         household_aca = min(max(0.0, magi) * aca_applicable_pct(fpl_pct), full)
@@ -3180,8 +3239,11 @@ def calculate_aca_premium(modified_agi: float, family_size: int = 4) -> float:
     fpl = FPL_FAMILY_OF_4  # Simplified for family of 4
     fpl_pct = modified_agi / fpl
 
-    # If above 400% FPL, no subsidy - pay full premium
-    if fpl_pct >= ACA_SUBSIDY_CLIFF_PCT:
+    # Above 400% FPL, no subsidy - pay full premium (at exactly 400% the
+    # credit still applies). Below 100% follows ACA_BELOW_100_FPL_POLICY.
+    if fpl_pct > ACA_SUBSIDY_CLIFF_PCT or (
+            fpl_pct < 1.0
+            and str(ACA_BELOW_100_FPL_POLICY) == "full_price"):
         return full_price_aca_annual()
 
     # Below 400% FPL, premium is capped at a percentage of income (the 2026
@@ -3208,12 +3270,15 @@ def calculate_aca_premium(modified_agi: float, family_size: int = 4) -> float:
 #     rate: adults ACA_BENCHMARK_MONTHLY_AT_40 x curve(age)/curve(40) x 12;
 #     members under ACA_CHILD_RATE_UNDER_AGE at ACA_CHILD_MONTHLY x 12. Members
 #     = pre-Medicare adults + children at home (children_at_home_ages).
+#     An unmarried couple is TWO tax households (separate marketplace
+#     applications): each return is priced on its own MAGI and FPL household
+#     size, children on the primary's return. A married couple is one.
 #     HEALTHCARE_COSTS_BY_AGE['early_retirement'] is NOT used as the ceiling in
 #     this mode -- the age-rated figure replaces the flat band (the band, and
 #     ACA_BASE_MONTHLY_PREMIUM, only drive the legacy path).
 #   * Subsidy: FPL by household size (2025 HHS guideline, which sets 2026
 #     credits); household = adults in the tax household + children at home.
-#     Cliff at 400% FPL (enhanced credits expired end-2025). Premium =
+#     Cliff above 400% FPL (enhanced credits expired end-2025). Premium =
 #     min(MAGI x applicable %, full price), applicable % per the 2026 table.
 #   * Out-of-pocket: ACA_OOP_PER_PERSON_ANNUAL per marketplace member, net of
 #     the living base's SPEND_HEALTH_MONTHLY line for the marketplace share so
@@ -3358,10 +3423,14 @@ def aca_household_prices_annual(adult_ages, kid_ages=(), get=None):
 def _aca_net_premium(magi: float, bench: float, plan: float, household_size: int, get) -> float:
     """What the household pays a year for ``plan`` after the credit. The credit is the
     benchmark less ``MAGI x applicable %`` (so a household that buys the benchmark pays
-    that share of income, never more than the price), capped at the plan's price. None at
-    or above ACA_SUBSIDY_CLIFF_PCT of FPL."""
+    that share of income, never more than the price), capped at the plan's price. None
+    above ACA_SUBSIDY_CLIFF_PCT of FPL (at exactly the cliff the credit remains, per
+    the IRS "not more than 400 percent" rule), and none below 100% FPL under the
+    "full_price" ACA_BELOW_100_FPL_POLICY."""
     ratio = magi / aca_fpl(household_size, get)
-    if ratio >= get("ACA_SUBSIDY_CLIFF_PCT", ACA_SUBSIDY_CLIFF_PCT):
+    if ratio > get("ACA_SUBSIDY_CLIFF_PCT", ACA_SUBSIDY_CLIFF_PCT):
+        return plan
+    if ratio < 1.0 and str(get("ACA_BELOW_100_FPL_POLICY", "subsidized")) == "full_price":
         return plan
     share = max(0.0, magi) * aca_applicable_pct(ratio, get("ACA_APPLICABLE_PCT_BANDS"))
     if plan == bench:
@@ -3392,15 +3461,16 @@ def aca_marketplace_premium(modified_agi: float, adult_ages, kid_ages, household
 def aca_marketplace_cliff(modified_agi: float, adult_ages, kid_ages, household_size: int,
                           factor: float = 1.0, years: float = 0, price_scale: float = 1.0,
                           get=None):
-    """(over the cliff?, credit lost). ``over`` is True when MAGI is at or above
-    ACA_SUBSIDY_CLIFF_PCT of FPL, where the credit stops dead. ``lost`` is the credit the
+    """(over the cliff?, credit lost). ``over`` is True when MAGI is above
+    ACA_SUBSIDY_CLIFF_PCT of FPL, where the credit stops dead (at exactly the
+    cliff it remains). ``lost`` is the credit the
     household would get at the edge of the cliff (benchmark less 400% of FPL x the top
     applicable %, at most the price of the plan bought), in the same dollars as the premium:
     what crossing costs that year."""
     get = get or globals().get
     cliff = get("ACA_SUBSIDY_CLIFF_PCT", ACA_SUBSIDY_CLIFF_PCT)
     fpl = aca_fpl(household_size, get)
-    if modified_agi / fpl < cliff:
+    if modified_agi / fpl <= cliff:
         return False, 0.0
     bench, plan = aca_household_prices_annual(adult_ages, kid_ages, get)
     growth = factor * aca_premium_extra(years, get) * price_scale
@@ -3416,7 +3486,7 @@ def calculate_aca_premium_age_rated(modified_agi: float, member_ages,
     ``member_ages`` are the people actually ON the marketplace (pre-Medicare
     adults + children at home); ``household_size`` is the tax household that
     sets the FPL. Above ACA_SUBSIDY_CLIFF_PCT (400%) FPL there is no credit and
-    the full age-rated price is due; below it the household pays
+    the full age-rated price is due; at or below it the household pays
     min(MAGI x applicable %, full price). Members under ACA_CHILD_RATE_UNDER_AGE
     are children. (The engine calls aca_marketplace_premium, which is told who
     the children are.)

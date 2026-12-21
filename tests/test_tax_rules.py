@@ -199,11 +199,13 @@ class TestFilingStatusTables:
         monkeypatch.setattr(cfg, "PARTNER_AGE", 0)
         assert cfg.calculate_medicare_irmaa(150_000, enrollees=1, status="S") > \
             cfg.calculate_medicare_irmaa(150_000, enrollees=1, status="MFJ")
-        # An unmarried couple: each person is tested on half the household MAGI.
+        # MAGI is one return's, never a household total to halve: an
+        # unmarried couple is priced per return (see
+        # test_healthcare_irmaa_timing.py for the uneven-income cases).
         monkeypatch.setattr(cfg, "PARTNER_AGE", 66)
         monkeypatch.setattr(cfg, "FILING_STATUS", "Single")
-        assert cfg.calculate_medicare_irmaa(200_000, enrollees=2) == \
-            cfg.calculate_medicare_irmaa(100_000, enrollees=2, status="S")
+        assert cfg.calculate_medicare_irmaa(200_000, enrollees=1) == \
+            cfg.calculate_medicare_irmaa(200_000, enrollees=1, status="S")
 
     def test_roth_conversion_target_follows_status(self, monkeypatch):
         monkeypatch.setattr(cfg, "ROTH_CONVERSION_TARGET_BRACKET", None)

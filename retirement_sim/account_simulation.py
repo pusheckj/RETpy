@@ -764,6 +764,48 @@ class AccountPortfolio:
         self.year_partner_income = 0.0
         self.year_partner_state_exempt = 0.0
         self.year_partner_investment = 0.0
+        # Social Security this year, per return: benefits received and the
+        # taxable part recognized into year_ordinary_income. Their difference
+        # is the ACA MAGI add-back (premium-tax-credit MAGI counts ALL of
+        # Social Security; IRMAA MAGI counts only the taxable part, already
+        # in AGI). Set by _collect/_true_up_social_security_tax (retirement)
+        # and simulate_accumulation_year (working years); reset each year.
+        self.year_ss_benefits = {"you": 0.0, "partner": 0.0}
+        self.year_ss_taxable = {"you": 0.0, "partner": 0.0}
+        # MAGI history for the IRMAA two-year lookback, keyed by the
+        # PRIMARY's age in the income year: {age: {"you": magi,
+        # "partner": magi}} with each return's own IRMAA MAGI (on a joint
+        # return both entries hold the joint figure). Recorded at the end of
+        # every accumulation and retirement year (record_magi_history) and
+        # seeded from cfg.IRMAA_PRIOR_MAGI_* for the two years before the
+        # plan starts, so a plan starting at 64/65+ can price its first
+        # Medicare years from real prior income instead of a proxy.
+        self.magi_history: Dict[int, Dict[str, float]] = {}
+        for _back, _you_key, _partner_key in (
+                (2, "IRMAA_PRIOR_MAGI_2Y_AGO", "PARTNER_IRMAA_PRIOR_MAGI_2Y_AGO"),
+                (1, "IRMAA_PRIOR_MAGI_1Y_AGO", "PARTNER_IRMAA_PRIOR_MAGI_1Y_AGO")):
+            _you = getattr(cfg, _you_key, None)
+            _partner = getattr(cfg, _partner_key, None)
+            if _you is None and _partner is None:
+                continue
+            _entry = {}
+            for _owner, _val in (("you", _you), ("partner", _partner)):
+                if _val is not None:
+                    if not np.isfinite(float(_val)):
+                        raise ValueError(f"cfg.{_you_key if _owner == 'you' else _partner_key} "
+                                         "must be a finite MAGI figure or None")
+                    _entry[_owner] = float(_val)
+            # A joint return's seed is both spouses' lookback MAGI.
+            if not self.two_returns and "you" in _entry:
+                _entry.setdefault("partner", _entry["you"])
+            self.magi_history[int(cfg.YOUR_AGE) - _back] = _entry
+        # Income recognized by a housing event that fired BEFORE this year's
+        # reset_yearly_income() (the retirement loops apply housing events,
+        # then simulate_retirement_year resets): the home-sale gain and any
+        # draw funding a purchase. reset_yearly_income(age) restores it when
+        # the age matches, so the gain reaches that year's ACA MAGI and the
+        # IRMAA history instead of being wiped. See apply_housing_events.
+        self._pending_housing_income = None
         # Long-term capital-loss carryforward ENTERING the current year, per
         # return (all modeled gains/losses are long-term, so one character).
         # year_investment_income holds this year's RAW net realized gain/loss
@@ -972,15 +1014,20 @@ class AccountPortfolio:
             return your_age - (cfg.YOUR_AGE - cfg.PARTNER_AGE)
         return your_age
 
-    def reset_yearly_income(self):
-        """Start a new tax year: roll any unused capital loss forward, then
-        clear the year's income tracking.
+    def reset_yearly_income(self, your_age: int = None):
+        """Reset yearly income tracking at the start of each year.
 
-        The year just ended nets its raw realized gain/loss against the
-        carryforward that entered it; a remaining net loss is deductible up
-        to CAPITAL_LOSS_DEDUCTION_LIMIT that year and the excess becomes the
-        carryforward entering the new year (IRS Topic No. 409). A net gain
-        consumes the carryforward entirely.
+        Income a housing event recognized before the reset for THIS age
+        (``_pending_housing_income``: a retirement-year home-sale gain, a
+        draw funding the purchase) is restored rather than wiped, so it
+        counts in this year's ACA MAGI and in the recorded MAGI history.
+        A pending entry for any other age is stale (an accumulation year's
+        event, already counted in that year) and is dropped.
+
+        The year just ended also rolls capital losses forward: it nets raw
+        realized gain/loss against the carryforward entering it, deducts up
+        to CAPITAL_LOSS_DEDUCTION_LIMIT, and carries the excess into the new
+        year (IRS Topic No. 409).
         """
         for ret in ("you", "partner"):
             net = self._return_investment(ret) - self.capital_loss_carryforward[ret]
@@ -992,7 +1039,119 @@ class AccountPortfolio:
         self.year_partner_income = 0.0
         self.year_partner_state_exempt = 0.0
         self.year_partner_investment = 0.0
+        self.year_ss_benefits = {"you": 0.0, "partner": 0.0}
+        self.year_ss_taxable = {"you": 0.0, "partner": 0.0}
         self._retirement_excluded = {"you": 0.0, "partner": 0.0}
+        pending = getattr(self, "_pending_housing_income", None)
+        self._pending_housing_income = None
+        if pending is not None and (your_age is None
+                                    or pending["age"] == int(your_age)):
+            self.year_ordinary_income = pending["ordinary"]
+            self.year_state_exempt_income = pending["state_exempt"]
+            self.year_investment_income = pending["investment"]
+            self.year_partner_income = pending["partner_income"]
+            self.year_partner_state_exempt = pending["partner_state_exempt"]
+            self.year_partner_investment = pending["partner_investment"]
+
+    # ------------------------------------------------------------------
+    # Health-premium MAGI: per return, ACA vs IRMAA, and the lookback.
+    # ------------------------------------------------------------------
+    def ss_aca_addback(self, owner: str = "you") -> float:
+        """Nontaxable Social Security of ``owner``'s return this year: the
+        part premium-tax-credit MAGI adds back to AGI (it counts all of
+        Social Security). IRMAA MAGI does not add it back."""
+        return max(0.0, self.year_ss_benefits.get(owner, 0.0)
+                   - self.year_ss_taxable.get(owner, 0.0))
+
+    def current_magi_by_return(self, aca_total: float = None,
+                               aca_by_return: dict = None) -> Dict[str, float]:
+        """This year's ACA MAGI per return: ``{"you": ..., "partner": ...}``.
+
+        ``aca_by_return`` (explicit, for direct callers/tests) wins. Else the
+        partner's share is read from the year's tracked income (their
+        ordinary + investment income + nontaxable-SS add-back) and the
+        primary's is the remainder of ``aca_total``; with no total, both
+        shares come from tracked income. On one return the partner entry
+        mirrors the joint figure.
+        """
+        if aca_by_return is not None:
+            you = float(aca_by_return.get("you", 0.0))
+            partner = float(aca_by_return.get("partner", you))
+            return {"you": you, "partner": partner}
+        partner = (self._return_magi("partner")
+                   + self.ss_aca_addback("partner"))
+        if aca_total is None:
+            you = (self._return_magi("you")
+                   + self.ss_aca_addback("you"))
+            if not self.two_returns:
+                partner = you
+            return {"you": you, "partner": partner}
+        if not self.two_returns:
+            return {"you": float(aca_total), "partner": float(aca_total)}
+        # Provisional quotes pass a proxy total that can sit below the
+        # partner income already recognized; keep both shares inside it.
+        partner = min(max(partner, 0.0), max(0.0, float(aca_total)))
+        return {"you": float(aca_total) - partner, "partner": partner}
+
+    def _quote_magi_by_return(self, aca_total: float,
+                              aca_by_return: dict = None) -> Dict[str, float]:
+        """Per-return ACA MAGI for a quote: the explicit split when given;
+        on two returns without one, an EVEN split of the household total --
+        an explicit assumption for direct callers who only know the total.
+        The engine always passes its tracked split (current_magi_by_return),
+        so uneven incomes are priced owner-specifically there."""
+        if aca_by_return is not None or not self.two_returns:
+            return self.current_magi_by_return(aca_total, aca_by_return)
+        half = float(aca_total) / 2.0
+        return {"you": half, "partner": half}
+
+    def irmaa_magi_for_premium_year(self, owner: str, your_age: int,
+                                    current_aca_magi: float) -> float:
+        """IRMAA MAGI pricing ``owner``'s Medicare premium at primary age
+        ``your_age``: the MAGI recorded for that return two years earlier.
+
+        Fallbacks, both explicit assumptions (config.py): SSA-44 relief
+        (only when switched on with an event age, and only while the
+        lookback year predates the event) prices from the current year's
+        MAGI as the estimate filed with SSA; a missing history entry (plan
+        started less than two years ago, no prior-MAGI seed) also prices
+        from the current year, the old convention. ``current_aca_magi`` is
+        this year's ACA MAGI for the return; the nontaxable-SS add-back is
+        removed because IRMAA MAGI counts taxable Social Security only.
+        """
+        current = float(current_aca_magi) - self.ss_aca_addback(owner)
+        if getattr(cfg, "IRMAA_SSA44_RELIEF", False):
+            event_age = getattr(cfg, "IRMAA_SSA44_EVENT_AGE", None)
+            if event_age is None:
+                raise ValueError(
+                    "cfg.IRMAA_SSA44_RELIEF is on but IRMAA_SSA44_EVENT_AGE "
+                    "is not set: name the primary's age in the qualifying "
+                    "life-changing-event year (work stoppage/reduction etc.), "
+                    "or switch relief off. Relief is never assumed.")
+            if int(your_age) - 2 < int(event_age) <= int(your_age):
+                return current
+        entry = self.magi_history.get(int(your_age) - 2)
+        if entry is not None and owner in entry:
+            return float(entry[owner])
+        return current
+
+    def record_magi_history(self, your_age: int) -> None:
+        """Record this year's IRMAA MAGI per return under the primary's age,
+        for the premium year two years later. Called at the end of every
+        accumulation and retirement year, after all income (wages, draws,
+        Roth conversions, realized and home-sale gains, taxable Social
+        Security) is recognized. A year already recorded (a seeded prior
+        year, or a repeated call) is not overwritten by a later partial
+        reading of the same age."""
+        age = int(your_age)
+        if age in self.magi_history and age < int(cfg.YOUR_AGE):
+            return
+        you = self._return_magi("you")
+        if self.two_returns:
+            partner = self._return_magi("partner")
+        else:
+            partner = you
+        self.magi_history[age] = {"you": float(you), "partner": float(partner)}
 
     def update_ages(self, your_age: int):
         """Update tracked ages for the standard deduction and the state
@@ -2103,10 +2262,25 @@ class AccountPortfolio:
         return total_converted, total_tax
 
     def quote_health_insurance_cost(self, your_age: int, modified_agi: float,
-                                     inflation_factor: float = 1.0) -> float:
+                                     inflation_factor: float = 1.0,
+                                     magi_by_return: dict = None) -> float:
         """
-        Return the health insurance premium (ACA or Medicare with IRMAA) for the
-        given MAGI WITHOUT mutating any running totals.
+        Return the health insurance premium (ACA or Medicare with IRMAA) for
+        the given MAGI WITHOUT mutating any running totals.
+
+        ``modified_agi`` is THIS year's ACA MAGI for the household (AGI plus
+        nontaxable Social Security); ``magi_by_return`` optionally gives its
+        per-return split (``{"you": ..., "partner": ...}``) for an unmarried
+        couple, whose two tax households are priced separately. Without it
+        the total is split evenly (an explicit assumption for direct
+        callers); the engine passes its tracked split.
+
+        Medicare is priced per enrollee from the IRMAA MAGI of THEIR return
+        two years earlier (``irmaa_magi_for_premium_year``: recorded history,
+        prior-year seeds, explicit SSA-44 relief, or the current-year
+        fallback), never from a household total split evenly. So the
+        Medicare part of a provisional and a true-up quote in the same year
+        is identical; only the marketplace part moves with current MAGI.
 
         Kept side-effect-free so it can be called for a provisional estimate
         (before withdrawals realize gains / Roth conversions add income) and then
@@ -2116,9 +2290,7 @@ class AccountPortfolio:
         eligibility is individual. Branching on the primary's age alone meant an
         age-gapped couple lost the younger spouse's marketplace premium entirely
         the year the primary turned 65 (while still being billed TWO Medicare
-        premiums, one of them for someone not yet eligible). With equal ages and
-        the default MFJ status this is arithmetically identical to the old
-        single-branch calculation.
+        premiums, one of them for someone not yet eligible).
 
         The MAGI-driven figure above is PREMIUMS ONLY.
         cfg.HEALTHCARE_COSTS_BY_AGE is wired in two different ways because its
@@ -2142,58 +2314,86 @@ class AccountPortfolio:
         (cfg.has_partner), married or not: an unmarried partner needs coverage
         too.
         """
-        ages = [your_age] + ([self.current_partner_age] if cfg.has_partner() else [])
-        n_adults = len(ages)
-        if n_adults == 0:
-            return 0.0
+        owners = ["you"] + (["partner"] if cfg.has_partner() else [])
+        ages = {"you": your_age, "partner": self.current_partner_age}
+        n_adults = len(owners)
+        by_return = self._quote_magi_by_return(modified_agi, magi_by_return)
 
-        on_medicare = sum(1 for a in ages if a >= cfg.MEDICARE_AGE)
-        on_marketplace = n_adults - on_medicare
+        on_medicare = [o for o in owners if ages[o] >= cfg.MEDICARE_AGE]
+        on_marketplace = n_adults - len(on_medicare)
 
         total = 0.0
         if on_medicare:
-            # IRMAA is based on MAGI from 2 years prior; we use current-year MAGI
-            # as an approximation.
-            total += cfg.calculate_medicare_irmaa(
-                modified_agi, inflation_factor, enrollees=on_medicare
-            )
+            medicare = sum(
+                cfg.calculate_medicare_irmaa(
+                    self.irmaa_magi_for_premium_year(o, your_age, by_return[o]),
+                    inflation_factor, enrollees=1,
+                    status=self.return_status[o])
+                for o in on_medicare)
             # All-in (premium + care) floor on the Medicare members only -- see
             # docstring. One per-adult share per Medicare member, each by their
             # own age, applied BEFORE a pre-65 spouse's marketplace cost is added
             # so that cost can't mask it.
             if getattr(cfg, "MODEL_HEALTHCARE_COST_FLOOR", False):
-                all_in = sum(cfg.healthcare_cost_per_adult(a, inflation_factor)
-                             for a in ages if a >= cfg.MEDICARE_AGE)
-                total = max(total, all_in)
+                all_in = sum(cfg.healthcare_cost_per_adult(ages[o], inflation_factor)
+                             for o in on_medicare)
+                medicare = max(medicare, all_in)
+            total += medicare
         if self.employer_health_coverage:
             pass  # the working partner's employer plan covers the pre-Medicare household
         elif getattr(cfg, "MODEL_ACA_AGE_RATED", False):
             # Age/household-rated premium + out-of-pocket for the marketplace
             # members (pre-Medicare adults + children at home). See config.py.
             premium, oop = self.quote_marketplace_cost(
-                your_age, ages, modified_agi, inflation_factor
+                your_age, [ages[o] for o in owners], modified_agi,
+                inflation_factor, magi_by_return=by_return
             )
             total += premium + oop
         elif on_marketplace and cfg.ACA_ENABLED:
-            # calculate_aca_premium quotes a whole-household premium, so charge
-            # the per-adult share for whoever is still pre-Medicare.
+            # Legacy flat band: calculate_aca_premium quotes a whole-household
+            # premium against a family-of-four FPL, so charge the per-adult
+            # share for whoever is still pre-Medicare. This compatibility
+            # mode still prices an unmarried couple as one household; the
+            # age-rated mode above is the per-tax-household model.
             household_aca = cfg.calculate_aca_premium(modified_agi) * inflation_factor
             total += household_aca * (on_marketplace / n_adults)
 
         return total
 
+    def _marketplace_households(self, your_age: int, adult_ages, modified_agi: float,
+                                magi_by_return: dict = None):
+        """Marketplace tax households as ``[(aca_magi, adult_ages, kid_ages,
+        household_size)]``: one for a married/single household, two for an
+        unmarried couple (separate applications; children sit on the
+        primary's return, the same allocation the tax code paths use).
+        ``adult_ages`` are the covered adults' ages, primary first; a
+        Medicare adult stays in their tax household's FPL size but is not a
+        marketplace member."""
+        kids = cfg.children_at_home_ages(your_age)
+        if not self.two_returns or len(adult_ages) < 2:
+            return [(float(modified_agi), list(adult_ages), kids,
+                     len(adult_ages) + len(kids))]
+        by_return = self._quote_magi_by_return(modified_agi, magi_by_return)
+        return [
+            (by_return["you"], [adult_ages[0]], kids, 1 + len(kids)),
+            (by_return["partner"], [adult_ages[1]], [], 1),
+        ]
+
     def quote_marketplace_cost(self, your_age: int, adult_ages, modified_agi: float,
-                               inflation_factor: float = 1.0) -> Tuple[float, float]:
+                               inflation_factor: float = 1.0,
+                               magi_by_return: dict = None) -> Tuple[float, float]:
         """
         Age-rated marketplace (premium, out-of-pocket) for this year, in the
         caller's healthcare-factor dollars. Side-effect-free; used by
         quote_health_insurance_cost when cfg.MODEL_ACA_AGE_RATED is on.
 
         Members = pre-Medicare adults among ``adult_ages`` + children at home
-        (cfg.children_at_home_ages). FPL household = all ``adult_ages`` (a
-        Medicare spouse stays in the tax household) + children at home. The
-        living base's SPEND_HEALTH line is netted against out-of-pocket for the
-        members' share of the household so it is not counted twice.
+        (cfg.children_at_home_ages). Each tax household (one married, two for
+        an unmarried couple) is priced on its own ACA MAGI -- AGI plus
+        nontaxable Social Security -- and its own FPL household size (a
+        Medicare spouse stays in it). The living base's SPEND_HEALTH line is
+        netted against out-of-pocket for the members' share of everyone at
+        home so it is not counted twice.
         """
         if not cfg.ACA_ENABLED:
             return 0.0, 0.0
@@ -2202,12 +2402,19 @@ class AccountPortfolio:
         members = adults + kids
         if not members:
             return 0.0, 0.0
-        household = len(adult_ages) + len(kids)
-        premium = cfg.aca_marketplace_premium(
-            modified_agi, adults, kids, household, inflation_factor,
-            years=self._years_from_today(your_age),
-        )
-        oop = cfg.aca_oop_annual(len(members), len(members) / household, inflation_factor, members)
+        premium = 0.0
+        for magi, hh_adults, hh_kids, household in self._marketplace_households(
+                your_age, adult_ages, modified_agi, magi_by_return):
+            pre = [a for a in hh_adults if a < cfg.MEDICARE_AGE]
+            if not pre and not hh_kids:
+                continue
+            premium += cfg.aca_marketplace_premium(
+                magi, pre, hh_kids, household, inflation_factor,
+                years=self._years_from_today(your_age),
+            )
+        everyone = len(adult_ages) + len(kids)
+        oop = cfg.aca_oop_annual(len(members), len(members) / everyone,
+                                 inflation_factor, members)
         return premium, oop
 
     @staticmethod
@@ -2216,10 +2423,14 @@ class AccountPortfolio:
         return max(0, int(your_age) - int(cfg.YOUR_AGE))
 
     def marketplace_cliff(self, your_age: int, modified_agi: float,
-                          inflation_factor: float = 1.0):
-        """(over the 400% FPL cliff?, credit lost) for this year's marketplace household,
-        or None when nobody is on the marketplace (employer plan, Medicare, no age-rated
-        model). Side-effect-free, same household and dollars as quote_marketplace_cost."""
+                          inflation_factor: float = 1.0,
+                          magi_by_return: dict = None):
+        """(over the 400% FPL cliff?, credit lost) for this year's marketplace
+        tax household(s), or None when nobody is on the marketplace (employer
+        plan, Medicare, no age-rated model). ``modified_agi`` is ACA MAGI.
+        An unmarried couple's two households are judged separately and the
+        lost credits summed. Side-effect-free, same households and dollars
+        as quote_marketplace_cost."""
         if (not cfg.ACA_ENABLED or not getattr(cfg, "MODEL_ACA_AGE_RATED", False)
                 or self.employer_health_coverage):
             return None
@@ -2228,21 +2439,34 @@ class AccountPortfolio:
         adults = [a for a in ages if a < cfg.MEDICARE_AGE]
         if not adults and not kids:
             return None
-        return cfg.aca_marketplace_cliff(
-            modified_agi, adults, kids, len(ages) + len(kids), inflation_factor,
-            years=self._years_from_today(your_age),
-        )
+        over = False
+        lost = 0.0
+        for magi, hh_adults, hh_kids, household in self._marketplace_households(
+                your_age, ages, modified_agi, magi_by_return):
+            pre = [a for a in hh_adults if a < cfg.MEDICARE_AGE]
+            if not pre and not hh_kids:
+                continue
+            hh_over, hh_lost = cfg.aca_marketplace_cliff(
+                magi, pre, hh_kids, household, inflation_factor,
+                years=self._years_from_today(your_age),
+            )
+            over = over or hh_over
+            lost += hh_lost
+        return over, lost
 
     def calculate_health_insurance_cost(self, your_age: int, modified_agi: float,
-                                         inflation_factor: float = 1.0) -> float:
+                                         inflation_factor: float = 1.0,
+                                         magi_by_return: dict = None) -> float:
         """
         Calculate health insurance cost (ACA or Medicare with IRMAA) and record
         it into the running premium totals.
 
-        For Medicare (age 65+), uses IRMAA brackets based on MAGI from 2 years prior.
-        Higher income = higher Medicare premiums.
+        ``modified_agi`` is this year's ACA MAGI; Medicare IRMAA inside the
+        quote reads each return's MAGI from two years prior (see
+        quote_health_insurance_cost).
         """
-        premium = self.quote_health_insurance_cost(your_age, modified_agi, inflation_factor)
+        premium = self.quote_health_insurance_cost(
+            your_age, modified_agi, inflation_factor, magi_by_return=magi_by_return)
         if premium > 0:
             if your_age >= cfg.MEDICARE_AGE:
                 self.total_medicare_premiums += premium
@@ -2388,6 +2612,16 @@ class AccountPortfolio:
             return False
         if self._home_events is None:
             self._home_events = cfg.housing_events()
+        # Income this event recognizes (home-sale gain, draws funding a
+        # purchase) belongs to THIS year. The retirement loops call here
+        # before simulate_retirement_year resets yearly income, which used
+        # to wipe the gain out of that year's ACA MAGI and the IRMAA
+        # history; capture the delta as pending so the reset for this age
+        # restores it. In accumulation years (reset already done) the
+        # pending entry simply goes stale and is dropped next reset.
+        _before = (self.year_ordinary_income, self.year_state_exempt_income,
+                   self.year_investment_income, self.year_partner_income,
+                   self.year_partner_state_exempt, self.year_partner_investment)
         fired = False
         for i, event in enumerate(self._home_events):
             if event["age"] != your_age or i in self._home_events_done:
@@ -2402,6 +2636,18 @@ class AccountPortfolio:
             fired = True
         if fired:
             self.house_moved = True
+            _after = (self.year_ordinary_income, self.year_state_exempt_income,
+                      self.year_investment_income, self.year_partner_income,
+                      self.year_partner_state_exempt, self.year_partner_investment)
+            _delta = [a - b for a, b in zip(_after, _before)]
+            if any(_delta):
+                self._pending_housing_income = {
+                    "age": int(your_age), "ordinary": _delta[0],
+                    "state_exempt": _delta[1], "investment": _delta[2],
+                    "partner_income": _delta[3],
+                    "partner_state_exempt": _delta[4],
+                    "partner_investment": _delta[5],
+                }
         return fired
 
     # The single-move name, kept for callers and tests that predate the timeline.
@@ -2918,6 +3164,7 @@ def working_year_cashflow(your_age: int, partner_working: bool = True,
         "years_from_start": years_from_start, "current_year": current_year,
         "partner_age": partner_age, "two_returns": two,
         "social_security": ss_total, "social_security_withheld": ss_withheld,
+        "social_security_taxable": ss_taxable,
         "student_loan_deduction": student_loan_deduction,
         "base_salary": base_salary, "your_wages": your_wages, "your_other": your_other,
         "saved": comp["saved"],
@@ -2986,7 +3233,7 @@ def simulate_accumulation_year(portfolio: AccountPortfolio, your_age: int, annua
     # (car purchase, house down payment) was taxed off a stale base that RATCHETED
     # upward across accumulation years -- the tax on a purchase depended on how
     # many purchases preceded it.
-    portfolio.reset_yearly_income()
+    portfolio.reset_yearly_income(your_age)
     portfolio.update_ages(your_age)
 
     # Coast FIRE: past the coast age the household keeps working just enough to
@@ -2997,6 +3244,14 @@ def simulate_accumulation_year(portfolio: AccountPortfolio, your_age: int, annua
     if (getattr(cfg, "COAST_FIRE_ENABLED", False)
             and your_age >= getattr(cfg, "COAST_FIRE_AGE", 999)):
         portfolio.coasting = True
+        # Still a working year for MAGI: record its AGI per return so a
+        # coast year at 63-64 prices Medicare at 65-66 (the two-year
+        # lookback) instead of falling back to a retirement-year proxy.
+        _cf = working_year_cashflow(your_age, partner_working=partner_working)
+        portfolio.year_ordinary_income = max(0.0, _cf["your_agi"] + _cf["partner_agi"])
+        if portfolio.two_returns:
+            portfolio.year_partner_income = max(0.0, _cf["partner_agi"])
+        portfolio.record_magi_history(your_age)
         return True
 
     # This year's pay, pre-tax savings, taxes and take-home for both earners:
@@ -3074,6 +3329,18 @@ def simulate_accumulation_year(portfolio: AccountPortfolio, your_age: int, annua
     portfolio.year_ordinary_income = max(0.0, cf["your_agi"] + cf["partner_agi"])
     if portfolio.two_returns:
         portfolio.year_partner_income = max(0.0, cf["partner_agi"])
+    # Social Security claimed while working: benefits/taxable split per
+    # return for the ACA add-back (taxable SS is already inside your_agi).
+    if cf.get("social_security", 0.0) > 0:
+        for _owner, _part in _social_security_by_return(
+                portfolio, float(cf["social_security"])):
+            portfolio.year_ss_benefits[_owner] = float(_part)
+        _taxable = float(cf.get("social_security_taxable", 0.0) or 0.0)
+        _benefits = float(cf["social_security"])
+        for _owner in ("you", "partner"):
+            portfolio.year_ss_taxable[_owner] = (
+                _taxable * portfolio.year_ss_benefits[_owner] / _benefits
+                if _benefits > 0 else 0.0)
     # Salary tax was netted out of take-home without the loss carryforward's
     # $3,000 deduction; credit its benefit to this year's cash (below).
     if portfolio.two_returns:
@@ -3352,6 +3619,9 @@ def simulate_accumulation_year(portfolio: AccountPortfolio, your_age: int, annua
         net_delivered = withdrawn - cost
         if _fell_short(net_delivered, _floor_excess_to_fund):
             return False
+    # Record this working year's MAGI per return for the IRMAA lookback:
+    # the last working years at 63-64 set Medicare premiums at 65-66.
+    portfolio.record_magi_history(your_age)
     return True
 
 
@@ -3697,6 +3967,10 @@ def _collect_social_security(
 
         # Calculate taxable portion of Social Security (up to 85% taxable).
         if ss_income > 0:
+            # Benefits per return, for the ACA MAGI add-back (all of Social
+            # Security counts there; only the taxable part counts for IRMAA).
+            for owner, ss_part in _social_security_by_return(portfolio, ss_income):
+                portfolio.year_ss_benefits[owner] = float(ss_part)
             # Use income recognized so far (RMDs) as a lower-bound "other AGI".
             # Provisional (non-booking) tax quote to size withdrawals; the
             # state's Social Security rule applies (most states exempt it).
@@ -3706,6 +3980,7 @@ def _collect_social_security(
                     years_from_start=max(0, your_age - cfg.YOUR_AGE),
                     status=portfolio.return_status[owner],
                 )
+                portfolio.year_ss_taxable[owner] = float(taxable_ss)
                 if taxable_ss > 0:
                     ss_tax += portfolio.quote_marginal_tax_on_income(
                         taxable_ss, is_state_taxable=False, owner=owner)
@@ -3759,6 +4034,10 @@ def _true_up_social_security_tax(
             years_from_start=max(0, (portfolio.current_your_age or cfg.YOUR_AGE) - cfg.YOUR_AGE),
             status=portfolio.return_status[owner],
         )
+        # Final benefits/taxable split for the ACA add-back: benefits less
+        # taxable is added to AGI for premium-tax-credit MAGI in Pass 2.
+        portfolio.year_ss_benefits[owner] = float(ss_part)
+        portfolio.year_ss_taxable[owner] = float(taxable_ss)
         if taxable_ss > 0:
             ss_tax += portfolio.calculate_marginal_tax_on_income(
                 taxable_ss, is_state_taxable=False, owner=owner)
@@ -3791,14 +4070,22 @@ def _assemble_health_ltc_car_expenses(
     #                  proxy, purely to size this year's withdrawals. This uses
     #                  the side-effect-free quote (does not touch premium totals).
     #   Pass 2 (below, after withdrawals + Roth conversion): recompute the
-    #                  premium from ACTUAL MAGI = year_ordinary_income +
+    #                  premium from ACTUAL ACA MAGI = year_ordinary_income +
     #                  year_investment_income (realized gains + conversion
-    #                  income), record it, and fund any shortfall vs the
-    #                  provisional premium with a supplemental withdrawal.
+    #                  income) + nontaxable Social Security, record it, and
+    #                  fund any shortfall vs the provisional premium with a
+    #                  supplemental withdrawal (re-quoting if that withdrawal
+    #                  itself raises MAGI). The Medicare/IRMAA part reads
+    #                  MAGI from two years earlier in both passes, so it does
+    #                  not move between them.
     # ------------------------------------------------------------------
-    provisional_agi = portfolio.year_ordinary_income + (adjusted_expenses * 0.5)
+    # ACA MAGI counts all of Social Security; year_ordinary_income does not
+    # yet hold even the taxable part, so add the year's benefits whole.
+    provisional_agi = (portfolio.year_ordinary_income + (adjusted_expenses * 0.5)
+                       + sum(portfolio.year_ss_benefits.values()))
     health_insurance = portfolio.quote_health_insurance_cost(
-        your_age, provisional_agi, healthcare_factor
+        your_age, provisional_agi, healthcare_factor,
+        magi_by_return=portfolio.current_magi_by_return(provisional_agi),
     )
 
     # Long-term care (LTC) modeling for ages 85+
@@ -3954,15 +4241,26 @@ def _fund_net_expenses(
     # ------------------------------------------------------------------
     # A working partner's pay is already in year_ordinary_income (seeded at the
     # start of simulate_retirement_year), so partner_magi is not added again.
-    actual_magi = portfolio._household_magi()
+    # ACA MAGI: household MAGI with EFFECTIVE capital income (loss
+    # carryforward applied, not raw realized gain/loss) plus nontaxable
+    # Social Security add-back. IRMAA reads two-year-old MAGI per return.
+    def _actual_aca_magi():
+        return (portfolio._household_magi()
+                + portfolio.ss_aca_addback("you")
+                + portfolio.ss_aca_addback("partner"))
+
+    actual_magi = _actual_aca_magi()
     true_health_insurance = portfolio.quote_health_insurance_cost(
-        your_age, actual_magi, healthcare_factor
+        your_age, actual_magi, healthcare_factor,
+        magi_by_return=portfolio.current_magi_by_return(actual_magi),
     )
     # The year's logged premium becomes the true one (the logged row is this year's).
     if portfolio.spending_log and portfolio.spending_log[-1].get("age") == int(your_age):
         portfolio.spending_log[-1]["health"] = float(true_health_insurance)
         # Did income clear the 400% FPL cliff this year, and what credit did that cost?
-        cliff = portfolio.marketplace_cliff(your_age, actual_magi, healthcare_factor)
+        cliff = portfolio.marketplace_cliff(
+            your_age, actual_magi, healthcare_factor,
+            magi_by_return=portfolio.current_magi_by_return(actual_magi))
         if cliff is not None:
             portfolio.spending_log[-1].update(
                 magi=float(actual_magi), aca_over=bool(cliff[0]), aca_lost=float(cliff[1]))
@@ -3977,14 +4275,47 @@ def _fund_net_expenses(
     if premium_shortfall > 0:
         # The extra premium was not covered by the Pass-1 withdrawals. Fund it
         # now (non-medical: a health-insurance premium is not a qualified HSA
-        # medical expense).
-        extra_withdrawn, _extra_tax = portfolio.withdraw_tax_efficient(
-            premium_shortfall, is_medical=False, your_age=your_age
-        )
-        withdrawn_other += extra_withdrawn
-        total_withdrawn += extra_withdrawn
-        net_delivered += extra_withdrawn
-        net_expenses += premium_shortfall
+        # medical expense). That supplemental withdrawal can itself realize
+        # income and push ACA MAGI over the 400% cliff (or up a subsidy
+        # band), so re-quote from the post-withdrawal MAGI and fund any
+        # further delta, bounded: the premium is capped at full price, so
+        # this fixed point is reached in a couple of passes. (IRMAA does not
+        # move: it reads two-year-old MAGI; this year's spike lands in the
+        # recorded history for the premium year two years out.)
+        for _pass in range(3):
+            extra_withdrawn, _extra_tax = portfolio.withdraw_tax_efficient(
+                premium_shortfall, is_medical=False, your_age=your_age
+            )
+            withdrawn_other += extra_withdrawn
+            total_withdrawn += extra_withdrawn
+            net_delivered += extra_withdrawn
+            net_expenses += premium_shortfall
+            _requote_magi = _actual_aca_magi()
+            requoted = portfolio.quote_health_insurance_cost(
+                your_age, _requote_magi, healthcare_factor,
+                magi_by_return=portfolio.current_magi_by_return(_requote_magi),
+            )
+            if requoted <= true_health_insurance + 0.01:
+                break
+            delta = requoted - true_health_insurance
+            # Book the additional premium where the first true premium was
+            # booked, and keep the logged premium/MAGI at the final figures.
+            if your_age >= cfg.MEDICARE_AGE:
+                portfolio.total_medicare_premiums += delta
+            else:
+                portfolio.total_aca_premiums += delta
+            true_health_insurance = requoted
+            actual_magi = _actual_aca_magi()
+            if portfolio.spending_log and portfolio.spending_log[-1].get("age") == int(your_age):
+                portfolio.spending_log[-1]["health"] = float(true_health_insurance)
+                cliff = portfolio.marketplace_cliff(
+                    your_age, actual_magi, healthcare_factor,
+                    magi_by_return=portfolio.current_magi_by_return(actual_magi))
+                if cliff is not None:
+                    portfolio.spending_log[-1].update(
+                        magi=float(actual_magi), aca_over=bool(cliff[0]),
+                        aca_lost=float(cliff[1]))
+            premium_shortfall = delta
     elif premium_shortfall < 0:
         # The Pass-1 withdrawals were sized on a higher provisional premium.
         # Lower the need by the excess, then return to taxable brokerage only
@@ -4138,7 +4469,9 @@ def simulate_retirement_year(
     """
     if healthcare_factor is None:
         healthcare_factor = inflation_factor
-    portfolio.reset_yearly_income()
+    # Age-aware reset: restores income a housing event recognized for this
+    # year before the reset (home-sale gain) instead of wiping it.
+    portfolio.reset_yearly_income(your_age)
     # A partner still working while you're retired: their pay is this year's
     # first income on the return, so withdrawals, Roth conversions and the
     # Social Security formula all stack on top of it (their own tax was netted
@@ -4265,6 +4598,10 @@ def simulate_retirement_year(
     )
     if not solvent:
         return False
+
+    # Record this year's MAGI per return for the IRMAA lookback two years
+    # out (conversions/gains at 63-64 price Medicare at 65-66).
+    portfolio.record_magi_history(your_age)
 
     # Withdrawal-log flush for this retirement year.
     _flush_withdrawal_log(

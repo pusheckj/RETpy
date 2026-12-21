@@ -235,6 +235,17 @@ class TestLifecycleFeaturesDefaultOff:
         # order (ca721b3, alone: {45: 0.2325, 50: 0.7615}). Measured by checking out each
         # commit. The premium growth is the large, intended cost increase (CHANGELOG:
         # earliest age +1 year on the demo households). Previously {45: 0.2655, 50: 0.757}.
+        # REBASELINED 2026-12-21 for the healthcare timing corrections: IRMAA now
+        # reads MAGI from two years earlier (conversion income at 63-64 prices
+        # 65-66, later spikes shift two years out instead of landing at once),
+        # ACA MAGI adds back nontaxable Social Security, and exactly 400% FPL
+        # keeps the credit. Net on this household: success up a little, as the
+        # delayed IRMAA outweighs the SS add-back. Previously {45: 0.2185, 50: 0.704}.
+        # COMBINED rebaseline (healthcare + taxable merged): measured
+        # {45: 0.224, 50: 0.708} -- within 1 path of 2000 of the
+        # healthcare-only pin; capital-loss MAGI now feeds the recorded
+        # IRMAA history / ACA pricing as effective capital income.
+        assert results == {45: 0.224, 50: 0.708}   # healthcare + taxable combined
         # REBASELINED 2026-12-21 for taxable cost basis / capital losses
         # (PR #5): signed average-cost realization, loss netting, the $3,000
         # deduction and per-return carryforward, effective capital income in
@@ -249,7 +260,6 @@ class TestLifecycleFeaturesDefaultOff:
         # as the 2026-08-23/26 entries. Paired-seed check at N=4000: main
         # {45: 0.2112, 50: 0.6917} vs PR #5 {45: 0.207, 50: 0.699} -- mixed
         # signs, within noise. Previously {45: 0.2185, 50: 0.704}.
-        assert results == {45: 0.214, 50: 0.702}   # capital losses now count
 
 
 # ==============================================================================

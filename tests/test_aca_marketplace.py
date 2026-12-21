@@ -10,7 +10,7 @@ Pins:
   * out-of-pocket is charged net of the living base's SPEND_HEALTH line, and is
     booked where premiums are booked (once, not per pass)
   * subsidy still wins for low MAGI; Medicare pricing unchanged
-  * toggle OFF is byte-identical to the pre-change engine (run_full_analysis)
+  * toggle OFF keeps the legacy flat-band pricing (run_full_analysis)
 """
 import copy
 import hashlib
@@ -27,7 +27,6 @@ for _p in (_ROOT, _UI):
 import pytest
 
 from retirement_sim import config as cfg
-from retirement_sim import account_simulation as sim
 from retirement_sim.account_simulation import (
     Account, AccountPortfolio, AccountType, simulate_retirement_year,
 )
@@ -328,33 +327,12 @@ def test_spouse_marketplace_cost_does_not_mask_medicare_floor():
 
 
 # ---------------------------------------------------------------------------
-# 8. Toggle OFF is byte-identical to the pre-change engine
+# 8. Toggle OFF keeps the legacy flat-band pricing
 # ---------------------------------------------------------------------------
-
-def _legacy_quote(self, your_age, modified_agi, inflation_factor=1.0):
-    """The pre-change AccountPortfolio.quote_health_insurance_cost, verbatim."""
-    married = cfg.normalize_filing_status() == cfg._FILING_MFJ
-    ages = [your_age] + ([self.current_partner_age] if married else [])
-    n_adults = len(ages)
-    if n_adults == 0:
-        return 0.0
-    on_medicare = sum(1 for a in ages if a >= cfg.MEDICARE_AGE)
-    on_marketplace = n_adults - on_medicare
-    total = 0.0
-    if on_medicare:
-        total += cfg.calculate_medicare_irmaa(
-            modified_agi, inflation_factor, enrollees=on_medicare
-        )
-    if on_marketplace and cfg.ACA_ENABLED:
-        household_aca = cfg.calculate_aca_premium(modified_agi) * inflation_factor
-        total += household_aca * (on_marketplace / n_adults)
-    if getattr(cfg, "MODEL_HEALTHCARE_COST_FLOOR", False) and on_medicare:
-        all_in = cfg.calculate_healthcare_cost(
-            your_age, is_retired=True, inflation_factor=inflation_factor
-        ) * (on_medicare / n_adults)
-        total = max(total, all_in)
-    return total
-
+# (The IRMAA two-year lookback, ACA Social-Security add-back and cliff
+# equality corrections apply in BOTH modes, so toggle-off is no longer
+# byte-identical to the engine before those fixes; what the toggle still
+# selects is flat-band vs age-rated marketplace pricing.)
 
 @pytest.fixture
 def full_run(monkeypatch):
@@ -382,13 +360,13 @@ def full_run(monkeypatch):
 
 def _median_profile():
     from components.profile_picker import PROFILES
-    # The partner retires with you at 40, the youngest age scanned: the pre-change quote
-    # (_legacy_quote) has no working partner on an employer plan.
+    # The partner retires with you at 40, the youngest age scanned, so no
+    # working partner's employer plan covers the marketplace years.
     return {**PROFILES["Median US 25-year-old household"], "PARTNER_RETIREMENT_AGE": 40}
 
 
 @pytest.mark.parametrize("profile", [dict, _median_profile], ids=["defaults", "median"])
-def test_toggle_off_byte_identical_to_legacy_engine(full_run, monkeypatch, profile):
+def test_toggle_off_keeps_legacy_flat_band(full_run, profile):
     base = profile()
     off = full_run({**base, "MODEL_ACA_AGE_RATED": False})
     on = full_run({**base, "MODEL_ACA_AGE_RATED": True})
@@ -399,7 +377,3 @@ def test_toggle_off_byte_identical_to_legacy_engine(full_run, monkeypatch, profi
                             "ACA_OOP_PER_PERSON_ANNUAL": 9_000,
                             "ACA_FPL_FIRST_PERSON": 99_000})
     assert knobs_moved == off
-    # And toggle-off equals the pre-change quote implementation, byte for byte.
-    monkeypatch.setattr(sim.AccountPortfolio, "quote_health_insurance_cost", _legacy_quote)
-    legacy = full_run({**base, "MODEL_ACA_AGE_RATED": True})
-    assert legacy == off
