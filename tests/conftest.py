@@ -20,6 +20,7 @@ same keys a real saved profile carries, so every input path is still exercised:
 
 Derive any number a test pins from this file rather than hard-coding it.
 """
+import copy
 import os
 import sys
 
@@ -29,6 +30,57 @@ import pytest
 # Existing AppTests step through them one per script run (the fallback path), so
 # they keep that. tests/test_bg_extras.py covers the pool.
 os.environ.setdefault("RETIREMENT_SIM_BG_EXTRAS", "0")
+
+# Tests never touch the on-disk result cache: a repo-root .sim_cache left by
+# an earlier run (or by using the app) would make whichever test runs first
+# pay the cold cost and later tests hit warm entries, so cost -- and, if the
+# cache were ever wrong, results -- would depend on test order. The in-memory
+# caches stay: they are keyed on the inputs and every call is seeded, so a hit
+# returns exactly what a recompute would.
+os.environ.setdefault("RETIREMENT_SIM_DISK_CACHE", "0")
+
+
+@pytest.fixture(autouse=True)
+def _isolate_shared_state():
+    """Undo a test's leaks into process-global state before the next test.
+
+    Three things tests routinely mutate and only sometimes restore: the
+    shared ``retirement_sim.config`` module (hundreds of direct assignments),
+    ``RETIREMENT_SIM_*`` / ``*_TEST_UI*`` environment variables, and
+    ``sys.path``. Each is snapshotted before the test and restored after, so
+    a test's outcome cannot depend on which tests ran before it. Only plain
+    config data is snapshotted (the same set ``mc_parallel.cfg_snapshot``
+    sends to workers); modules/functions on the config module are left alone.
+    """
+    env_before = {k: v for k, v in os.environ.items()
+                  if k.startswith("RETIREMENT_SIM_") or "_TEST_UI" in k}
+    path_before = list(sys.path)
+    try:
+        from retirement_sim import config as cfg
+    except Exception:                       # pragma: no cover - broken checkout
+        cfg = None
+    cfg_before = None
+    if cfg is not None:
+        cfg_before = {k: copy.deepcopy(v) if isinstance(v, (list, dict)) else v
+                      for k, v in vars(cfg).items()
+                      if not k.startswith("__")
+                      and isinstance(v, (int, float, str, bool, list, dict, tuple))}
+    yield
+    for key in [k for k in os.environ
+                if (k.startswith("RETIREMENT_SIM_") or "_TEST_UI" in k)
+                and k not in env_before]:
+        del os.environ[key]
+    os.environ.update(env_before)
+    sys.path[:] = path_before
+    cfg = sys.modules.get("retirement_sim.config")
+    if cfg is not None and cfg_before is not None:
+        for key in [k for k, v in vars(cfg).items()
+                    if not k.startswith("__") and k not in cfg_before
+                    and isinstance(v, (int, float, str, bool, list, dict, tuple))]:
+            delattr(cfg, key)
+        for key, value in cfg_before.items():
+            if getattr(cfg, key, None) != value:
+                setattr(cfg, key, value)
 
 _TESTS = os.path.dirname(os.path.abspath(__file__))
 _UI = os.path.join(os.path.dirname(_TESTS), "ui")

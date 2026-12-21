@@ -4,6 +4,11 @@ All notable changes to this project will be documented in this file. Format: [Ke
 
 ## [Unreleased]
 
+### Fixed (background results after closing the tab; faster, steadier tests)
+- If you closed the tab while follow-up analyses were still running, the server could log an "event loop is closed" error and keep retrying a rerun for a session that no longer exists. It now notices the session is gone and stops quietly. Code: `ui/utils/session_wake.py`.
+- The main simulation no longer forks worker processes out of the web server's threaded process (a fork there can deadlock, and Python warns about it). It uses the same kind of clean worker pool as the follow-up analyses, started once and reused, with each chunk carrying its own copy of your inputs. Every simulated path is seeded, so results are identical to before. Code: `ui/utils/sim_runner.py`.
+- Tests and CI: the suite now runs in parallel tiers (fast tests sharded by file, slow full-simulation and real-pool tests alongside them) instead of one long serial job, with per-job time limits and the slowest tests named in every run. Tests no longer read or write the on-disk result cache, and shared state is restored after each test, so results no longer depend on test order. New tests: `tests/test_ci_reliability.py`.
+
 ### Fixed (inputs jumping to their lowest value after Skip or a restore)
 - After you skipped the guided setup or restored a saved session, a rerun that came in before the browser had applied the new values could reset them. The target retirement age went from 60 to 25, the Social Security claim age from 67 to 62, your age from 25 to 18, and the version switch could flip the app to the Money check-up.
 - Cause: values written by the app reached the browser as a separate "set value" message. The browser first drew each input at its default and applied the value one render later, so a request sent in between reported the default.

@@ -36,10 +36,10 @@ all help.
    pip install -e ".[dev]"
    ```
 
-5. Run the test suite to confirm your environment is healthy:
+5. Run the fast test tier to confirm your environment is healthy:
 
    ```bash
-   pytest tests/
+   pytest tests/ -m "not slow and not integration and not e2e"
    ```
 
 Create a feature branch off `main` (e.g. `git checkout -b fix/sep-ira-limits`)
@@ -102,12 +102,24 @@ the approach before you invest time.
   standard household, a known-good tax year) instead of re-building them in
   every test.
 - Keep tests fast. If a test needs a full Monte Carlo run, mark it with
-  `@pytest.mark.slow` so the default suite stays quick. For the fast local
-  loop, run:
+  `@pytest.mark.slow`; if it needs a real process pool or a real Streamlit
+  Runtime, mark it `@pytest.mark.integration`. CI runs the suite in tiers,
+  in parallel (`.github/workflows/ci.yml`):
 
   ```bash
-  pytest -m "not slow"
+  # fast tier: everything else, sharded by test file across 4 jobs
+  pytest tests/ -m "not slow and not integration and not e2e"
+  # slow + integration tier: full Monte Carlo, real pools, real Runtime
+  pytest tests/ -m "(slow or integration) and not e2e"
+  # browser tests stay opt-in
+  RUN_E2E=1 pytest tests/e2e -m e2e
   ```
+
+  The fast tier is the local loop. Tests never read or write the on-disk
+  result cache (`RETIREMENT_SIM_DISK_CACHE=0`, set by `tests/conftest.py`),
+  and conftest restores the shared config module, `RETIREMENT_SIM_*`
+  environment variables and `sys.path` after every test, so a test must not
+  rely on state another test left behind.
 
 ## Pull request process
 
@@ -115,12 +127,10 @@ the approach before you invest time.
    PRs — it makes review faster and bisecting easier later.
 2. **Update `CHANGELOG.md`** under the `[Unreleased]` section with a short
    entry describing the user-visible change.
-3. **Ensure linting and the full test suite pass locally:**
-
-   ```bash
-   ruff check . && ruff format --check .
-   pytest tests/
-   ```
+3. **Ensure the test suite passes locally** (both CI tiers above; together
+   they are the full suite minus the opt-in browser tests). Note that
+   `ruff check .` currently reports pre-existing findings across the tree
+   and is not yet a CI gate; do not add new ones in files you touch.
 
 4. **Link related issues** in the PR description (e.g. `Closes #123`).
 5. Write a clear PR description: what changed, why, and how you verified

@@ -71,6 +71,11 @@ def test_hosted_app_writes_no_results_to_disk(monkeypatch):
     """Other people's inputs (and results keyed by them) must never be persisted
     on the server: the disk cache tier is off when hosted."""
     monkeypatch.setenv("RETIREMENT_SIM_HOSTED", "1")
+    monkeypatch.setenv("RETIREMENT_SIM_DISK_CACHE", "1")
     assert sr._disk() is None
     monkeypatch.setenv("RETIREMENT_SIM_HOSTED", "0")
     assert sr._disk() is not None
+    # The test suite turns the disk tier off outright (conftest), so no test
+    # reads or leaves a repo-root .sim_cache.
+    monkeypatch.setenv("RETIREMENT_SIM_DISK_CACHE", "0")
+    assert sr._disk() is None

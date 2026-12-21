@@ -86,6 +86,7 @@ def _swr():
 # ---------------------------------------------------------------- same numbers as the server
 
 @pytest.mark.parametrize("make", [_fi, _swr], ids=["fi", "swr"])
+@pytest.mark.integration  # executes real FI/SWR plans (60 sims x sweep)
 def test_background_result_equals_the_server_result(make):
     whole = sr.execute_plan(make())
     sr.clear_cache(include_disk=False)                       # a fresh plan, not a cache hit
@@ -102,6 +103,7 @@ def test_background_result_equals_the_server_result(make):
     assert sr.collect_bg(handle) == whole
 
 
+@pytest.mark.integration  # executes real FI/SWR plans (60 sims x sweep)
 def test_collect_waits_until_every_chunk_is_done():
     ex = ManualExecutor()
     handle = sr.submit_plan_bg(_fi(), generation=1, executor=ex)
@@ -112,6 +114,7 @@ def test_collect_waits_until_every_chunk_is_done():
     assert isinstance(sr.collect_bg(handle), dict)
 
 
+@pytest.mark.integration  # executes real FI/SWR plans (60 sims x sweep)
 def test_done_callback_runs_for_every_chunk_and_ready_needs_them_all():
     ex = ManualExecutor()
     calls = []
@@ -124,6 +127,7 @@ def test_done_callback_runs_for_every_chunk_and_ready_needs_them_all():
 
 # ---------------------------------------------------------------- late results
 
+@pytest.mark.integration  # executes real FI/SWR plans (60 sims x sweep)
 def test_a_newer_generation_drops_the_late_result():
     ex = ManualExecutor()
     handle = sr.submit_plan_bg(_fi(), generation=3, executor=ex)
@@ -135,6 +139,7 @@ def test_a_newer_generation_drops_the_late_result():
     assert sr.collect_bg(handle2, generation=4) is not None
 
 
+@pytest.mark.integration  # executes real FI/SWR plans (60 sims x sweep)
 def test_cancel_stops_chunks_that_have_not_started():
     ex = ManualExecutor()
     handle = sr.submit_plan_bg(_fi(), generation=1, executor=ex)
@@ -143,6 +148,7 @@ def test_cancel_stops_chunks_that_have_not_started():
     assert handle.dropped and not handle.ready()
 
 
+@pytest.mark.integration  # executes real FI/SWR plans (60 sims x sweep)
 def test_drain_splits_ready_stale_and_waiting_entries():
     done = sr.submit_plan_bg(_fi(), generation=2, executor=InlineExecutor())
     stale = sr.submit_plan_bg(_swr(), generation=1, executor=InlineExecutor())
@@ -158,6 +164,7 @@ def test_drain_splits_ready_stale_and_waiting_entries():
 
 # ---------------------------------------------------------------- failures
 
+@pytest.mark.integration  # executes real FI/SWR plans (60 sims x sweep)
 def test_pool_failure_is_handed_back_not_run_inside_the_collect(monkeypatch):
     """A broken pool must not make the page wait: nothing runs inside collect or drain. The plan
     comes back to the caller, who queues it for the one-per-run path."""
@@ -178,6 +185,7 @@ def test_pool_failure_is_handed_back_not_run_inside_the_collect(monkeypatch):
     assert failed[0][1] is h1.plan and not ran
 
 
+@pytest.mark.integration  # executes real FI/SWR plans (60 sims x sweep)
 def test_a_timed_out_plan_is_handed_back_too(monkeypatch):
     ex = ManualExecutor()
     handle = sr.submit_plan_bg(_fi(), generation=1, executor=ex)
@@ -187,6 +195,7 @@ def test_a_timed_out_plan_is_handed_back_too(monkeypatch):
     assert handle.dropped
 
 
+@pytest.mark.integration  # executes real FI/SWR plans (60 sims x sweep)
 def test_submit_failure_is_raised_for_the_caller_to_fall_back():
     class Broken:
         def submit(self, *_a):
@@ -198,6 +207,7 @@ def test_submit_failure_is_raised_for_the_caller_to_fall_back():
 
 # ---------------------------------------------------------------- the config lock
 
+@pytest.mark.integration  # executes real FI/SWR plans (60 sims x sweep)
 def test_no_config_lock_is_held_while_the_pool_computes():
     held = []
 
@@ -219,6 +229,7 @@ def test_no_config_lock_is_held_while_the_pool_computes():
 
 # ---------------------------------------------------------------- the real pool
 
+@pytest.mark.integration
 def test_real_pool_matches_the_server():
     whole = sr.execute_plan(_fi())
     sr.clear_cache(include_disk=False)
@@ -243,6 +254,7 @@ def test_flag_turns_it_off(monkeypatch):
     assert sr.bg_extras_enabled()
 
 
+@pytest.mark.integration  # executes real FI/SWR plans (60 sims x sweep)
 def test_workers_do_not_re_import_the_main_script(monkeypatch):
     """Under ``streamlit run`` the main file is app.py. Spawned workers would import all of it.
     While the pool takes work, the launch data that spawn and forkserver build leaves the main
@@ -272,6 +284,7 @@ def test_workers_do_not_re_import_the_main_script(monkeypatch):
     assert main_keys() and main.__file__ == "/some/app.py"
 
 
+@pytest.mark.integration  # executes real FI/SWR plans (60 sims x sweep)
 def test_the_snapshot_a_job_sends_is_a_copy():
     """The pool pickles the job later, on its own thread. The snapshot must not share lists
     and dicts with the live config, which the next edit changes."""
@@ -508,6 +521,7 @@ class FakeWaker:
         self.stopped = True
 
 
+@pytest.mark.integration
 def test_a_run_queues_the_follow_ups_in_the_pool_and_a_rerun_shows_them(monkeypatch):
     """After Run the page comes back without computing the follow-ups on the script
     thread. When the pool has finished, the next rerun (the one the waker asks for)
@@ -542,6 +556,7 @@ def test_a_run_queues_the_follow_ups_in_the_pool_and_a_rerun_shows_them(monkeypa
     assert isinstance(ss["fi_result"], dict) and isinstance(ss["swr_result"], dict)
 
 
+@pytest.mark.integration
 def test_switching_profile_with_a_job_pending_leaves_no_results(monkeypatch):
     """Profile A's late results (pool or browser) must not land under profile B. A switch
     clears results, cancels both kinds of job and waits for an explicit Run."""
@@ -580,6 +595,7 @@ def test_switching_profile_with_a_job_pending_leaves_no_results(monkeypatch):
         assert ss.filtered_state.get(key) is None, key
 
 
+@pytest.mark.integration
 def test_the_walkthrough_hands_over_a_selectbox_that_matches_the_profile():
     """_sync_planner sets profile to "Custom" for the visitor's own answers. A profile
     drop-down still holding a sample's name would apply that sample over them."""
@@ -592,6 +608,7 @@ def test_the_walkthrough_hands_over_a_selectbox_that_matches_the_profile():
     assert st.session_state["profile_selectbox"] == st.session_state["profile"]
 
 
+@pytest.mark.integration
 def test_failed_pool_plans_run_one_per_script_run_not_all_in_the_drain(monkeypatch):
     """Two follow-ups whose pool broke: they come back as queued work. Each runs from the queue
     (after the page is drawn), one at a time, never both inside the drain at the run's start."""
@@ -618,6 +635,7 @@ def test_failed_pool_plans_run_one_per_script_run_not_all_in_the_drain(monkeypat
     assert not at.session_state["_extras_bg"] and not at.session_state["_extras_pending"]
 
 
+@pytest.mark.integration
 def test_loading_a_file_cancels_the_pool_jobs_of_the_old_inputs():
     import types
     from components.save_load import _apply_restored
@@ -633,6 +651,7 @@ def test_loading_a_file_cancels_the_pool_jobs_of_the_old_inputs():
     assert ss["_extras_gen"] == 3
 
 
+@pytest.mark.integration  # executes real FI/SWR plans (60 sims x sweep)
 def test_a_plain_task_error_does_not_reset_the_shared_pool(monkeypatch):
     """One visitor's plan raising an ordinary error must not cancel other visitors' queued work.
     Only a broken pool (BrokenProcessPool) is reset."""
