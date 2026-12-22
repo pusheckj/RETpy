@@ -159,7 +159,7 @@ Not shipped (not needed): the one-row-per-ZIP and ZIP-range crosswalks (2.8 MB; 
 
 - **Price at an age:** the state's filed age curve where one exists, otherwise the federal curve with the filed prices interpolated in federal-factor space (linear in age would overprice young adults by up to 5.6%). New York and Vermont use one community rate times a family-tier multiple. Children: only the three oldest under 21 are charged (45 CFR 147.102(c)), at the child age factors, and 21 to 25 at adult prices.
 - **Plan:** Benchmark Silver (default) or the lowest-cost Bronze, priced through the area's Bronze-to-Silver ratio. The credit always follows Silver.
-- **Credit:** benchmark Silver less income times the applicable percentage, capped at the plan's price, and none at or above 400% of the poverty line. Income is the plan's own income each simulated year.
+- **Credit:** benchmark Silver less income times the applicable percentage, capped at the plan's price, and none above 400% of the poverty line (exactly 400% keeps the credit). Income is the plan's own ACA MAGI each simulated year, nontaxable Social Security added back, per tax household.
 - **Out-of-pocket:** per person by age from the curve, Bronze times 1.30.
 - **Growth:** pre-Medicare premiums grow 6.0% a year nominal for every plan, from the owner's validated assumptions file (3.25% a year after the model's 2.75% inflation). The full price grows before the credit. Medicare, long-term care and out-of-pocket costs keep the 4.5% healthcare rate.
 

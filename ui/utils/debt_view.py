@@ -76,8 +76,13 @@ def reseed_widgets(ss) -> None:
     dropped the widgets' values, and reading a key then gives its first seed."""
     ov = ss.get("user_overrides", {}) or {}
     seed_rows(ss, ov.get("DEBTS") or [], force=True)
-    ss.pop(EXTRA_KEY, None)
-    ss.pop(STRATEGY_KEY, None)
+    # Write the values, don't just drop the keys: a dropped key can be
+    # re-created from the widget's first seed (extra $0, avalanche) before
+    # sec_debts' ensure_default runs, and the section then writes that seed
+    # back over the plan (seen in CI: extra $100 became $0 after a trip to
+    # the check-up and back).
+    ss[EXTRA_KEY] = min(safe_int(ov.get("DEBT_EXTRA_MONTHLY", 0), 0), PAYMENT_MAX)
+    ss[STRATEGY_KEY] = dm.normalize_strategy(ov.get("DEBT_STRATEGY"))
 
 
 def current_rows(ss) -> List[Dict[str, Any]]:
