@@ -4,6 +4,11 @@ All notable changes to this project will be documented in this file. Format: [Ke
 
 ## [Unreleased]
 
+### Fixed (methodology and tax docs now describe the engine as built)
+- `docs/TAX_MODEL.md` section 8 is now an early-access exceptions table (Rule of 55 is 401(k)-only and assumes the whole balance is the current employer's plan; SEPP is fixed-amortization with a notional carve-out, no IRS rate-cap check and no bust penalty; with the Roth ladder off, Roth earnings drawn before 59½ are shown tax- and penalty-free, which is optimistic). Section 10.2 describes the per-owner Roth IRA / designated Roth 401(k) ledgers, FIFO conversion cohorts, both five-year clocks, and the explicit unknown-opening-history defaults.
+- `docs/METHODOLOGY.md` section 7 matches the withdrawal order in code: medical HSA second, right after cash; the pre-59½ Roth step reaches the whole balance; non-medical HSA keeps its 20% penalty until 65. Section 14: conversions stop at `ROTH_CONVERSION_STOP_AGE` (default 67), with bracket-fill room, RMD-before-conversion order and cohort recording spelled out. Sections 11/16 and `TAX_MODEL.md` sections 1/3.2/7 state the current taxable-basis and loss-carryforward rules, IRMAA two-year lookback and per-return ACA pricing with nontaxable Social Security in MAGI, MFS rejection, and the retirement-state switch's whole-phase scope with no part-year/move-year rules.
+- Documentation only; no code or projection changes. New tests: `tests/test_docs_methodology_tax.py` pins the corrected claims so the stale wording cannot return.
+
 ### Fixed (Monte Carlo validation, seeds, and success-rate reporting)
 - Invalid Monte Carlo inputs now fail before any simulation runs instead of silently changing the answer: a seed outside [0, 2^32-1], a stock-bond correlation outside [-1, 1] (which used to draw NaN bond returns), negative or non-finite volatility, stock/bond allocations that do not sum to 100%, an unknown return-scenario name (which used to run under Conservative, then fail), an unknown historical-sequence name (which used to run a plain parametric simulation), and a simulation count below 1.
 - Path seeds wrap modulo 2^32, so a valid base seed near the top of the range no longer crashes the last paths and shrinks the success-rate denominator. Every previously valid path seed, and every planner result, is unchanged.

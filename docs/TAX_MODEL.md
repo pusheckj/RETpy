@@ -10,7 +10,14 @@ This document describes every tax rule encoded in the simulator, with bracket ta
 - **Tax year baseline:** **2026** for every federal figure (brackets, standard deduction and its 65+ add-on, the OBBBA senior deduction, LTCG thresholds, contribution limits, the Social Security wage base and earnings test, the Roth IRA and student-loan phase-outs, the child tax credit), for Medicare IRMAA (2026 CMS tiers), for ACA credits (Rev. Proc. 2025-25; with a ZIP code or state set under Assumptions, the 2027 plan year's Rev. Proc. 2026-26 table and the 2026 poverty guidelines instead, as one bundle, see `METHODOLOGY.md` §11) and for **every state table** (all 50 states and DC). Sources and the rows that differ from them on purpose are in [`DATA_SOURCES.md`](DATA_SOURCES.md). The federal, Medicare, ACA and California 2026 figures were checked against primary sources in November 2026; the state tables come from BiggerPockets Money's compilation and were not re-fetched from the state agencies. The report, with quotes and links, is [`docs/data_sources/2026_verification.md`](data_sources/2026_verification.md).
 - **Real frame:** the engine runs in an **all-real (today's-dollars) frame**: statutory items that are CPI-indexed in reality (federal ordinary/LTCG brackets, standard deduction and its 65+ add-on, contribution limits, the Social Security wage base, IRMAA tiers, ACA percentages, state tables) are held **flat at their real values**. Amounts that are *not* indexed in reality — **NIIT** ($250k/$200k), the **Additional Medicare Tax** ($250k/$200k), the **Social Security taxation** thresholds, the child-tax-credit phase-out, the $2,500 student-loan cap and the **senior deduction** ($6,000 and its $75k/$150k phase-out start) — decay in real terms over the horizon (`real_frozen_threshold`; a conservative, realistic bias). See `METHODOLOGY.md` §4.
 - **Granularity:** working-year pay is taxed once per year by `working_year_taxes` (§2.4); retirement-year taxes are computed incrementally as income is recognized (withdrawals, RMDs, conversions, Social Security), each priced as the change in the whole year's federal tax on the income already on the return (§3.3).
-- **Filing status:** `FILING_STATUS` — **Married filing jointly**, **Single** or **Head of household** — selects every status-dependent table below, for the whole plan. An **unmarried couple** (a partner in the plan with a status other than MFJ) files **two returns**: you on `FILING_STATUS`, your partner as Single, each person's wages, withdrawals, RMDs, conversions, gains and Social Security on their own return (`files_two_returns()`, `return_status()`). Married filing separately and qualifying widow(er) are not modeled.
+- **Filing status:** `FILING_STATUS` — **Married filing jointly**, **Single** or **Head of household** — selects every status-dependent table below, for the whole plan. An **unmarried couple** (a partner in the plan with a status other than MFJ) files **two returns**: you on `FILING_STATUS`, your partner as Single, each person's wages, withdrawals, RMDs, conversions, gains and Social Security on their own return (`files_two_returns()`, `return_status()`). Married filing separately (MFS) and qualifying widow(er) are not modeled:
+there are no MFS brackets, IRMAA tiers, ACA, NIIT, Roth or senior-deduction
+rules anywhere in the engine. An MFS value from a saved, imported or API
+config is **rejected** (`config.normalize_filing_status` raises) rather
+than silently becoming MFJ, because in law MFS filers are generally
+ineligible for the ACA premium tax credit, apart from narrow
+domestic-abuse / spousal-abandonment exceptions, and face their own IRMAA
+tiers and thresholds.
 - **Out of scope by design:** AMT, self-employment tax, tax credits other than the working-year child tax credit (last subsection of section 11) and California's exemption credits (§4.1; the earned-income credit and other state credits are out), itemized deductions, city/county income taxes, estate and gift tax, foreign-tax credits.
 
 ---
@@ -103,7 +110,7 @@ LTCG stacks **on top of** taxable ordinary income on the same return: ordinary b
 
 ### 3.2 Application to taxable-brokerage withdrawals
 
-Each taxable brokerage carries its own adjusted cost basis. Enter it per owner (`YOUR_BROKERAGE_COST_BASIS` / `PARTNER_BROKERAGE_COST_BASIS`, or **I know the brokerage cost basis** under Accounts): what was paid for the holdings plus reinvested distributions, from the brokerage statement. `None` means unknown and keeps the historical assumption that half the starting balance is basis and half is unrealized gain, so a profile that does not state a basis projects as before. That assumption is not conservative for a low-basis account. An explicit basis may be 0 (every dollar sold is gain) or more than the balance (an underwater position).
+Each taxable brokerage carries its own adjusted cost basis. Enter it per owner (`YOUR_BROKERAGE_COST_BASIS` / `PARTNER_BROKERAGE_COST_BASIS`, or **I know the brokerage cost basis** under Accounts): what was paid for the holdings plus reinvested distributions, from the brokerage statement. `None` means unknown and keeps the historical assumption (`DEFAULT_COST_BASIS_RATIO = 0.5`) that half the starting balance is basis and half is unrealized gain, so a profile that does not state a basis projects as before. That assumption is not conservative for a low-basis account. An explicit basis may be 0 (every dollar sold is gain) or more than the balance (an underwater position).
 
 On a withdrawal of size `W` from a brokerage with balance `B` and basis `C`, the realized gain is `W − C × W/B` (average-cost, pro-rata): only the gain portion is taxed, the basis falls by `C × W/B`, and contributions and reinvested surplus add to basis dollar for dollar while market returns change the balance only. The result is signed: basis above balance realizes a loss. Losses net against the same return's gains for the year (a partner's loss does not shelter the primary's gain on two separate returns; it does on a joint return), a remaining net loss deducts up to $3,000 against other income, and the excess carries forward to later years on that return, sheltering future gains including a home-sale gain (IRS Topic No. 409; the $1,500 married-filing-separately limit does not arise, as that status is not modeled). MAGI, NIIT, Social Security taxability and health-premium income all use the effective capital income after netting, the carryforward and the $3,000 limit, never the raw loss. State tax applies the same effective figure at the state's gain share (its exclusion applied symmetrically to a deductible loss); states' own loss and carryforward rules are not modeled state by state.
 
@@ -129,6 +136,19 @@ On every fixture in `tools/tax_crosscheck/` the federal result equals BiggerPock
 ## 4. State income tax (all states + DC; 2026 tables)
 
 `STATE_CHOICE` is a two-letter code (or `"DC"`). `config.state_tax_rules(code, status)` reads the state's row in `state_tax_data.py`:
+
+**Which state applies when.** Working years always use `STATE_CHOICE`.
+Retirement-phase income (withdrawals, Roth conversions, RMDs, SEPP draws)
+uses `RETIREMENT_STATE_CHOICE` when it is set, and `STATE_CHOICE` otherwise
+(`_select_state_tax_brackets`; default `None`, so existing plans are
+unchanged). The retirement choice applies to the **whole** retirement phase
+at once — it is a "what if I retired in another state" switch (the Freedom
+milestones check uses it that way), not a move model. There is no move-year
+or part-year allocation, no domicile or source-income rule, and no credit
+for taxes paid to another state. `HOME_EVENTS` house moves change housing
+costs only; they do **not** change tax residency. A plan that moves late in
+retirement will therefore overstate the saving from the new state in the
+years before the move.
 
 - **Brackets** by filing status (or a flat rate), applied to state income minus the state's **standard deduction** (`"federal"` = the federal amount) and **personal exemptions** (per person, two on a joint return).
 - **Social Security**: `exempt` (most states), `taxed` (Montana, Utah: the federally taxable part), or exempt below an income limit (Minnesota, New Mexico, Rhode Island, Vermont).
@@ -216,6 +236,15 @@ Per person enrolled in Medicare (65+), `calculate_medicare_irmaa` charges the Pa
 
 The tier is set by MAGI from **two years earlier** (2024 income sets 2026 premiums; SSA MAGI is AGI plus tax-exempt interest, usually from two-year-old IRS data). The engine records each return's MAGI every working and retirement year — wages, withdrawals, Roth conversions, realized and home-sale gains, taxable Social Security — and prices each enrollee from their own return's figure two years before, so a conversion or home sale at 63–64 sets premiums at 65–66 and a spike at 66 is charged at 68. Tax-exempt interest is not an input, so recorded MAGI is AGI as recognized. Plans starting at 64/65+ can seed the two pre-plan years (`IRMAA_PRIOR_MAGI_*`); unset, the first premium years fall back to current-year MAGI, stated as an assumption in `config.py`. SSA-44 relief after a qualifying life-changing event (work stoppage/reduction and the other listed events) is modeled only when explicitly switched on with the event age (`IRMAA_SSA44_RELIEF` / `IRMAA_SSA44_EVENT_AGE`); a Roth conversion or capital gain is not a qualifying event and relief is never assumed.
 
+Enrollment is effectively at 65 for each adult. Not modeled: Medicare
+before 65 (disability, ESRD/ALS), Part A premiums for those without
+premium-free Part A, Medicare Advantage versus Medigap-plus-Part-D as a
+choice (every enrollee is charged the flat $200/month Part D + Medigap
+estimate, with no age, state or plan variation in supplemental premiums),
+late-enrollment penalties, employer-size and creditable-coverage rules for
+delaying Part B/D, and separate Part A/B/D deductibles and cost sharing
+beyond the age-band all-in floors in `METHODOLOGY.md` §11.
+
 ### 7.1 2026 tiers (monthly, per person)
 
 CMS fact sheet, November 14, 2025. Standard Part B premium $202.90; Part B deductible $283 (not modeled).
@@ -247,19 +276,104 @@ Before Medicare, marketplace members pay `min(MAGI × applicable %, full benchma
 
 The enhanced credits expired December 31, 2025, so the 400% cliff is back: the IRS rule is household income "at least 100 percent but not more than 400 percent" of FPL, so exactly 400% keeps the credit and one dollar above loses it. **Legislative watch:** the House passed a 3-year extension in January 2026; the Senate had not acted as of November 2026, so current law is modeled. FPL is the 2025 HHS guideline ($15,650 + $5,500 per extra person), which sets 2026 coverage. The benchmark premium for a 40-year-old is $625 a month (KFF, a secondary source). ACA MAGI is AGI plus **nontaxable** Social Security (all benefits count; taxable SS is already in AGI) — claiming SS at 62 while on the marketplace therefore raises the premium share. An unmarried couple is two tax households, each priced on its own MAGI and household size, children on the primary's return. Below 100% FPL the law generally gives no credit (Medicaid in expansion states, a coverage gap elsewhere); Medicaid/CHIP and cost-sharing reductions are not modeled by state, and `ACA_BELOW_100_FPL_POLICY` states the convention: `"subsidized"` (default; the 2.10% band runs down, a Medicaid-like reading) or `"full_price"` (the coverage-gap reading). Employer coverage remains a binary assumption: a working partner's plan covers the pre-Medicare household, with no affordability/minimum-value test.
 
+**ACA MAGI.** Premium-tax-credit household income is MAGI: AGI plus
+**nontaxable Social Security** (all benefits count; the taxable part is
+already in AGI), priced per tax household — an unmarried couple is two
+households on their own MAGIs, children on the primary's return. Tax-exempt
+interest and excluded foreign income are not modeled inputs, so they cannot
+add to MAGI here. (IRMAA MAGI, by contrast, counts only taxable Social
+Security, because it starts from AGI.)
+
+Other ACA simplifications: no dependent-income inclusion or dependent
+claiming rules; employer offers, COBRA and affordability/minimum-value
+rules are represented only by the working-partner flag that switches
+marketplace cost off; MFS premium-credit ineligibility (with its narrow
+exceptions) does not arise because MFS is rejected (§1); and Medicaid/CHIP,
+cost-sharing reductions and state premium credits are not modeled
+(`METHODOLOGY.md` §11).
 ---
 
-## 8. Early-withdrawal penalties
+## 8. Early-withdrawal penalties and exceptions
 
-| Account type                              | Penalty before age 59½ | Exceptions modeled |
-|-------------------------------------------|------------------------|--------------------|
-| Traditional 401(k) / IRA                  | 10% of withdrawal       | None (Rule 72(t), SEPP, and separation-from-service exceptions are not modeled) |
-| Roth IRA **contributions**                | 0% (always penalty-free) | N/A |
-| Roth IRA **earnings** before 59½          | 10%                     | Not typically touched by the withdrawal waterfall |
-| HSA non-qualified before age 65           | 20%                     | Qualified medical is always 0% |
-| HSA non-qualified at or after age 65      | 0% (still ordinary income) | Medical remains tax-free |
+The 10% additional tax on early distributions (IRC §72(t)) is modeled with
+three opt-in exceptions, **all default off** (`retirement_sim/config.py`):
+`RULE_OF_55_ENABLED`, `SEPP_72T_ENABLED` and `ROTH_LADDER_ENABLED`. With all
+three off the baseline is the plain 59½ rule plus the Roth simplification
+described below. Turning one on changes only that strategy; none of them is
+assumed for you.
 
-Penalties are added to the federal tax bill for that year. They are not deductible against state tax.
+| Account / draw | Before 59½ | Exceptions and switches |
+|---|---|---|
+| Traditional 401(k) | Ordinary income + 10% | Rule of 55 (`RULE_OF_55_ENABLED`): penalty-free if separation age ≥ 55. SEPP draw (`SEPP_72T_ENABLED`): penalty-free, see below. |
+| Traditional IRA | Ordinary income + 10% | SEPP draw only. The Rule of 55 never applies to an IRA. |
+| Roth IRA / Roth 401(k), ladder off (default) | No tax, no penalty, any amount | Optimistic simplification: the whole Roth balance is treated as reachable contribution basis. Earnings and unseasoned conversions drawn early are **not** taxed or penalized. |
+| Roth, ladder on (`ROTH_LADDER_ENABLED`) | Per-owner IRS ordering: Roth IRA contributions, then conversion cohorts oldest-first (10% recapture on the taxable part inside five taxable years), then earnings (taxable until qualified); Roth 401(k) pro-rata basis/earnings under its own clock | See §10.2. |
+| HSA, qualified medical | Tax-free at any age | Drawn second, right after cash, when the need is medical (`METHODOLOGY.md` §7). |
+| HSA, non-medical | Ordinary income + 20% before 65 | At/after 65: ordinary income only, no penalty. Medical stays tax-free. |
+
+Penalties are added to the federal tax bill for that year. They are not
+deductible against state tax. The owner's own age decides the penalty, so a
+younger partner's traditional account is penalized even in a year the
+primary is past 59½.
+
+**Rule of 55 — what is modeled, and what is assumed.** In law (§72(t)(2)(A)(v))
+the exception covers distributions from the qualified plan of the employer
+you separated from, when the separation was during or after the calendar
+year you reached 55 (age 50, or 25 years of service if earlier, for
+qualified public-safety employees). It never covers an IRA, and rolling the
+plan to an IRA forfeits it. The model implements only this much:
+`calculate_early_withdrawal_penalty` waives the 10% on `traditional_401k`
+draws when the switch is on, a separation age is known, that age is at
+least 55, and the draw is at/after separation. Separation age is simply the
+modeled retirement age (the partner's own retirement age for the partner).
+Assumed, not represented: the whole modeled 401(k) is the current
+employer's plan and stays there (no rollover to an IRA, no prior-employer
+balances mixed in), the plan permits the partial withdrawals the engine
+takes, and separation happened at or after the 55th birthday — separating
+earlier in the calendar year you turn 55 qualifies in law but is **not**
+credited here, because ages are whole years. The public-safety age-50 rule
+is not modeled. Income tax still applies; only the 10% is waived.
+
+**SEPP / 72(t) — what is modeled, and what is assumed.** With
+`SEPP_72T_ENABLED`, `_collect_sepp` takes a fixed annual payment from
+traditional accounts in retirement years, taxed as ordinary income and
+penalty-free, starting at `SEPP_72T_START_AGE` and stopping once both five
+years have run and age 59½ is reached (the statutory lock-in: the longer of
+five years or until 59½). The payment is locked in the first year it is
+collected, from the then-current balance, using the **fixed-amortization**
+method only (`sepp_72t_annual_amount`): balance amortized over an
+interpolated anchor-point single-life table (`single_life_expectancy`) at
+`SEPP_72T_RATE`. The other IRS methods (required-minimum-distribution,
+fixed annuitization) and annual recalculation are not modeled, and the rate
+is **not validated** against the IRS cap (the greater of 5% or 120% of the
+federal mid-term rate) — entering a higher rate produces a payment the IRS
+would not permit. `SEPP_72T_CARVEOUT` designates part of the traditional
+balance as the notional sub-account the schedule acts on (0 = the whole
+balance); the payment is computed on that amount and capped by what remains
+in the notional ledger, which grows with returns. Limits to know:
+
+- The carve-out is a **ledger, not a segregated account**. Payments are
+  drawn pro-rata across both spouses' traditional 401(k) and IRA accounts,
+  and Roth conversions and discretionary withdrawals are not prevented from
+  consuming the designated money. In law, modifying the series — extra
+  draws from, or additions to, the designated account — busts it and
+  retroactively penalizes every distribution taken, with interest. No bust
+  or retroactive penalty is modeled, so the bridge income can be overstated.
+- A start age before retirement consumes lock-in years before the first
+  modeled payment, because collection happens only in retirement years but
+  the five-year clock is measured from `SEPP_72T_START_AGE`.
+- Discretionary traditional draws on top of the scheduled payment are
+  penalized normally; the schedule does not waive the 10% on anything else.
+- RMDs are collected before the SEPP payment each year, and both before
+  Roth conversions (`METHODOLOGY.md` §14).
+
+**Other §72(t) exceptions are not modeled:** disability, death,
+unreimbursed medical expenses, health-insurance premiums while unemployed,
+first-home purchase (IRA, $10,000 lifetime), higher-education expenses
+(IRA), IRS levy, qualified domestic relations orders, emergency personal
+expenses, domestic-abuse distributions, terminal illness, long-term-care
+premiums, and the governmental 457(b) exclusion. A plan that would rely on
+one of these is shown paying a penalty it would not owe.
 
 ---
 
@@ -312,13 +426,52 @@ The engine linearly interpolates only at table boundaries; ages not in the table
 
 The converted amount is included in **ordinary income** for the conversion year. It flows into the federal and state ordinary-income calculations as if it were a Traditional withdrawal, but with **no 10% early-withdrawal penalty** and **no withholding** assumed.
 
-### 10.2 Five-year rule
+### 10.2 The two five-year rules, Roth basis and cohorts
 
-The separate 5-year rule for each conversion (restricting penalty-free withdrawal of **converted principal** before 5 years have elapsed) is **not modeled**. Because the withdrawal waterfall draws Roth only after age 59½ in practice, this simplification is inconsequential for typical plans.
+Basis, cohorts and clocks are **per owner**, with separate ledgers for each
+owner's Roth IRA and designated Roth 401(k). Conversions land in the
+converting owner's own Roth IRA (created if that owner has none; a Roth
+401(k) is not an IRA conversion destination and converted dollars never
+cross owners). Roth catch-ups and mega-backdoor in-plan rollovers go to the
+designated Roth 401(k). Traditional IRA after-tax basis
+(`YOUR_TRADITIONAL_IRA_BASIS` / `PARTNER_...`) is recovered pro-rata on
+withdrawals and conversions.
+
+**Conversion recapture clock — enforced only when the ladder is on.** Each
+conversion is recorded as a dated cohort (taxable and nontaxable parts,
+FIFO) in the converting owner's Roth IRA ledger. With
+`ROTH_LADDER_ENABLED` on, a pre-59½ Roth IRA draw follows IRS ordering —
+contributions first, then conversions oldest-first with the taxable portion
+first, then earnings — and the taxable portion of converted principal drawn
+inside its five-taxable-year period owes the 10% additional tax. Earnings
+drawn before a qualified distribution are taxable. With the ladder off (the
+default), none of this is enforced: the entire Roth balance can be drawn
+before 59½ with no tax and no penalty, including earnings and
+just-converted principal. That default is optimistic for an early retiree
+who would in fact tap earnings or unseasoned conversions, and it is the
+single largest early-access simplification in the model.
+
+**Qualified-distribution clock — tracked per owner when the ladder is on.**
+Roth IRA earnings come out tax-free only for a qualified distribution: five
+taxable years from January 1 of the first tax year that owner's Roth IRA
+was funded (`YOUR_FIRST_ROTH_IRA_TAX_YEAR` / `PARTNER_...`), **and** 59½
+(or death, disability, or a first-home distribution up to $10,000). The
+designated Roth 401(k) runs on its own clock
+(`YOUR_FIRST_ROTH_401K_TAX_YEAR` / `PARTNER_...`) and its withdrawals are
+pro-rata basis/earnings, unlike Roth IRA ordering.
+
+**Unknown opening history is explicit.** Opening basis inputs
+(`YOUR_ROTH_IRA_CONTRIBUTION_BASIS`, `YOUR_ROTH_401K_BASIS`, and the partner
+equivalents) and first-tax-year inputs default to `None` = unknown: the
+whole opening balance counts as basis and the clock counts as seasoned —
+the legacy assumption, now stated rather than hidden, so saved profiles
+project as before. Set a basis (0 allowed: all earnings) and/or a first tax
+year to model earnings taxation, recapture and the qualified clock
+accurately.
 
 ### 10.3 Strategic use
 
-See `METHODOLOGY.md` §14 for the conversion policy (fill ordinary income up to the top of the 12% bracket for the filing status — $100,800 / $50,400 / $67,450 (2026) — unless `ROTH_CONVERSION_TARGET_BRACKET` is set; $100k annual cap; stops at `ROTH_CONVERSION_STOP_AGE`). An unmarried couple fills each person's own return.
+See `METHODOLOGY.md` §14 for the conversion policy (fill ordinary income up to the top of the 12% bracket for the filing status — $100,800 / $50,400 / $67,450 (2026) — unless `ROTH_CONVERSION_TARGET_BRACKET` is set; $100k annual cap; conversions stop once the primary reaches `ROTH_CONVERSION_STOP_AGE`, default 67 — an independent setting, not the Social Security claim age). An unmarried couple fills each person's own return. Room is the target minus ordinary income already recognized that year, before the standard deduction and before capital gains already realized are counted, so the year's total MAGI and taxable income can exceed the nominal fill target (§14).
 
 ---
 
@@ -364,3 +517,8 @@ $2,200 per child under 17 (One Big Beautiful Bill Act, 2025; indexed later, so f
 - **IRS Publication 15 / Topic 560** — FICA rates, the Additional Medicare Tax; **SSA 2026 COLA fact sheet** — the $184,500 wage base and the $24,480 / $65,160 earnings-test limits
 - **IRS Publication 970** — student loan interest deduction (2026 phase-out from Rev. Proc. 2025-32)
 - **SECURE Act 2.0 (2022)** — RMD start-age increases
+- **IRC §72(t) and the IRS early-distribution exceptions chart** (Publication 5036) — separation-from-service at 55 is qualified-plan only, never an IRA; SEPP as a §72(t) exception
+- **IRS Notice 2022-6** — SEPP calculation methods and the interest-rate cap (greater of 5% or 120% of the federal mid-term rate)
+- **IRS Form 5329 and Form 8606 instructions; Publication 590-B** — Roth ordering (contributions, then conversions oldest-first with the taxable portion first, then earnings), conversion recapture inside five taxable years, and the qualified-distribution five-year clock from the first Roth year
+- **CMS / SSA IRMAA determination** — tiers set by MAGI (AGI plus tax-exempt interest) from the return of two years earlier; SSA-44 life-changing-event redetermination
+- **IRS premium-tax-credit guidance (FS-2025-10) and Form 8962 instructions** — ACA household income adds back nontaxable Social Security, tax-exempt interest and excluded foreign income; married filing separately generally ineligible apart from the domestic-abuse / spousal-abandonment exceptions
