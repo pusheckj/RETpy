@@ -168,28 +168,17 @@ def _profile_overrides():
     return load_sample_household()
 
 
-@pytest.mark.slow
-def test_phantom_leverage_fix_drops_profile_median():
+def test_phantom_leverage_state_is_rejected():
     """The sample profile sets STOCK_ALLOCATION=1.0 while BOND_ALLOCATION
-    defaulted to 0.20 (120% invested = phantom leverage). Removing the leverage
-    (BOND = 1 - STOCK = 0.0) must DROP the median end-balance substantially vs a
-    run that re-injects the buggy 120% state.
+    defaulted to 0.20 (120% invested = phantom leverage). The derived-wiring
+    fix removes the leverage (BOND = 1 - STOCK = 0.0); the engine now also
+    refuses the leveraged state outright, so re-injecting it raises instead
+    of silently inflating the median end-balance.
     """
     from utils.sim_runner import run_full_analysis, clear_cache
 
     p = _profile_overrides()
     ra = int(p["TARGET_RETIREMENT_AGE"])
-
-    # Fixed run (current, correct behavior).
-    clear_cache()
-    np.random.seed(42)
-    fixed = run_full_analysis(
-        user_overrides=p, n_simulations=400,
-        target_retirement_age=ra, scan_age_range=(ra, ra + 1, 1),
-    )["primary_result"]
-
-    # Buggy run: monkeypatch _recompute_derived to skip the bond-partner
-    # derivation, restoring the pre-fix 120%-invested leverage.
     real_recompute = sr._recompute_derived
 
     def _leveraged_recompute(original):
@@ -202,24 +191,14 @@ def test_phantom_leverage_fix_drops_profile_median():
     sr._recompute_derived = _leveraged_recompute
     try:
         clear_cache()
-        np.random.seed(42)
-        buggy = run_full_analysis(
-            user_overrides=p, n_simulations=400,
-            target_retirement_age=ra, scan_age_range=(ra, ra + 1, 1),
-        )["primary_result"]
+        with pytest.raises(ValueError, match="allocations must sum to 1"):
+            run_full_analysis(
+                user_overrides=p, n_simulations=10,
+                target_retirement_age=ra, scan_age_range=(ra, ra + 1, 1),
+            )
     finally:
         sr._recompute_derived = real_recompute
         clear_cache()
-
-    # The buggy (leveraged) median must be materially higher than the fixed one.
-    # The extra 10-20% bond exposure compounds to roughly 1.2-1.3x by the plan
-    # horizon, and the exact ratio moves with whichever paths land at the median
-    # (observed 1.23x-1.46x across routine edits to a real saved profile), so
-    # the bar sits at 1.1x: a real regression collapses it to ~1.0x.
-    assert buggy["median_final"] > fixed["median_final"] * 1.1, (
-        f"phantom leverage should inflate median: buggy={buggy['median_final']:.0f} "
-        f"fixed={fixed['median_final']:.0f}"
-    )
 
 
 @pytest.mark.slow
