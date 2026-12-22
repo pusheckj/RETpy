@@ -1474,7 +1474,11 @@ def get_return_parameters(scenario: str = None) -> dict:
     if scenario is None:
         scenario = ACTIVE_RETURN_SCENARIO
     if scenario not in RETURN_SCENARIOS:
-        scenario = 'conservative'
+        # No silent fallback: a typo used to run every path under the
+        # conservative parameters and only fail (or not) at result assembly.
+        raise ValueError(
+            f"unknown return scenario {scenario!r}; "
+            f"expected one of {sorted(RETURN_SCENARIOS)}")
     return RETURN_SCENARIOS[scenario]
 
 
@@ -1509,9 +1513,14 @@ EXPECTED_STOCK_RETURN = 0.087  # 8.7% real (historical arithmetic mean)
 EXPECTED_BOND_RETURN = 0.031   # 3.1% real (historical arithmetic mean)
 
 # Volatility (standard deviation of annual returns).
-# Historical (1926-2024): Stocks ~20%, Bonds ~8.7%.
-STOCK_VOLATILITY = 0.19
-BOND_VOLATILITY = 0.08
+# Historical (1926-2024): Stocks ~20%, Bonds ~8.7%. These defaults match the
+# ACTIVE_RETURN_SCENARIO ('historical') entry above, as the expected returns
+# already did: the planner copies the active scenario into these globals, but
+# direct engine/API runs read them as-is, and they used to disagree (19%/8%),
+# so the same 'historical' plan had different volatility in the app and in
+# the library. Planner results are unchanged (it overwrites these either way).
+STOCK_VOLATILITY = 0.20
+BOND_VOLATILITY = 0.087
 
 # Stock-Bond Correlation.
 # Historically ranges from -0.2 to +0.3, averaging around 0.0 to +0.1.
@@ -3677,7 +3686,11 @@ def get_historical_returns_for_sequence(sequence_name: str) -> list:
         List of annual returns for the sequence
     """
     if sequence_name not in SEQUENCE_TESTS:
-        return []
+        # No silent empty list: the caller treated [] as "no sequence" and
+        # ran a plain parametric Monte Carlo instead of the stress test.
+        raise ValueError(
+            f"unknown historical sequence {sequence_name!r}; "
+            f"expected one of {sorted(SEQUENCE_TESTS)}")
 
     years = SEQUENCE_TESTS[sequence_name]['years']
     returns = [HISTORICAL_RETURNS.get(year, 0.07) for year in years]
