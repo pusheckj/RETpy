@@ -177,6 +177,19 @@ def test_the_extra_payment_and_order_survive_a_trip_to_the_checkup():
     assert at.number_input(key="debt_0_balance").value == 8_000
 
 
+def test_reseed_widgets_writes_extra_and_order_not_the_first_seed():
+    # Regression: reseed used to drop the extra/order keys, and a dropped key
+    # could come back as the widget's first seed ($0/avalanche), which the
+    # Debts section then wrote over the plan after a check-up trip (CI flake:
+    # extra $100 read back as $0). Reseeding must write the plan's values.
+    ss = {"user_overrides": {"DEBTS": [CARD], "DEBT_EXTRA_MONTHLY": 100,
+                             "DEBT_STRATEGY": "snowball"},
+          "debt_extra": 0, "debt_strategy": "avalanche"}
+    dv.reseed_widgets(ss)
+    assert ss["debt_extra"] == 100 and ss["debt_strategy"] == "snowball"
+    assert ss["debt_0_balance"] == 8_000
+
+
 # ------------------------------------------------ 3. the what-if box
 
 def test_the_what_if_box_carries_its_default_in_the_element(monkeypatch):
