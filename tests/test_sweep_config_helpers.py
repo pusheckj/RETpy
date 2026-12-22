@@ -323,9 +323,13 @@ class TestLifecycleSpendDelta:
 # Historical sequences
 # ---------------------------------------------------------------------------
 class TestHistoricalSequences:
-    def test_unknown_sequence_returns_empty_list(self):
-        assert cfg.get_historical_returns_for_sequence("nope") == []
-        assert cfg.get_historical_returns_for_sequence("") == []
+    def test_unknown_sequence_raises(self):
+        # No silent empty list: callers treated [] as "no sequence" and ran
+        # a plain parametric Monte Carlo instead of the stress test.
+        with pytest.raises(ValueError, match="unknown historical sequence"):
+            cfg.get_historical_returns_for_sequence("nope")
+        with pytest.raises(ValueError, match="unknown historical sequence"):
+            cfg.get_historical_returns_for_sequence("")
 
     @pytest.mark.parametrize("name", sorted(cfg.SEQUENCE_TESTS))
     def test_known_sequences_length_matches_years(self, name):

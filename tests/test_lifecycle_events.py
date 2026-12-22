@@ -245,7 +245,14 @@ class TestLifecycleFeaturesDefaultOff:
         # {45: 0.224, 50: 0.708} -- within 1 path of 2000 of the
         # healthcare-only pin; capital-loss MAGI now feeds the recorded
         # IRMAA history / ACA pricing as effective capital income.
-        assert results == {45: 0.224, 50: 0.708}   # healthcare + taxable combined
+        # REBASELINED 2026-12-21 for Monte Carlo validation (PR #12): direct
+        # engine runs now use the Historical scenario volatility the planner
+        # already copied in (stocks 19% -> 20%, bonds 8% -> 8.7%), so this
+        # library-level pin's seeded paths legitimately change; planner
+        # projections do not. Higher volatility at the same arithmetic mean
+        # lowers median compounding, so success falls at both ages, as
+        # expected. Previously {45: 0.224, 50: 0.708}.
+        assert results == {45: 0.209, 50: 0.6755}   # + MC volatility alignment
         # REBASELINED 2026-12-21 for taxable cost basis / capital losses
         # (PR #5): signed average-cost realization, loss netting, the $3,000
         # deduction and per-return carryforward, effective capital income in
