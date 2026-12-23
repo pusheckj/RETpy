@@ -9,6 +9,7 @@ Run:
 """
 from __future__ import annotations
 
+import copy
 import functools
 import sys
 from pathlib import Path
@@ -80,6 +81,7 @@ def _init_state() -> None:
         "profile": default_profile,
         "si_comp_customized": comp_customized,
         "last_run_inputs_hash": None,
+        "last_run_overrides": None,
         "pinned_scenarios": {},
         "n_simulations": SIM_COUNT_DEFAULT,
     }
@@ -300,6 +302,10 @@ def _finish_main(overrides: dict, n_sims: int, target_age: int, result: dict) ->
     # The input fingerprint lets the page flag results as stale after a later
     # sidebar edit (mirrors the FI section's staleness guard).
     st.session_state.last_run_inputs_hash = _inputs_fingerprint(overrides, n_sims)
+    # Snapshot of the inputs that produced `results` (deep: nested values are
+    # shared with user_overrides). Pins/print read this, not the live inputs,
+    # so an edit after the run can't relabel the old numbers.
+    st.session_state.last_run_overrides = copy.deepcopy(overrides)
     st.session_state.pop("_main_pending", None)
     # Reset lazy-load flags so fresh results render PROGRESSIVELY (only the
     # above-fold charts in the burst; the rest load on scroll).
@@ -351,7 +357,7 @@ def _queue_extras(overrides: dict, n_sims: int, target_age: int, main_result: di
     # Higher sim count: this sweep reports DIFFERENCES between grid points, and
     # at 1k runs the binomial noise (~1.5pp) swamps the effect being measured.
     plans.append(("mortgage", sr.plan_mortgage_paydown(overrides, max(2000, n_sims), target_age),
-                  keep("mortgage_paydown_result", False)))
+                  keep("mortgage_paydown_result", True)))
     server, pool = [], []
     waker = None
     if sr.bg_extras_enabled() and not bc.usable(st):
@@ -454,6 +460,7 @@ def _run_simulation(progress_container=None) -> None:
         st.session_state.results = None
         st.session_state.whatif_results = None
         st.session_state.last_run_inputs_hash = None
+        st.session_state.last_run_overrides = None
         _drop_queued_extras()
         return
 
@@ -487,6 +494,7 @@ def _run_simulation(progress_container=None) -> None:
         st.session_state.results = None
         st.session_state.whatif_results = None
         st.session_state.last_run_inputs_hash = None
+        st.session_state.last_run_overrides = None
         _drop_queued_extras()
         return
     finally:
@@ -752,6 +760,14 @@ def _restore_from_device(store) -> None:
     if source == "file":
         st.toast(persist.OWNER_NOTICE, duration="long")
     if data is None:
+        # No browser copy (or the owner's profile file changed and wins): the
+        # session already opened on that file's overrides (_init_state), so
+        # bring its extra/simple/pins sections in too. No-op without a file.
+        try:
+            from components.profile_picker import apply_personal_sections
+            apply_personal_sections(st)
+        except Exception:
+            pass
         return
     failed = persist.apply(st, data, source)
     if persist.critical_failure(failed):

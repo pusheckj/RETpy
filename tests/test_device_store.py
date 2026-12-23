@@ -328,27 +328,29 @@ class TestStateMachine:
         ds._consume(store, _read_post(store, tab=ds.make_envelope(PAYLOAD), token=token))
         assert (store["status"], store["tab"]) == ("ready", None)
 
-    def test_write_error_marks_only_that_target(self):
+    def test_write_error_rolls_back_and_retries_then_caps(self):
         st, store = _fresh()
         ds._consume(store, _read_post(store))
         ds.save(st, PAYLOAD, PAYLOAD)
         ds._consume(store, {"kind": "write_error", "sig": "other", "target": "tab", "error": "x"})
-        assert store["targets"]["tab"] == "ok"
-        ds._consume(store, {"kind": "write_error", "sig": store["op"]["sig"], "target": "device",
-                            "error": "QuotaExceededError"})
-        assert store["status"] == "ready"
-        assert store["targets"] == {"tab": "ok", "device": "failed", "prefs": "ok"}
-        assert store["error"] == "QuotaExceededError"
-        ds._consume(store, {"kind": "write_error", "sig": (store["op"] or {}).get("sig", "none"),
-                            "target": "tab", "error": "QuotaExceededError"})
-
-    def test_a_failed_target_is_not_written_again(self):
-        st, store = _fresh()
-        ds._consume(store, _read_post(store))
-        ds.save(st, PAYLOAD, None)
-        ds._consume(store, {"kind": "write_error", "sig": store["op"]["sig"], "target": "tab", "error": "x"})
-        ds.save(st, {**PAYLOAD, "mode": "full"}, None)
+        assert store["tab"] == PAYLOAD
+        sigs = []
+        for _ in range(3):
+            sigs.append(store["op"]["sig"])
+            ds._consume(store, {"kind": "write_error", "sig": sigs[-1],
+                                "targets": ["tab", "device"], "error": "QuotaExceededError"})
+            assert store["tab"] is None and store["device"] is None
+            assert store["hashes"]["tab"] is None and store["hashes"]["device"] is None
+            ds.save(st, PAYLOAD, PAYLOAD)
+        assert len(set(sigs)) == 3
+        assert store["targets"] == {"tab": "failed", "device": "failed", "prefs": "ok"}
         assert store["op"] is None or "tab" not in store["op"]
+
+    def test_failed_write_is_not_marked_applied_in_browser(self):
+        html = self._html() if hasattr(self, "_html") else open(
+            ds.COMPONENT_DIR / "index.html", encoding="utf-8").read()
+        assert "if (failures.length)" in html
+        assert html.index("if (failures.length)") < html.index("markApplied(storageKey, stamp);", html.index("if (failures.length)"))
 
     def test_save_rejects_non_dict(self):
         st, _ = _fresh()

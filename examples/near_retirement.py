@@ -212,7 +212,7 @@ RETURN_SCENARIOS = {
     'conservative': {'name': 'Conservative', 'description': 'Below-historical returns',
                      'stock_return': 0.07, 'bond_return': 0.02,
                      'stock_volatility': 0.19, 'bond_volatility': 0.08},
-    'historical':   {'name': 'Historical Average', 'description': '1926-2024 data',
+    'historical':   {'name': 'Historical Average', 'description': '1926-2025 data',
                      'stock_return': 0.087, 'bond_return': 0.031,
                      'stock_volatility': 0.20, 'bond_volatility': 0.087},
     'pessimistic':  {'name': 'Pessimistic', 'description': 'Stress test',

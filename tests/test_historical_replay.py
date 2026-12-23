@@ -105,7 +105,7 @@ def test_existing_historical_sequence_api_is_unchanged(single_cfg, monkeypatch):
 
 
 def test_replay_call_reports_run_out_age_and_balances(single_cfg):
-    years = [1951, 1966, 1973]                      # whole plan inside 1926-2024
+    years = [1951, 1966, 1973]                      # whole plan inside 1926-2025
     rows = mc_jobs.replay(55, years, mc_jobs.PATH_SEED)
     assert [r["year"] for r in rows] == years
     for r in rows:
@@ -235,4 +235,4 @@ def test_button_runs_the_replay_and_draws_summary_grid_and_table(monkeypatch):
     assert any(e.label == "Show as a table" for e in at.expander)
     assert len(at.dataframe) == 1 and len(at.dataframe[0].value) == len(res["runs"])
     cap = " ".join(c.value for c in at.caption)
-    assert "1926" in cap and "2024" in cap and "don't set the limits for the future" in cap
+    assert "1926" in cap and "2025" in cap and "don't set the limits for the future" in cap

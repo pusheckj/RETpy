@@ -1,7 +1,10 @@
 # Historical Annual Returns (Real, Inflation-Adjusted)
 # S&P 500 Total Return and 10-Year Treasury Bonds
 # Source: Public historical market data (NYU Stern / Damodaran, Robert Shiller)
-# All returns are REAL (after inflation)
+# All returns are REAL (after inflation): (1 + nominal) / (1 + CPI) - 1.
+# 2024-2025 from Damodaran's January 2026 update (S&P 500 with dividends
+# +24.88%/+17.72%, 10-year Treasury -1.64%/+7.80%) deflated by Dec-to-Dec
+# CPI-U (+2.89%/+2.74%). Earlier years as previously compiled.
 
 HISTORICAL_RETURNS = {
     # Year: (Stock Real Return, Bond Real Return)
@@ -103,7 +106,8 @@ HISTORICAL_RETURNS = {
     2021: (0.2159, -0.0413),
     2022: (-0.2512, -0.1751),
     2023: (0.2192, -0.0014),
-    2024: (0.2300, 0.0100),  # Estimated
+    2024: (0.2137, -0.0440),
+    2025: (0.1458, 0.0493),
 }
 
 # Convert to list for random sampling

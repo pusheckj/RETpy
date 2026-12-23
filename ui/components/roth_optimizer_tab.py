@@ -13,6 +13,7 @@ pins it, next to your current plan, in Scenario comparison (What if tile).
 """
 from __future__ import annotations
 
+import copy
 import html
 
 try:
@@ -220,12 +221,20 @@ def _preview(st, overrides: dict, best: dict, label: str, results: dict,
         from ui.components.scenario_compare import _pinned, _extract_summary  # type: ignore
     best_ov = _best_overrides(overrides, best)
     name = f"Best Roth plan: {label}"
+    # "Current plan" is the main results on screen, so its inputs are that
+    # run's snapshot -- not live edits made since (best_ov stays live-based:
+    # it is the sweep's own setting, simulated fresh here).
+    snapshot = st.session_state.get("last_run_overrides")
+    snapshot = copy.deepcopy(snapshot) if isinstance(snapshot, dict) else None
 
     def store(res):
         pinned = _pinned(st)
-        if results and not any((e or {}).get("overrides") == overrides for e in pinned.values()):
-            pinned["Current plan"] = {"summary": _extract_summary(results), "overrides": dict(overrides)}
-        pinned[name] = {"summary": _extract_summary(res), "overrides": best_ov}
+        if (results and snapshot is not None
+                and not any((e or {}).get("overrides") == snapshot for e in pinned.values())):
+            pinned["Current plan"] = {"summary": copy.deepcopy(_extract_summary(results)),
+                                      "overrides": copy.deepcopy(snapshot)}
+        pinned[name] = {"summary": copy.deepcopy(_extract_summary(res)),
+                        "overrides": copy.deepcopy(best_ov)}
         st.session_state[PIN_NOTE_KEY] = name
 
     bc.run_or_submit(st, "roth_preview", sr.plan_full_analysis(best_ov, int(n_sims), int(target_age)),
@@ -320,8 +329,11 @@ def render(st, results: dict = None) -> None:
             _apply(st, best)
             st.rerun()
     with c2:
+        can_pin = isinstance(st.session_state.get("last_run_overrides"), dict)
         if st.button("Preview best as a scenario", key="roth_preview_best", width="stretch",
-                     disabled=bool(bc.pending(st, "roth_preview"))):
+                     disabled=bool(bc.pending(st, "roth_preview")) or not can_pin,
+                     help=None if can_pin else "Run a simulation first, so your current "
+                                               "plan can be pinned beside the best one."):
             _preview(st, overrides, best, best_label, results, n_sims, target_age)
             st.rerun()
 

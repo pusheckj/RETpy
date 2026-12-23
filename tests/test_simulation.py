@@ -630,13 +630,20 @@ class TestVolatilityDrag:
         assert -0.30 < bond_return < 0.30
 
     def test_blended_draw_is_arithmetic(self):
-        """calculate_blended_return subtracts no drag: 100% stocks returns the
-        raw arithmetic stock draw (clamped)."""
+        """calculate_blended_return subtracts no drag, and the clamp is
+        moment-matched: the same shock maps through the solved underlying
+        normal, so the draw is close to -- but not exactly -- the raw clamped
+        stock draw, and its distribution keeps the configured mean/vol."""
         import retirement_sim.account_simulation as S
+        import retirement_sim.config as cfg
         np.random.seed(11)
         stock_return, _ = S.generate_correlated_returns()
         np.random.seed(11)
-        assert S.calculate_blended_return(1.0, 0.0) == pytest.approx(S.clamp_return(stock_return), abs=1e-12)
+        drawn = S.calculate_blended_return(1.0, 0.0)
+        mu = cfg.EXPECTED_STOCK_RETURN - cfg.INVESTMENT_FEE_RATE
+        m, s = S._moment_matched_clamp_params(mu, cfg.STOCK_VOLATILITY)
+        shock = (stock_return - mu) / cfg.STOCK_VOLATILITY
+        assert drawn == pytest.approx(S.clamp_return(m + s * shock), abs=1e-12)
 
     def test_drag_switch_does_not_change_draws(self):
         """APPLY_VOLATILITY_DRAG is a deprecated no-op (kept so old profiles load)."""

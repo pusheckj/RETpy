@@ -24,7 +24,7 @@ QUESTIONS: list[tuple[str, str]] = [
     (
         "What do Conservative, Historical, Pessimistic and Forward-looking mean?",
         "They are four sets of assumed returns, after inflation. "
-        "**Historical** is the 1926-2024 US average (about 8.7% stocks, 3.1% "
+        "**Historical** is the 1926-2025 US average (about 8.7% stocks, 3.1% "
         "bonds). **Conservative** is lower (about 7% and 2%). **Pessimistic** "
         "is a stress test (about 5% and 1%). **Forward-looking** uses investment "
         "firms' 2026 forecasts for the next 10-15 years (about 5.1% and 2.4%). "

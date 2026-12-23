@@ -284,6 +284,16 @@ DIRECT_MAPPINGS: Dict[str, tuple] = {
     "rg_your_fra":        ("YOUR_SS_MONTHLY_FRA", _as_int(2_000, 0, 10_000)),
     "rg_partner_fra":     ("PARTNER_SS_MONTHLY_FRA", _as_int(1_800, 0, 10_000)),
     "rg_ss_payable":      ("SS_PAYABLE_FRACTION", _as_pct(100.0, 50.0, 100.0)),
+    "rg_your_pension_monthly":    ("YOUR_PENSION_MONTHLY", _as_int(0, 0, 100_000)),
+    "rg_your_pension_start":      ("YOUR_PENSION_START_AGE", _as_int(65, 40, 80)),
+    "rg_your_pension_cola":       ("YOUR_PENSION_COLA_PCT", _as_pct(0.0, 0.0, 6.0)),
+    "rg_your_pension_taxable":    ("YOUR_PENSION_TAXABLE_PCT", _as_pct(100.0, 0.0, 100.0)),
+    "rg_your_pension_survivor":   ("YOUR_PENSION_SURVIVOR_PCT", _as_pct(50.0, 0.0, 100.0)),
+    "rg_partner_pension_monthly": ("PARTNER_PENSION_MONTHLY", _as_int(0, 0, 100_000)),
+    "rg_partner_pension_start":   ("PARTNER_PENSION_START_AGE", _as_int(65, 40, 80)),
+    "rg_partner_pension_cola":    ("PARTNER_PENSION_COLA_PCT", _as_pct(0.0, 0.0, 6.0)),
+    "rg_partner_pension_taxable": ("PARTNER_PENSION_TAXABLE_PCT", _as_pct(100.0, 0.0, 100.0)),
+    "rg_partner_pension_survivor": ("PARTNER_PENSION_SURVIVOR_PCT", _as_pct(50.0, 0.0, 100.0)),
     "rg_target_success":  ("TARGET_SUCCESS_RATE", _as_pct_int(80, 70, 95)),
     # Retirement lifestyle (go-go extra and later-years drop). An unset extra
     # (None) is skipped here and the widget follows household size.

@@ -1,9 +1,7 @@
-numpy>=1.24
-pandas>=2.0
-matplotlib>=3.7
-scipy>=1.10
-# Optional: for running the example notebook
-# jupyter>=1.0
-# seaborn>=0.12
-# Optional: for running tests
-# pytest>=7.0
+# Engine dependencies, pinned to the versions the test suite runs on.
+# Keep in step with ui/requirements.txt (the full locked set incl. the UI);
+# tests/test_setup_guides.py checks the shared pins agree.
+numpy==2.2.6
+pandas==2.2.2
+matplotlib==3.9.1
+scipy==1.15.1

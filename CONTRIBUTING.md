@@ -27,16 +27,13 @@ all help.
 3. Install runtime dependencies:
 
    ```bash
-   pip install -r requirements.txt
+   pip install -r ui/requirements.txt pytest==8.3.4 pytest-timeout==2.3.1
    ```
 
-4. Install the package in editable mode with development dependencies:
+   That is the locked set CI installs (same versions, including the pinned
+   pytest), so a green local run means the same thing as a green CI run.
 
-   ```bash
-   pip install -e ".[dev]"
-   ```
-
-5. Run the fast test tier to confirm your environment is healthy:
+4. Run the fast test tier to confirm your environment is healthy:
 
    ```bash
    pytest tests/ -m "not slow and not integration and not e2e"

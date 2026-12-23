@@ -100,9 +100,10 @@ def test_load_message_set_then_shown_on_next_run(monkeypatch):
 
     staged = [{"name": "p.json", "text": "{}", "size": 2, "nonce": "n"}]
     monkeypatch.setattr(save_load, "read_file", lambda st, label, key, **k: staged[0])
-    monkeypatch.setattr(save_load, "deserialize_overrides", lambda raw: {"YOUR_AGE": 30})
-    monkeypatch.setattr(save_load, "serialize_overrides", lambda o: "{}")
-    monkeypatch.setattr(save_load, "_apply_restored", lambda st, r, n: None)
+    monkeypatch.setattr(save_load, "deserialize_profile",
+                        lambda raw: {"overrides": {"YOUR_AGE": 30}})
+    monkeypatch.setattr(save_load, "serialize_overrides", lambda o, **k: "{}")
+    monkeypatch.setattr(save_load, "_apply_restored", lambda st, r, n, sections=None: None)
     st = St()
     save_load.render(st)
     assert "Loaded 1 inputs from p.json" in st.session_state["_save_load_msg"]

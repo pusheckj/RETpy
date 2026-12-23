@@ -14,6 +14,7 @@ path.
 """
 from __future__ import annotations
 
+import copy
 import html
 import logging
 from datetime import date
@@ -163,7 +164,10 @@ def render(st) -> None:
         if not results:
             st.caption("Run a simulation first.")
             return
-        overrides = st.session_state.get("user_overrides", {}) or {}
+        # Assumptions must be the inputs behind `results`, not live edits since.
+        snapshot = st.session_state.get("last_run_overrides")
+        can_download = isinstance(snapshot, dict)
+        overrides = copy.deepcopy(snapshot) if can_download else {}
         primary = results.get("primary_result", {}) or {}
         earliest = results.get("earliest_retirement_age")
 
@@ -191,5 +195,8 @@ def render(st) -> None:
             mime="text/html",
             width="stretch",
             key="print_summary_download_btn",
+            disabled=not can_download,
+            help=None if can_download else "Run a simulation first, so the summary "
+                                           "lists the inputs behind these results.",
         )
         st.caption("Opens in any browser. For a PDF, print it (Cmd/Ctrl+P) and choose Save as PDF.")

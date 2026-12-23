@@ -286,6 +286,28 @@ def build_payload(state: Mapping) -> tuple:
     return trim(payload), device, prefs
 
 
+def profile_sections(state: Mapping) -> dict:
+    """The ``extra``/``simple``/``pins`` sections of a downloaded profile, built
+    from the session with the same allow-list and pin shape as the browser
+    copy. A section with nothing in it is left out: loading a profile clears
+    an absent section, so "none" and "absent" restore the same way. Restored
+    extras still waiting for their widget (``_widget_pending``) count too, so
+    downloading before that widget next draws does not drop them."""
+    sections: dict = {}
+    pending = state.get(PENDING_KEY)
+    merged = dict(pending) if isinstance(pending, dict) else {}
+    merged.update(state)
+    extra = _extras(merged)
+    if extra:
+        sections["extra"] = _plain(extra)
+    if isinstance(state.get("simple_inputs"), dict):
+        sections["simple"] = _plain(state["simple_inputs"])
+    pins = _pins(state)
+    if pins:
+        sections["pins"] = pins
+    return sections
+
+
 # --------------------------------------------------------------------------
 # Choosing a copy
 # --------------------------------------------------------------------------
@@ -372,12 +394,59 @@ def _apply_pins(st, data: dict, source: str) -> None:
         if isinstance(pin.get("saved_at"), str):
             entry["saved_at"] = pin["saved_at"]
         try:
-            entry["overrides"] = deserialize_overrides(pin["overrides"]) if isinstance(pin.get("overrides"), str) else {}
+            raw = pin.get("overrides")
+            if isinstance(raw, str):
+                entry["overrides"] = deserialize_overrides(raw)
+            elif isinstance(raw, dict):
+                # A hand-edited downloaded profile may carry the pin's inputs
+                # as a plain dict instead of the nested JSON text we write.
+                entry["overrides"] = deserialize_overrides(serialize_full(raw))
+            else:
+                entry["overrides"] = {}
         except Exception:
             continue
         restored[pin["name"]] = entry
     if restored:
         st.session_state["pinned_scenarios"] = restored
+
+
+def _is_extra_key(key: Any) -> bool:
+    return isinstance(key, str) and (key in _EXTRA_NAMES or key.startswith(_EXTRA_PREFIXES))
+
+
+def apply_profile_sections(st, sections: Any) -> None:
+    """Replace the session's extra/simple/pins with a loaded profile's sections.
+
+    Unlike the start-up restore (``apply``, which fills a fresh session), a
+    profile load is a whole-session snapshot: a section the file does not
+    carry is cleared, not left holding the previous profile's values, and a
+    section it does carry replaces rather than merges. Malformed contents
+    are filtered by the same readers the browser copy uses (the extra
+    allow-list, the check-up normalizer, the pin reader), so a damaged
+    section clears to empty/defaults instead of crashing or going stale.
+    """
+    data = sections if isinstance(sections, dict) else {}
+    state = st.session_state
+    # Extras: drop every allow-listed key (and its pending copy, which
+    # reapply_view would otherwise resurrect), then fill from the file.
+    for key in [k for k in list(state.keys()) if _is_extra_key(k)]:
+        state.pop(key, None)
+    pending = state.get(PENDING_KEY)
+    if isinstance(pending, dict):
+        for key in [k for k in list(pending) if _is_extra_key(k)]:
+            pending.pop(key, None)
+    _apply_extras(st, data, "profile")
+    # Check-up answers: replace, or clear back to the defaults a fresh
+    # session opens on. Either way the widgets reseed on their next draw.
+    if isinstance(data.get("simple"), dict):
+        _apply_simple(st, data, "profile")
+    else:
+        state.pop("simple_inputs", None)
+    state["_simple_inputs_synced"] = None
+    state.pop("_simple_inputs_drawn", None)
+    # Pins: replace even when the file's list is empty or all malformed.
+    state["pinned_scenarios"] = {}
+    _apply_pins(st, data, "profile")
 
 
 def _apply_view(st, data: dict, source: str) -> None:

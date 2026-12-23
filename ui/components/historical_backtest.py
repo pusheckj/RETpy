@@ -2,7 +2,7 @@
 
 Replays the plan through real market history (``sim_runner.plan_historical_backtest``
 -> ``run_detailed_simulation(historical_start_year=Y)``): retiring at the target
-age in each start year whose whole plan fits in the 1926-2024 data. Shows how
+age in each start year whose whole plan fits in the 1926-2025 data. Shows how
 many start years last to the end next to the Monte Carlo answer, the hardest
 periods (found from the results), and a year grid by decade. Button-gated.
 """

@@ -83,7 +83,7 @@ print(result["earliest_retirement_age"], result["primary_result"]["success_rate"
 A polished Streamlit UI ships with the package: a welcome screen (Money check-up or Retirement planner), a short guided setup, a linear sidebar of input sections (About you, Family, Income, Taxes, House, Expenses, Debts, Accounts, Investments, Retirement, Assumptions), and a results page that updates as you edit. It includes Plotly charts for Monte Carlo fan projections, success-by-age curves, allocation glide paths and tax flow, a **Freedom milestones** section (net worth rungs, Coast FIRE and FIRE in places you can edit, and other markers of freedom, each with a *Confirm with simulation* button), a **Debt payoff** section (debt-free date, avalanche vs snowball, a pay-more what-if and plain-language *Things to know*), plus a What-if section for scenario comparisons.
 
 ```bash
-pip install -r ui/requirements-ui.txt
+pip install -r ui/requirements.txt
 bash ui/run.sh          # macOS/Linux
 ui\run.bat              # Windows (or: streamlit run ui/app.py, on any OS)
 ```
@@ -149,6 +149,7 @@ At minimum, users typically edit:
 
 - W-2 compensation projections by age
 - Social Security benefit estimation with claiming-age multipliers (62-70)
+- Pension income per person: amount, start age, COLA, taxable share (survivor share recorded, not yet applied)
 - Spousal benefit coordination
 - Required Minimum Distributions under SECURE 2.0 (age 73/75 phase-in)
 - Optional Roth conversion ladder during low-income early retirement
@@ -182,11 +183,11 @@ At minimum, users typically edit:
 
 Transparency matters. The following are deliberately out of scope:
 
-- City and county income taxes, and tax credits other than the child tax credit (modeled in working years only)
+- City and county income taxes, and tax credits other than the child tax credit
 - Federal estate tax and gift tax planning
 - Self-employment tax, SEP-IRA, or Solo 401(k) mechanics
 - Annuity products (immediate, deferred, QLAC)
-- Pension income and survivor-benefit elections
+- Pension survivor step-downs and benefit elections (pension income itself is modeled: amount, start age, COLA, taxable share)
 - Rental real estate income, depreciation, and 1031 exchanges
 - Qualified Charitable Distributions (QCDs) from IRAs
 - Specific healthcare plan shopping (bronze vs. silver vs. gold)

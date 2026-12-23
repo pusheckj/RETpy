@@ -185,3 +185,69 @@ def test_zero_extra_is_byte_identical_to_pre_feature():
     finally:
         cfg.EXTRA_MORTGAGE_PAYMENT_ANNUAL = saved
     assert a == b
+
+
+# --------------------------------------------------------------------------
+# (5) stamp guard: a sweep from an earlier run must not render beside new
+# main results (item 14: the result was stored unstamped)
+# --------------------------------------------------------------------------
+
+class _FakeSt:
+    def __init__(self, state):
+        self.session_state = state
+        self.captions, self.infos, self.tables, self.charts = [], [], [], []
+
+    def caption(self, text, **k):
+        self.captions.append(text)
+
+    def info(self, text, **k):
+        self.infos.append(text)
+
+    def success(self, text, **k):
+        self.infos.append(text)
+
+    def dataframe(self, df, **k):
+        self.tables.append(df)
+
+    def plotly_chart(self, fig, **k):
+        self.charts.append(fig)
+
+
+def _sweep(stamp_marker):
+    res = {"curve": [
+        {"extra": 0.0, "success_rate": 0.80, "delta_success": 0.0,
+         "payoff_age": 70, "years_saved": 0, "total_interest": 100_000},
+        {"extra": 12_000.0, "success_rate": 0.81, "delta_success": 0.01,
+         "payoff_age": 65, "years_saved": 5, "total_interest": 80_000},
+    ], "noise_floor_pp": 1.5, "n_simulations": 2000, "helps_significantly": False}
+    if stamp_marker is not None:
+        res["_inputs_hash"] = stamp_marker
+    return res
+
+
+def test_mortgage_tab_placeholder_on_stamp_mismatch_or_unstamped():
+    from components import mortgage_paydown_tab as tab
+    for res in (_sweep(111), _sweep(None)):        # stale stamp, and unstamped
+        st = _FakeSt({tab.STATE_KEY: res, "last_run_inputs_hash": 222})
+        tab.render(st)
+        assert st.captions and not st.infos and not st.tables and not st.charts
+
+
+def test_mortgage_tab_renders_when_stamp_matches_last_run():
+    from components import mortgage_paydown_tab as tab
+    st = _FakeSt({tab.STATE_KEY: _sweep(222), "last_run_inputs_hash": 222})
+    tab.render(st)
+    assert st.infos and st.tables and st.charts
+
+
+def test_app_stamps_mortgage_result_and_snapshots_last_run():
+    # Wiring pins (app.py itself needs a live Streamlit session to import).
+    import pathlib
+    app = pathlib.Path(_ROOT, "ui", "app.py").read_text()
+    assert 'keep("mortgage_paydown_result", True)' in app
+    assert "st.session_state.last_run_overrides = copy.deepcopy(overrides)" in app
+    # Cleared wherever the hash is cleared in app.py (validation + failure).
+    assert app.count("st.session_state.last_run_overrides = None") == 2
+    for rel in ("ui/components/cache_panel.py", "ui/components/profile_picker.py"):
+        src = pathlib.Path(_ROOT, rel).read_text()
+        assert '"last_run_inputs_hash", "last_run_overrides"' in src, rel

@@ -26,8 +26,7 @@ Type `cd ` (with a space after it), then drag the unzipped folder from your Desk
 ### Step 5 — Install the app's ingredients (one-time)
 Copy and paste each line below, pressing Enter after each, and wait for it to finish before the next:
 ```
-pip install -r requirements.txt
-pip install -r ui\requirements-ui.txt
+pip install -r ui\requirements.txt
 ```
 
 ### Step 6 — Run it
@@ -57,8 +56,7 @@ Type `cd ` (with a space), drag the unzipped folder into the Terminal window, an
 
 ### Step 5 — Install the app's ingredients (one-time)
 ```
-pip3 install -r requirements.txt
-pip3 install -r ui/requirements-ui.txt
+pip3 install -r ui/requirements.txt
 ```
 
 ### Step 6 — Run it
