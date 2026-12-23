@@ -1440,7 +1440,7 @@ RETURN_SCENARIOS = {
     },
     'historical': {
         'name': 'Historical Average',
-        'description': 'Based on 1926-2024 actual market data',
+        'description': 'Based on 1926-2025 actual market data',
         'stock_return': 0.087,  # 8.7% real (historical mean)
         'bond_return': 0.031,   # 3.1% real (historical mean)
         'stock_volatility': 0.20,
@@ -1521,7 +1521,7 @@ def geometric_portfolio_return(stock_alloc: float, stock_return: float, bond_ret
 
 
 # Expected returns (real, after inflation).
-# Using HISTORICAL averages (1926-2024): Stocks 8.7%, Bonds 3.1%.
+# Using HISTORICAL averages (1926-2025): Stocks 8.7%, Bonds 3.1%.
 # These are ARITHMETIC means. The simulation draws arithmetic returns around
 # them and compounds them, which produces the volatility drag on its own
 # (median growth ~= mean - variance/2). See geometric_portfolio_return.
@@ -1529,7 +1529,7 @@ EXPECTED_STOCK_RETURN = 0.087  # 8.7% real (historical arithmetic mean)
 EXPECTED_BOND_RETURN = 0.031   # 3.1% real (historical arithmetic mean)
 
 # Volatility (standard deviation of annual returns).
-# Historical (1926-2024): Stocks ~20%, Bonds ~8.7%. These defaults match the
+# Historical (1926-2025): Stocks ~20%, Bonds ~8.7%. These defaults match the
 # ACTIVE_RETURN_SCENARIO ('historical') entry above, as the expected returns
 # already did: the planner copies the active scenario into these globals, but
 # direct engine/API runs read them as-is, and they used to disagree (19%/8%),
@@ -1771,6 +1771,103 @@ def ss_payable_factor(your_age: int) -> float:
     if frac is None or year < globals().get("SS_PAYABLE_FROM_YEAR", 2033):
         return 1.0
     return max(0.0, min(1.0, float(frac)))
+
+# -----------------------------------------------------------------------------
+# PENSIONS
+# -----------------------------------------------------------------------------
+# A defined-benefit pension (or annuity-like monthly payment) for each person.
+# The monthly amount is in TODAY'S dollars at the start age: enter what the
+# first check would buy today. From the start age it grows at its own COLA;
+# in this all-real frame that is a real growth of (1 + COLA) / (1 + general
+# inflation) - 1 a year, so a pension with no COLA (0) shrinks in today's
+# dollars and one whose COLA matches inflation stays flat. Payments start at
+# the owner's own start age whether or not they still work, and are not
+# reduced by the Social Security earnings test.
+#
+# YOUR_PENSION_TAXABLE_PCT is the share taxed as ordinary income (1.0 = all of
+# it, the usual case for an employer pension; less when part is a tax-free
+# return of your own after-tax contributions). The untaxed share is cash that
+# is not income: it does not enter AGI/MAGI. The taxed share is ordinary
+# income on the recipient's return, so it counts for federal/state tax (with
+# the state's retirement-income exclusion), the Social Security provisional-
+# income formula, ACA MAGI and the IRMAA two-year lookback. No FICA.
+#
+# YOUR_PENSION_SURVIVOR_PCT is the share that continues to the surviving
+# partner after the owner's death. LIMITATION, the same as Social Security
+# survivor benefits: the engine has no mortality model and assumes both
+# people live to the end of the plan, so the survivor share is recorded and
+# pension_by_person applies it when told an owner has died, but no simulated
+# year currently triggers it. Defaults are $0, so plans without a pension
+# project exactly as before.
+
+YOUR_PENSION_MONTHLY = 0            # Your pension at its start age, today's $
+YOUR_PENSION_START_AGE = 65         # Your age when payments start
+YOUR_PENSION_COLA_PCT = 0.0         # Yearly COLA as a fraction (0.02 = 2%/yr)
+YOUR_PENSION_SURVIVOR_PCT = 0.5     # Share continuing to a surviving partner
+YOUR_PENSION_TAXABLE_PCT = 1.0      # Share taxed as ordinary income
+
+PARTNER_PENSION_MONTHLY = 0
+PARTNER_PENSION_START_AGE = 65
+PARTNER_PENSION_COLA_PCT = 0.0
+PARTNER_PENSION_SURVIVOR_PCT = 0.5
+PARTNER_PENSION_TAXABLE_PCT = 1.0
+
+
+def _pension_for_owner(prefix: str, owner_age: float) -> dict:
+    """One person's pension this year (today's dollars): gross and taxable."""
+    monthly = max(0.0, float(globals().get(prefix + "_PENSION_MONTHLY", 0) or 0))
+    start_age = float(globals().get(prefix + "_PENSION_START_AGE", 65) or 65)
+    if monthly <= 0 or owner_age < start_age:
+        return {"gross": 0.0, "taxable": 0.0}
+    cola = float(globals().get(prefix + "_PENSION_COLA_PCT", 0.0) or 0.0)
+    cola = max(-0.05, min(0.20, cola))
+    inflation = float(INFLATION_RATES.get("general", 0.0) or 0.0)
+    real_factor = ((1.0 + cola) / (1.0 + inflation)) ** (owner_age - start_age)
+    gross = monthly * 12.0 * real_factor
+    taxable_pct = float(globals().get(prefix + "_PENSION_TAXABLE_PCT", 1.0))
+    taxable_pct = max(0.0, min(1.0, taxable_pct))
+    return {"gross": gross, "taxable": gross * taxable_pct}
+
+
+def pension_by_person(your_age: int, you_alive: bool = True,
+                      partner_alive: bool = True) -> dict:
+    """Each person's pension this year, in today's dollars:
+    ``{"you": {"gross", "taxable"}, "partner": {...}}``.
+
+    ``gross`` is the cash received; ``taxable`` is the ordinary-income part.
+    A dead owner's pension continues at their survivor share to the surviving
+    partner (credited to the survivor, whose return it lands on); with no
+    surviving partner it stops. The engine passes both alive (no mortality
+    model -- see the PENSIONS note above), so in simulation each person simply
+    receives their own pension from their own start age.
+    """
+    out = {"you": {"gross": 0.0, "taxable": 0.0},
+           "partner": {"gross": 0.0, "taxable": 0.0}}
+    partner_age = your_age - (YOUR_AGE - PARTNER_AGE)
+    owners = [("you", "YOUR", your_age, you_alive, partner_alive),
+              ("partner", "PARTNER", partner_age, partner_alive, you_alive)]
+    for person, prefix, owner_age, alive, spouse_alive in owners:
+        if person == "partner" and not has_partner():
+            continue
+        pension = _pension_for_owner(prefix, owner_age)
+        if pension["gross"] <= 0:
+            continue
+        if alive:
+            recipient, share = person, 1.0
+        elif spouse_alive and has_partner():
+            recipient = "partner" if person == "you" else "you"
+            share = float(globals().get(prefix + "_PENSION_SURVIVOR_PCT", 0.5))
+            share = max(0.0, min(1.0, share))
+        else:
+            continue
+        out[recipient]["gross"] += pension["gross"] * share
+        out[recipient]["taxable"] += pension["taxable"] * share
+    return out
+
+
+def calculate_pension(your_age: int) -> float:
+    """Household pension cash this year (today's dollars, gross)."""
+    return sum(p["gross"] for p in pension_by_person(your_age).values())
 
 # -----------------------------------------------------------------------------
 # SOCIAL SECURITY TAXATION
@@ -2418,8 +2515,10 @@ def state_retirement_exclusion(rules: dict, age) -> float:
 # (joint) -- thresholds that are NOT indexed, so they decay in this real frame like
 # the other frozen-nominal thresholds. The credit amounts are indexed, hence flat
 # in real terms. Applied on the return you file (an unmarried couple's children
-# go on yours). Modeled in working years only: retirement-year taxes are computed
-# on withdrawals without credits. Set MODEL_CHILD_TAX_CREDIT False to leave it out.
+# go on yours). Working years claim it in working_year_taxes; a retirement year
+# with no working-year claim applies the nonrefundable part against tax on
+# withdrawals/conversions/gains (the refundable part needs earned income).
+# Set MODEL_CHILD_TAX_CREDIT False to leave it out.
 MODEL_CHILD_TAX_CREDIT = True
 CHILD_TAX_CREDIT_PER_CHILD = 2_200
 CHILD_TAX_CREDIT_REFUNDABLE_MAX = 1_700
@@ -2472,7 +2571,8 @@ def working_year_taxes(your_wages: float = 0.0, partner_wages: float = 0.0, *,
                        your_age=None, partner_age=None, status=None,
                        partner=None, state=None, flat_rate=None,
                        years_from_start: float = 0.0, children_under_17=None,
-                       your_deduction: float = 0.0) -> dict:
+                       your_deduction: float = 0.0,
+                       your_pension: float = 0.0, partner_pension: float = 0.0) -> dict:
     """Income and payroll taxes on a working year's pay, and the take-home.
 
     The single source of the working-year tax: simulate_accumulation_year (via
@@ -2489,6 +2589,11 @@ def working_year_taxes(your_wages: float = 0.0, partner_wages: float = 0.0, *,
     and not paid from take-home: federally it is not income and not FICA wages, but
     a state that taxes HSA contributions (rules["hsa_taxed"], California) taxes it
     as it taxes your own.
+
+    ``your_pension`` / ``partner_pension`` are the TAXABLE part of each
+    person's pension: ordinary income without FICA, with the state's
+    retirement-income exclusion applied to it (by that person's age). The
+    untaxed part of a pension is not income and is not passed here.
 
     ``your_deduction`` is an above-the-line deduction on your return (the
     student loan interest deduction): it lowers your AGI, federal and state
@@ -2519,18 +2624,22 @@ def working_year_taxes(your_wages: float = 0.0, partner_wages: float = 0.0, *,
         partner_age = PARTNER_AGE
     two = files_two_returns(status, partner)
 
-    def _person(wages, other, k401, hsa, age, hsa_employer=0.0):
+    def _person(wages, other, k401, hsa, age, hsa_employer=0.0, pension=0.0):
         wages = max(0.0, float(wages or 0.0))
         other = max(0.0, float(other or 0.0))
+        pension = max(0.0, float(pension or 0.0))
         k401 = min(max(0.0, float(k401 or 0.0)), wages)
         hsa = min(max(0.0, float(hsa or 0.0)), wages - k401)
         return {"wages": wages, "other": other, "k401": k401, "hsa": hsa, "age": age,
+                "pension": pension,
                 "hsa_employer": max(0.0, float(hsa_employer or 0.0)),
-                "agi": wages - k401 - hsa + other,
+                "agi": wages - k401 - hsa + other + pension,
                 "federal": 0.0, "state": 0.0, "state_payroll": 0.0, "fica": 0.0}
 
-    you = _person(your_wages, your_other, your_401k, your_hsa, your_age, your_hsa_employer)
-    them = _person(partner_wages, partner_other, partner_401k, partner_hsa, partner_age)
+    you = _person(your_wages, your_other, your_401k, your_hsa, your_age, your_hsa_employer,
+                  pension=your_pension)
+    them = _person(partner_wages, partner_other, partner_401k, partner_hsa, partner_age,
+                   pension=partner_pension)
     adj = min(max(0.0, float(your_deduction or 0.0)), max(0.0, you["agi"]))
     you["agi"] -= adj
     you["adj"] = adj
@@ -2555,7 +2664,9 @@ def working_year_taxes(your_wages: float = 0.0, partner_wages: float = 0.0, *,
                                         ret_status, years_from_start)
         # State income tax
         rules = state_tax_rules(state, ret_status, people=len(ages), flat_rate=flat_rate)
-        state_income = {id(p): (p["wages"] + p["other"]
+        state_income = {id(p): (p["wages"] + p["other"] + p["pension"]
+                                - min(p["pension"],
+                                      state_retirement_exclusion(rules, p["age"]))
                                 - (0.0 if rules["pretax_401k_taxed"] else p["k401"])
                                 - (0.0 if rules["hsa_taxed"] else p["hsa"])
                                 + (p["hsa_employer"] if rules["hsa_taxed"] else 0.0)
@@ -2587,9 +2698,10 @@ def working_year_taxes(your_wages: float = 0.0, partner_wages: float = 0.0, *,
     for key, p in (("you", you), ("partner", them)):
         state_total = p["state"] + p["state_payroll"]
         total = p["federal"] + state_total + p["fica"]
-        gross = p["wages"] + p["other"]
+        gross = p["wages"] + p["other"] + p["pension"]
         out[key] = {
             "gross": gross, "wages": p["wages"], "other": p["other"],
+            "pension": p["pension"],
             "deferrals": p["k401"] + p["hsa"], "agi": p["agi"],
             "federal": p["federal"], "state": state_total,
             "state_payroll": p["state_payroll"], "fica": p["fica"], "total": total,
@@ -3667,7 +3779,8 @@ HISTORICAL_RETURNS = {
     2021: 0.287,
     2022: -0.182,  # Bear market
     2023: 0.262,
-    2024: 0.250,   # Estimated
+    2024: 0.249,
+    2025: 0.177,
 }
 
 # Pre-defined stress test sequences.

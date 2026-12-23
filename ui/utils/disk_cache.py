@@ -32,9 +32,11 @@ from __future__ import annotations
 
 import datetime
 import hashlib
+import json
 import logging
+import math
 import os
-import pickle
+import sys
 import tempfile
 from typing import Any, Callable, Optional
 
@@ -42,10 +44,11 @@ logger = logging.getLogger("retirement_ui.disk_cache")
 
 # Bump to invalidate every entry after changing the stored payload SHAPE
 # (as opposed to the engine maths, which the source fingerprint already covers).
-_FORMAT_VERSION = "v3"   # v2: primary_result gained p25/p75_final, n_simulations, sample_successes; spending over all runs
+_FORMAT_VERSION = "v4"   # v2: primary_result gained p25/p75_final, n_simulations, sample_successes; spending over all runs
                          # v3: withdrawals/income/taxes by year are per-age medians across runs (+ withdrawals_basis)
+                         # v4: JSON payloads (no pickle) in the per-user cache dir, not the project tree
 
-_DIR_NAME = ".sim_cache"
+_CACHE_ENV = "RETIREMENT_SIM_CACHE_DIR"
 _MAX_FILES = 400          # generous; entries are small and pruned oldest-first
 
 _engine_fp_cache: Optional[str] = None
@@ -57,7 +60,79 @@ def _project_root() -> str:
 
 
 def cache_dir() -> str:
-    return os.path.join(_project_root(), _DIR_NAME)
+    """Per-user cache directory, OUTSIDE the project tree.
+
+    The cache holds derived numbers from the user's own inputs; keeping it in
+    the checkout meant it could be committed, zipped up with the app, or read
+    by anything with repo access -- and loading it meant unpickling a file
+    from a shared folder. ``RETIREMENT_SIM_CACHE_DIR`` overrides the location
+    (tests, containers); otherwise the platform cache dir is used.
+    """
+    override = os.environ.get(_CACHE_ENV, "").strip()
+    if override:
+        return os.path.abspath(os.path.expanduser(override))
+    if sys.platform == "win32":
+        base = os.environ.get("LOCALAPPDATA") or os.path.expanduser("~\\AppData\\Local")
+        return os.path.join(base, "retirement-sim", "Cache", "sim_cache")
+    if sys.platform == "darwin":
+        return os.path.expanduser("~/Library/Caches/retirement-sim/sim_cache")
+    base = os.environ.get("XDG_CACHE_HOME", "").strip() or os.path.expanduser("~/.cache")
+    return os.path.join(base, "retirement-sim", "sim_cache")
+
+
+# --- JSON payload codec -----------------------------------------------------
+# Results are plain data (dicts/lists/numbers/strings) plus tuples, int-keyed
+# dicts and numpy scalars. Those three get explicit tags so a round trip is
+# faithful; anything else raises and store() degrades to "recompute" instead
+# of falling back to pickle. Loading never executes code.
+
+def _encode(value: Any) -> Any:
+    if value is None or isinstance(value, (bool, str)):
+        return value
+    if isinstance(value, int):
+        return value
+    if isinstance(value, float):
+        if math.isnan(value):
+            return {"__float__": "nan"}
+        if math.isinf(value):
+            return {"__float__": "inf" if value > 0 else "-inf"}
+        return value
+    if isinstance(value, tuple):
+        return {"__tuple__": [_encode(v) for v in value]}
+    if isinstance(value, (set, frozenset)):
+        return {"__set__": [_encode(v) for v in sorted(value, key=repr)]}
+    if isinstance(value, list):
+        return [_encode(v) for v in value]
+    if isinstance(value, dict):
+        if all(isinstance(k, str) and not k.startswith("__") for k in value):
+            return {k: _encode(v) for k, v in value.items()}
+        return {"__dict__": [[_encode(k), _encode(v)] for k, v in value.items()]}
+    # numpy scalars/arrays without importing numpy here.
+    item = getattr(value, "item", None)
+    if callable(item) and type(value).__module__.startswith("numpy"):
+        return _encode(item())
+    tolist = getattr(value, "tolist", None)
+    if callable(tolist) and type(value).__module__.startswith("numpy"):
+        return {"__array__": _encode(tolist())}
+    raise TypeError(f"disk_cache cannot store {type(value).__name__} as JSON")
+
+
+def _decode(value: Any) -> Any:
+    if isinstance(value, list):
+        return [_decode(v) for v in value]
+    if isinstance(value, dict):
+        if set(value) == {"__tuple__"}:
+            return tuple(_decode(v) for v in value["__tuple__"])
+        if set(value) == {"__set__"}:
+            return {_decode(v) for v in value["__set__"]}
+        if set(value) == {"__dict__"}:
+            return {_decode(k): _decode(v) for k, v in value["__dict__"]}
+        if set(value) == {"__array__"}:
+            return _decode(value["__array__"])
+        if set(value) == {"__float__"}:
+            return float(value["__float__"])
+        return {k: _decode(v) for k, v in value.items()}
+    return value
 
 
 def engine_fingerprint() -> str:
@@ -114,14 +189,14 @@ def stable_key(*parts: Any) -> str:
 
 
 def _path_for(key: str) -> str:
-    return os.path.join(cache_dir(), f"{key}.pkl")
+    return os.path.join(cache_dir(), f"{key}.json")
 
 
 def load(key: str) -> Any:
     """Return the cached value, or None on any miss/corruption."""
     try:
-        with open(_path_for(key), "rb") as fh:
-            return pickle.load(fh)
+        with open(_path_for(key), encoding="utf-8") as fh:
+            return _decode(json.load(fh))
     except FileNotFoundError:
         return None
     except Exception as exc:
@@ -139,11 +214,11 @@ def store(key: str, value: Any) -> None:
         d = cache_dir()
         os.makedirs(d, exist_ok=True)
         # Write to a temp file in the same dir then rename, so a crash or a
-        # second process can never observe a half-written pickle.
+        # second process can never observe a half-written entry.
         fd, tmp = tempfile.mkstemp(dir=d, suffix=".tmp")
         try:
-            with os.fdopen(fd, "wb") as fh:
-                pickle.dump(value, fh, protocol=pickle.HIGHEST_PROTOCOL)
+            with os.fdopen(fd, "w", encoding="utf-8") as fh:
+                json.dump(_encode(value), fh, separators=(",", ":"))
             os.replace(tmp, _path_for(key))
         except Exception:
             try:
@@ -160,7 +235,7 @@ def _prune(d: str) -> None:
     """Keep the directory bounded, dropping least-recently-modified first."""
     try:
         entries = [(os.path.getmtime(os.path.join(d, f)), f)
-                   for f in os.listdir(d) if f.endswith(".pkl")]
+                   for f in os.listdir(d) if f.endswith((".json", ".pkl"))]
         if len(entries) <= _MAX_FILES:
             return
         for _mtime, name in sorted(entries)[: len(entries) - _MAX_FILES]:
@@ -188,7 +263,7 @@ def clear() -> None:
     d = cache_dir()
     try:
         for f in os.listdir(d):
-            if f.endswith((".pkl", ".tmp")):
+            if f.endswith((".json", ".pkl", ".tmp")):
                 try:
                     os.remove(os.path.join(d, f))
                 except Exception:
@@ -202,7 +277,7 @@ def clear() -> None:
 def stats() -> dict:
     d = cache_dir()
     try:
-        files = [f for f in os.listdir(d) if f.endswith(".pkl")]
+        files = [f for f in os.listdir(d) if f.endswith((".json", ".pkl"))]
         size = sum(os.path.getsize(os.path.join(d, f)) for f in files)
         return {"dir": d, "entries": len(files), "bytes": size,
                 "engine": engine_fingerprint()}

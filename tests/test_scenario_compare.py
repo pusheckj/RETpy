@@ -39,6 +39,7 @@ class _FakeSt:
         self._clicked_buttons = set(clicked_buttons or [])
         self._selectbox_values = selectbox_values or {}
         self.markdown_calls = []
+        self.submit_kwargs = []
         self.caption_calls = []
         self.dataframe_calls = []
 
@@ -62,6 +63,7 @@ class _FakeSt:
         return self._pin_name
 
     def form_submit_button(self, *a, **k):
+        self.submit_kwargs.append(k)
         return self._submit_pin
 
     def button(self, label, key=None, **k):
@@ -114,16 +116,31 @@ def test_diff_treats_one_sided_key_as_vs_default():
 # ---------------------------------------------------------------------------
 
 def test_pin_action_stores_summary_and_overrides():
+    # The pin saves the last run's snapshot, not live edits made since the run.
     st = _FakeSt(submit_pin=True, pin_name="Baseline")
-    st.session_state["user_overrides"] = {"YOUR_AGE": 30, "TARGET_RETIREMENT_AGE": 50}
+    st.session_state["user_overrides"] = {"YOUR_AGE": 31, "TARGET_RETIREMENT_AGE": 51}
+    snapshot = {"YOUR_AGE": 30, "TARGET_RETIREMENT_AGE": 50, "DEBTS": [{"balance": 100}]}
+    st.session_state["last_run_overrides"] = snapshot
     scenario_compare.render(st, results=_results())
 
     pinned = st.session_state["pinned_scenarios"]
     assert "Baseline" in pinned
     entry = pinned["Baseline"]
-    assert entry["overrides"] == {"YOUR_AGE": 30, "TARGET_RETIREMENT_AGE": 50}
+    assert entry["overrides"] == snapshot
     assert entry["summary"]["earliest_retirement_age"] == 45
     assert entry["summary"]["success_rate"] == 0.85
+    assert st.submit_kwargs[0].get("disabled") is False
+    # Deep copy: mutating the snapshot afterwards must not rewrite the pin.
+    snapshot["DEBTS"][0]["balance"] = 999
+    assert entry["overrides"]["DEBTS"][0]["balance"] == 100
+
+
+def test_pin_disabled_without_last_run_snapshot():
+    st = _FakeSt(submit_pin=True, pin_name="Baseline")
+    st.session_state["user_overrides"] = {"YOUR_AGE": 30}
+    scenario_compare.render(st, results=_results())
+    assert st.submit_kwargs[0].get("disabled") is True
+    assert st.session_state["pinned_scenarios"] == {}
 
 
 def test_render_reads_legacy_flat_shape_without_crashing():

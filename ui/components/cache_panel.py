@@ -56,7 +56,7 @@ def render(st) -> None:
             # _autorun_all fires again on the next script run.
             for k in ("results", "whatif_results", "fi_result", "swr_result",
                       "sensitivity_results", "break_even_result",
-                      "stress_preset_results", "last_run_inputs_hash",
+                      "stress_preset_results", "last_run_inputs_hash", "last_run_overrides",
                       "_autorun_done"):
                 st.session_state.pop(k, None)
             st.success("Cache cleared. Recomputing now.")

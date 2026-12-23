@@ -39,6 +39,16 @@ os.environ.setdefault("RETIREMENT_SIM_BG_EXTRAS", "0")
 # returns exactly what a recompute would.
 os.environ.setdefault("RETIREMENT_SIM_DISK_CACHE", "0")
 
+# Tests never read the owner's real "My situation" profile either: most
+# AppTests import profile_picker, which loads it if present, so on the
+# owner's machine results (and failures) would depend on private data a
+# clean checkout does not have. Point the loader at a missing file for the
+# whole suite; tests that exercise the loader set their own path.
+os.environ.setdefault("RETIREMENT_SIM_PROFILE",
+                      "/nonexistent/retirement-sim-test-profile.json")
+# Same for the spending dashboard's owner data folder.
+os.environ.setdefault("SPENDING_DATA_DIR", "/nonexistent/retirement-sim-test-spending")
+
 
 @pytest.fixture(autouse=True)
 def _isolate_shared_state():
@@ -155,6 +165,17 @@ def _in_actions() -> bool:
     return os.environ.get("GITHUB_ACTIONS") == "true"
 
 
+def pytest_collectreport(report) -> None:
+    # Fresh-machine failures (a missing dependency, a syntax/import error in
+    # a test module) happen at collection, before any test runs, so
+    # runtest_logreport never sees them and a red run named no culprit.
+    if not _in_actions():
+        return
+    if report.failed:
+        text = str(report.longrepr) if report.longrepr else ""
+        _CI_FAILURES.append((f"collection: {report.nodeid}", text[-1500:]))
+
+
 def pytest_runtest_logreport(report) -> None:
     if not _in_actions():
         return
@@ -179,6 +200,11 @@ def _annotation(level: str, title: str, body: str) -> None:
 def pytest_sessionfinish(session, exitstatus) -> None:
     if not _in_actions():
         return
+    if exitstatus not in (0, None) and not _CI_FAILURES:
+        # Usage/internal/no-tests-collected exits produce no per-test report;
+        # still name the failure instead of a silent red run.
+        _CI_FAILURES.append((f"pytest exit status {exitstatus}",
+                             "No per-test failure was reported; see the job log."))
     if _CI_FAILURES:
         blocks = [f"FAILED {nodeid}\n{text}" for nodeid, text in _CI_FAILURES]
         chunks, chunk = [], ""

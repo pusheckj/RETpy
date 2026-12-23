@@ -12,7 +12,7 @@ echo "======================================================================"
 if ! python3 -c "import streamlit" >/dev/null 2>&1; then
     echo ""
     echo "Streamlit is not installed. Install with:"
-    echo "    pip install -r ui/requirements-ui.txt"
+    echo "    pip install -r ui/requirements.txt"
     echo ""
     exit 1
 fi

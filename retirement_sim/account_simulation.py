@@ -82,7 +82,7 @@ CAPITAL_LOSS_DEDUCTION_LIMIT = 3_000.0
 MINIMUM_PORTFOLIO_VALUE = 100.0
 
 # Maximum/minimum reasonable annual returns (based on historical extremes)
-# Historical (1926-2024): Worst stock year -38.5% (1931), Best +57.6% (1933)
+# Historical (1926-2025): Worst stock year -38.5% (1931), Best +57.6% (1933)
 # We use slightly wider bounds to allow for tail events, but not impossible scenarios
 MAX_ANNUAL_RETURN = 0.60   # 60% max gain (historical max was 57.6%)
 MIN_ANNUAL_RETURN = -0.45  # 45% max loss (historical max was -38.5%)
@@ -278,6 +278,114 @@ def update_inflation_factors(inflation_factors: Dict[str, float]) -> None:
         inflation_factors[category] *= (1 + actual_rate)
 
 
+# ---------------------------------------------------------------------------
+# Moment-matched clamped-normal portfolio draw
+# ---------------------------------------------------------------------------
+# Clamping a normal draw to [MIN_BLENDED_RETURN, MAX_BLENDED_RETURN] moves its
+# mean and shrinks its variance, so the returns actually simulated did not
+# have the configured mean/volatility the labels promise (at 100% stocks,
+# mean 8.6%/vol 20% became about 8.4%/18.9%). Instead the underlying normal's
+# (m, s) are solved so the CLAMPED draw has exactly the configured portfolio
+# mean and variance. The same two standard normals are consumed, in the same
+# order, and combined into the portfolio shock the same way, so common random
+# numbers across allocations/scenarios are preserved; only the mapping from
+# shock to return changes, slightly widening the pre-clamp draw.
+
+def _phi(x: float) -> float:
+    return 0.5 * (1.0 + math.erf(x / math.sqrt(2.0)))
+
+
+def _pdf(x: float) -> float:
+    return math.exp(-0.5 * x * x) / math.sqrt(2.0 * math.pi)
+
+
+def _clamped_moments(m: float, s: float) -> Tuple[float, float]:
+    """(mean, variance) of clamp(N(m, s), lo, hi)."""
+    lo, hi = MIN_BLENDED_RETURN, MAX_BLENDED_RETURN
+    if s <= 0:
+        v = clamp_return(m)
+        return v, 0.0
+    a, b = (lo - m) / s, (hi - m) / s
+    pa, pb = _phi(a), _phi(b)
+    mean = lo * pa + hi * (1.0 - pb) + m * (pb - pa) + s * (_pdf(a) - _pdf(b))
+    # E[X^2] for the clamped variable, piece by piece.
+    ex2 = (lo * lo * pa + hi * hi * (1.0 - pb)
+           + (m * m + s * s) * (pb - pa)
+           + s * ((m + lo) * _pdf(a) - (m + hi) * _pdf(b)))
+    return mean, max(0.0, ex2 - mean * mean)
+
+
+_CLAMP_SOLVE_CACHE: Dict[Tuple[float, float], Tuple[float, float]] = {}
+
+
+def _moment_matched_clamp_params(mu: float, sigma: float) -> Tuple[float, float]:
+    """Underlying (m, s) so clamp(N(m, s)) has mean ``mu``, sd ``sigma``.
+
+    Falls back to (mu, sigma) when the target is unreachable inside the clamp
+    (mean outside the bounds, or variance above the two-point maximum), which
+    is the old behavior for those pathological configs.
+    """
+    lo, hi = MIN_BLENDED_RETURN, MAX_BLENDED_RETURN
+    if sigma <= 0 or not lo < mu < hi or sigma * sigma >= (mu - lo) * (hi - mu):
+        return mu, sigma
+    key = (round(mu, 12), round(sigma, 12))
+    hit = _CLAMP_SOLVE_CACHE.get(key)
+    if hit is not None:
+        return hit
+
+    def mean_for(s: float) -> Tuple[float, float]:
+        # Mean is strictly increasing in m; bisect m for this s.
+        m_lo, m_hi = lo - 4 * s - 1.0, hi + 4 * s + 1.0
+        for _ in range(80):
+            m_mid = 0.5 * (m_lo + m_hi)
+            if _clamped_moments(m_mid, s)[0] < mu:
+                m_lo = m_mid
+            else:
+                m_hi = m_mid
+        m = 0.5 * (m_lo + m_hi)
+        return m, _clamped_moments(m, s)[1]
+
+    # Variance at the mean-matched m increases with s; bisect s.
+    s_lo, s_hi = sigma, sigma * 4 + 0.5
+    if mean_for(s_hi)[1] < sigma * sigma:
+        return mu, sigma
+    for _ in range(60):
+        s_mid = 0.5 * (s_lo + s_hi)
+        if mean_for(s_mid)[1] < sigma * sigma:
+            s_lo = s_mid
+        else:
+            s_hi = s_mid
+    s = 0.5 * (s_lo + s_hi)
+    m, _ = mean_for(s)
+    if len(_CLAMP_SOLVE_CACHE) > 512:
+        _CLAMP_SOLVE_CACHE.clear()
+    _CLAMP_SOLVE_CACHE[key] = (m, s)
+    return m, s
+
+
+def _draw_blended_return(stock_alloc: float, bond_alloc: float,
+                         stock_mean: float, bond_mean: float,
+                         stock_vol: float, bond_vol: float,
+                         rho: float) -> float:
+    """One clamped portfolio return whose mean/sd match the configuration.
+
+    Consumes exactly the two standard normals ``generate_correlated_returns``
+    would, combined into the portfolio shock with the same weights.
+    """
+    z1 = np.random.standard_normal()
+    z2 = np.random.standard_normal()
+    mu = stock_alloc * stock_mean + bond_alloc * bond_mean
+    var = (stock_alloc ** 2 * stock_vol ** 2 + bond_alloc ** 2 * bond_vol ** 2
+           + 2 * stock_alloc * bond_alloc * rho * stock_vol * bond_vol)
+    sigma = math.sqrt(max(0.0, var))
+    if sigma <= 0:
+        return clamp_return(mu)
+    shock = (stock_alloc * stock_vol * z1
+             + bond_alloc * bond_vol * (rho * z1 + math.sqrt(max(0.0, 1 - rho ** 2)) * z2))
+    m, s = _moment_matched_clamp_params(mu, sigma)
+    return clamp_return(m + s * (shock / sigma))
+
+
 def generate_correlated_returns() -> Tuple[float, float]:
     """
     Generate correlated stock and bond returns using Cholesky decomposition.
@@ -376,7 +484,7 @@ def historical_replay_years(retirement_age: int, start_year: int) -> List[int]:
 def historical_replay_return(data_year: int, current_age: int, retirement_age: int) -> float:
     """One year's portfolio return in a historical replay.
 
-    Inside the data (1926-2024) the stock and bond sleeves earn that year's
+    Inside the data (1926-2025) the stock and bond sleeves earn that year's
     real returns, less ``cfg.INVESTMENT_FEE_RATE``, at the plan's mix for this
     age. Real data is not clamped. Outside the data the year earns the plan's
     expected MEDIAN (geometric) real return for the same mix, after fees, with
@@ -397,7 +505,10 @@ def historical_replay_return(data_year: int, current_age: int, retirement_age: i
 
 def calculate_blended_return(stock_alloc: float, bond_alloc: float) -> float:
     """
-    One year's blended ARITHMETIC portfolio return, clamped.
+    One year's blended ARITHMETIC portfolio return, clamped to
+    [MIN_BLENDED_RETURN, MAX_BLENDED_RETURN] with the clamp moment-matched:
+    the draw's mean and volatility are the configured portfolio mean and
+    volatility, not the shifted/shrunken moments a plain clamped normal has.
 
     Volatility drag is NOT subtracted here. The config means are arithmetic,
     and compounding arithmetic draws already gives a median growth of about
@@ -413,8 +524,14 @@ def calculate_blended_return(stock_alloc: float, bond_alloc: float) -> float:
         Blended annual return for the portfolio
     """
     _validate_allocation(stock_alloc, bond_alloc)
-    stock_return, bond_return = generate_correlated_returns()
-    return clamp_return(stock_alloc * stock_return + bond_alloc * bond_return)
+    _validate_return_parameters(cfg.EXPECTED_STOCK_RETURN, cfg.EXPECTED_BOND_RETURN,
+                                cfg.STOCK_VOLATILITY, cfg.BOND_VOLATILITY,
+                                cfg.STOCK_BOND_CORRELATION, cfg.INVESTMENT_FEE_RATE)
+    return _draw_blended_return(
+        stock_alloc, bond_alloc,
+        cfg.EXPECTED_STOCK_RETURN - cfg.INVESTMENT_FEE_RATE,
+        cfg.EXPECTED_BOND_RETURN - cfg.INVESTMENT_FEE_RATE,
+        cfg.STOCK_VOLATILITY, cfg.BOND_VOLATILITY, cfg.STOCK_BOND_CORRELATION)
 
 
 def _progressive_tax(brackets: List[Tuple[float, float]], taxable_income: float) -> float:
@@ -985,6 +1102,7 @@ class AccountPortfolio:
         # and simulate_accumulation_year (working years); reset each year.
         self.year_ss_benefits = {"you": 0.0, "partner": 0.0}
         self.year_ss_taxable = {"you": 0.0, "partner": 0.0}
+        self._current_year_pension = 0.0
         # Whether taxable SS has actually been RECOGNIZED into ordinary
         # income this year (the true-up), as opposed to merely quoted
         # provisionally in year_ss_taxable.  Conversion sizing reads it
@@ -1050,6 +1168,7 @@ class AccountPortfolio:
         # "no carve-out — the schedule acts on the whole traditional balance".
         self.sepp_carveout_balance = None
         self.total_sepp_distributions = 0.0
+        self.total_pension_income = 0.0
         # --- Roth ledgers (per owner, IRA and designated Roth kept apart) ---
         # IRS ordering aggregates one owner's Roth IRAs, never spouses and
         # never a Roth IRA with a designated Roth 401(k).  ``roth_conversion_
@@ -1088,6 +1207,13 @@ class AccountPortfolio:
         # True in retirement years when a still-working partner's employer plan
         # covers the household (set each year by simulate_retirement_year).
         self.employer_health_coverage = False
+        # Child tax credit in the portfolio's federal tax: True only in a
+        # retirement year where nobody's working-year tax already claimed it
+        # (set each year by simulate_retirement_year /
+        # simulate_accumulation_year). Working years claim it in
+        # cfg.working_year_taxes, so claiming it here too would double-count.
+        self.child_credit_in_portfolio_tax = False
+        self.children_under_17_count = 0
         # Track for dynamic spending guardrails
         self.initial_retirement_portfolio = 0.0
         self.target_portfolio_inflation_adjusted = 0.0
@@ -1447,6 +1573,7 @@ class AccountPortfolio:
         self.current_your_age = your_age
         self.current_partner_age = your_age - (cfg.YOUR_AGE - cfg.PARTNER_AGE)
         kids = cfg.children_under_17(your_age - cfg.YOUR_AGE)
+        self.children_under_17_count = kids
         state = self.ca_tax_brackets
         if hasattr(state, "seniors"):
             if self.two_returns:
@@ -1533,7 +1660,9 @@ class AccountPortfolio:
         # threshold's real decay), and called twice per event plus inside withdrawal
         # gross-up loops with the same "before" figure, so remember this year's answers.
         age_key = (self.current_your_age, self.capital_loss_carryforward["you"],
-                   self.capital_loss_carryforward["partner"])
+                   self.capital_loss_carryforward["partner"],
+                   self.child_credit_in_portfolio_tax,
+                   self.children_under_17_count)
         memo = self.__dict__.get("_federal_year_memo")
         if memo is None or memo[0] != age_key or len(memo[1]) > 512:
             memo = (age_key, {})
@@ -1559,7 +1688,7 @@ class AccountPortfolio:
         tax = self._federal_model(ret).calculate_tax(ordinary_taxable)
         gains = max(0.0, effective)
         if gains <= 0:
-            return tax, 0.0
+            return self._after_child_credit(tax, magi, ret), 0.0
         status = self.return_status[ret]
         sheltered = max(0.0, deduction - ordinary)        # unused deduction
         taxable_gains = max(0.0, gains - sheltered)
@@ -1572,7 +1701,29 @@ class AccountPortfolio:
             years_from_start=max(0, (self.current_your_age or cfg.YOUR_AGE) - cfg.YOUR_AGE),
             status=status,
         )
-        return tax, niit
+        return self._after_child_credit(tax, magi, ret), niit
+
+    def _after_child_credit(self, tax: float, magi: float, ret: str) -> float:
+        """Federal income tax after the child tax credit, in a retirement
+        year where the credit is claimed here (see
+        ``child_credit_in_portfolio_tax``).
+
+        A child under 17 does not stop qualifying because the parents
+        retired: the nonrefundable credit still offsets tax on withdrawals,
+        conversions and gains, on the primary's return (where the children
+        go, as in working years). The refundable part needs earned income,
+        which this tax calculation does not have -- a still-working
+        partner's year claims the whole credit in working_year_taxes
+        instead, and this stays off there so it is never claimed twice.
+        NIIT is not offset by the credit and is handled separately."""
+        if (not self.child_credit_in_portfolio_tax or ret != "you"
+                or self.children_under_17_count <= 0 or tax <= 0):
+            return tax
+        years = max(0, (self.current_your_age or cfg.YOUR_AGE) - cfg.YOUR_AGE)
+        credit = cfg.child_tax_credit(
+            self.children_under_17_count, tax, magi, earned_income=0.0,
+            status=self.return_status[ret], years_from_start=years)
+        return tax - credit
 
     def _marginal_federal(self, owner: str, ordinary: float = 0.0,
                           gains: float = 0.0) -> Tuple[float, float]:
@@ -2132,6 +2283,50 @@ class AccountPortfolio:
             shortfall = amount - delivered
         return gross, cost, max(0.0, shortfall)
 
+    def _traditional_penalty_free(self, account, your_age: float) -> bool:
+        """Whether a draw from this traditional account escapes the 10%
+        early-withdrawal penalty for its OWNER: owner past 59.5, or the
+        Rule of 55 on their employer 401(k) after separating at 55+. A
+        scheduled SEPP payment never reaches the withdrawal waterfall, so
+        it is not a penalty-free source here."""
+        separation_age = (self.partner_separation_age
+                          if account.owner == "partner" else self.separation_age)
+        return cfg.calculate_early_withdrawal_penalty(
+            1.0, account.account_type.value,
+            self.owner_age(account.owner, your_age),
+            separation_age=separation_age, sepp_covered=False) == 0
+
+    def _withdrawal_plan(self, your_age: float, is_medical: bool):
+        """Owner-aware withdrawal steps: (account_types, treatment, filter).
+
+        ``_withdrawal_order`` splits on the PRIMARY's age alone, which
+        charged avoidable penalties to age-gap couples: past the primary's
+        59.5 it drained a younger partner's penalized traditional account
+        (in dict order) before the primary's penalty-free one, and before
+        59.5 it drained Roth before an older partner's penalty-free
+        traditional money. The plan therefore splits traditional accounts
+        by whether THIS account's owner can draw penalty-free: those come
+        before Roth (the standard post-59.5 order), penalized ones after
+        Roth (the pre-59.5 order). When both owners are on the same side
+        of 59.5 and no Rule of 55 applies, this is exactly the old order.
+        ``filter`` is "free"/"penalized" on the two traditional steps."""
+        trad = [AccountType.TRADITIONAL_401K, AccountType.TRADITIONAL_IRA]
+        roth = [AccountType.ROTH_401K, AccountType.ROTH_IRA]
+        steps = [([AccountType.CASH], "none", None)]
+        if is_medical:
+            steps.append(([AccountType.HSA], "none", None))
+        steps += [
+            ([AccountType.TAXABLE], "ltcg", None),
+            (trad, "income", "free"),
+            (roth, "roth", None),
+            (trad, "income_early", "penalized"),
+        ]
+        if not is_medical:
+            # HSA non-medical last; the handler applies the 20% penalty by
+            # the OWNER's age (until their 65), whatever the primary's age.
+            steps.append(([AccountType.HSA], "hsa_nonmedical", None))
+        return steps
+
     def _withdraw_single_pass(self, amount_needed: float, is_medical: bool = False,
                               your_age: float = 60,
                               allowed_account_types=None) -> Tuple[float, float]:
@@ -2159,10 +2354,14 @@ class AccountPortfolio:
 
         # Withdrawal order - adjusted to avoid early withdrawal penalties when
         # possible, with medical expenses prioritizing the HSA (tax-free for
-        # qualified medical). See _withdrawal_order for the full selection logic.
-        withdrawal_order = _withdrawal_order(your_age, is_medical)
+        # qualified medical). The plan is owner-aware (see _withdrawal_plan):
+        # penalty-free traditional money (owner past 59.5, or Rule of 55)
+        # comes before Roth, and penalized traditional money after it, so an
+        # age-gap couple never pays a penalty one partner's accounts could
+        # have avoided.
+        withdrawal_order = self._withdrawal_plan(your_age, is_medical)
 
-        for account_types, base_treatment in withdrawal_order:
+        for account_types, base_treatment, trad_filter in withdrawal_order:
             if remaining <= 0:
                 break
             if allowed_account_types is not None:
@@ -2171,7 +2370,7 @@ class AccountPortfolio:
                 if not account_types:
                     continue
             candidates = list(self.accounts.values())
-            if base_treatment == "roth" and getattr(cfg, "ROTH_LADDER_ENABLED", False):
+            if base_treatment == "roth":
                 # Owner-aware: an owner past 59.5 (no penalty) before a
                 # younger owner; Roth IRA (basis-first ordering) before a
                 # designated Roth 401(k) (pro-rata earnings).
@@ -2182,20 +2381,28 @@ class AccountPortfolio:
                     0 if pair[1].account_type == AccountType.ROTH_IRA else 1,
                     pair[0]))
                 candidates = [a for _, a in indexed]
+            elif base_treatment == "hsa_nonmedical":
+                # An owner past 65 pays no HSA penalty; draw theirs first.
+                indexed = list(enumerate(candidates))
+                indexed.sort(key=lambda pair: (
+                    0 if self.owner_age(pair[1].owner, your_age)
+                    >= cfg.EARLY_WITHDRAWAL_AGE_HSA else 1,
+                    pair[0]))
+                candidates = [a for _, a in indexed]
             for account in candidates:
                 if remaining <= 0:
                     break
+                if trad_filter is not None and account.account_type in _TRADITIONAL_TYPES:
+                    penalty_free = self._traditional_penalty_free(account, your_age)
+                    if penalty_free != (trad_filter == "free"):
+                        continue
                 if account.account_type in account_types and account.balance > 0:
                     withdraw_amount = min(remaining, account.balance)
                     tax = 0
                     penalty = 0
+                    # The plan's traditional steps are already split by the
+                    # owner's penalty status, so the treatment stands.
                     tax_treatment = base_treatment
-                    # The order above follows YOUR age. A traditional account owned by
-                    # someone still under 59.5 (a younger partner) is penalized anyway.
-                    if (base_treatment == "income" and account.account_type in _TRADITIONAL_TYPES
-                            and self.owner_age(account.owner, your_age)
-                            < cfg.EARLY_WITHDRAWAL_AGE_401K_IRA):
-                        tax_treatment = "income_early"
 
                     if tax_treatment == "none":
                         tax = 0
@@ -3453,6 +3660,17 @@ def working_year_cashflow(your_age: int, partner_working: bool = True,
         partner_401k_roth = cfg.roth_catchup_amount(
             partner_401k, partner_age, current_year, _partner_wages_for_age(your_age - 1)[1])
 
+    # Pensions pay from each owner's start age, working or not. This cashflow
+    # carries pensions only in a year you work (in a year you are retired the
+    # retirement path collects both, even if your partner still works, so a
+    # pension is never counted twice or lost). The taxable part is ordinary
+    # income (state
+    # retirement exclusion, no FICA); the untaxed part is plain cash.
+    _pensions = cfg.pension_by_person(your_age)
+    your_pension = _pensions["you"] if you_working else {"gross": 0.0, "taxable": 0.0}
+    partner_pension = (_pensions["partner"] if you_working
+                       else {"gross": 0.0, "taxable": 0.0})
+
     # Social Security claimed while you still work. Benefits start at the claim
     # age whether or not you have retired (the retirement path only adds them in
     # retirement years, so an early claim used to pay the reduced amount from
@@ -3467,10 +3685,12 @@ def working_year_cashflow(your_age: int, partner_working: bool = True,
         ss_total, ss_withheld = float(ss_year["total"]), float(ss_year["withheld"])
         if ss_total > 0:
             if cfg.files_two_returns():     # unmarried couple: on your own return
-                other_agi = your_wages - (your_401k - your_401k_roth) - your_hsa + your_other
+                other_agi = (your_wages - (your_401k - your_401k_roth) - your_hsa
+                             + your_other + your_pension["taxable"])
                 ss_status = cfg.return_status("you")
             else:
                 other_agi = (your_wages + partner_wages + your_other + partner_other
+                             + your_pension["taxable"] + partner_pension["taxable"]
                              - (your_401k - your_401k_roth) - (partner_401k - partner_401k_roth)
                              - your_hsa)
                 ss_status = cfg.normalize_filing_status()
@@ -3481,10 +3701,12 @@ def working_year_cashflow(your_age: int, partner_working: bool = True,
     # line on your return, phased out by that return's AGI before it.
     if cfg.files_two_returns():
         sl_status = cfg.return_status("you")
-        sl_magi = your_wages - (your_401k - your_401k_roth) - your_hsa + your_other + ss_taxable
+        sl_magi = (your_wages - (your_401k - your_401k_roth) - your_hsa + your_other
+                   + your_pension["taxable"] + ss_taxable)
     else:
         sl_status = cfg.normalize_filing_status()
-        sl_magi = (your_wages + partner_wages + your_other + partner_other + ss_taxable
+        sl_magi = (your_wages + partner_wages + your_other + partner_other
+                   + your_pension["taxable"] + partner_pension["taxable"] + ss_taxable
                    - (your_401k - your_401k_roth) - (partner_401k - partner_401k_roth) - your_hsa)
     student_loan_deduction = cfg.student_loan_interest_deduction(your_age, sl_magi, sl_status)
 
@@ -3492,6 +3714,8 @@ def working_year_cashflow(your_age: int, partner_working: bool = True,
         your_wages, partner_wages,
         your_deduction=student_loan_deduction,
         your_other=your_other + ss_taxable, partner_other=partner_other,
+        your_pension=your_pension["taxable"],
+        partner_pension=partner_pension["taxable"],
         # Only the pre-tax part of each deferral lowers taxable pay; a Roth
         # catch-up is paid from after-tax pay (it is still FICA wages).
         your_401k=your_401k - your_401k_roth, partner_401k=partner_401k - partner_401k_roth,
@@ -3546,12 +3770,20 @@ def working_year_cashflow(your_age: int, partner_working: bool = True,
             federal += implied
 
     your_take_home += ss_total - ss_taxable     # the untaxed part arrives as cash
+    # The untaxed part of each pension arrives as cash the same way (the taxed
+    # part is already in take-home through working_year_taxes).
+    your_take_home += your_pension["gross"] - your_pension["taxable"]
+    partner_take_home += partner_pension["gross"] - partner_pension["taxable"]
 
     return {
         "years_from_start": years_from_start, "current_year": current_year,
         "partner_age": partner_age, "two_returns": two,
         "social_security": ss_total, "social_security_withheld": ss_withheld,
         "social_security_taxable": ss_taxable,
+        "your_pension": your_pension["gross"],
+        "your_pension_taxable": your_pension["taxable"],
+        "partner_pension": partner_pension["gross"],
+        "partner_pension_taxable": partner_pension["taxable"],
         "student_loan_deduction": student_loan_deduction,
         "base_salary": base_salary, "your_wages": your_wages, "your_other": your_other,
         "saved": comp["saved"],
@@ -3570,7 +3802,8 @@ def working_year_cashflow(your_age: int, partner_working: bool = True,
         "partner_take_home": partner_take_home,
         "federal": federal, "state": state, "fica": fica,
         "total_tax": federal + state + fica,
-        "gross_income": your_wages + your_other + partner_wages + partner_other + ss_total,
+        "gross_income": (your_wages + your_other + partner_wages + partner_other
+                         + ss_total + your_pension["gross"] + partner_pension["gross"]),
         "taxes": taxes,
     }
 
@@ -3636,6 +3869,9 @@ def simulate_accumulation_year(portfolio: AccountPortfolio, your_age: int, annua
     # many purchases preceded it.
     portfolio.reset_yearly_income(your_age)
     portfolio.update_ages(your_age)
+    # Working-year tax (cfg.working_year_taxes) claims the child tax credit;
+    # the portfolio tax must not claim it again on any draw this year.
+    portfolio.child_credit_in_portfolio_tax = False
 
     # Coast FIRE: past the coast age the household keeps working just enough to
     # cover expenses, so NO new contributions are made — but nothing is withdrawn
@@ -3649,6 +3885,7 @@ def simulate_accumulation_year(portfolio: AccountPortfolio, your_age: int, annua
         # coast year at 63-64 prices Medicare at 65-66 (the two-year
         # lookback) instead of falling back to a retirement-year proxy.
         _cf = working_year_cashflow(your_age, partner_working=partner_working)
+        portfolio.total_pension_income += _cf["your_pension"] + _cf["partner_pension"]
         portfolio.year_ordinary_income = max(0.0, _cf["your_agi"] + _cf["partner_agi"])
         if portfolio.two_returns:
             portfolio.year_partner_income = max(0.0, _cf["partner_agi"])
@@ -3658,6 +3895,7 @@ def simulate_accumulation_year(portfolio: AccountPortfolio, your_age: int, annua
     # This year's pay, pre-tax savings, taxes and take-home for both earners:
     # one deterministic function shared with the UI (working_year_cashflow).
     cf = working_year_cashflow(your_age, partner_working=partner_working)
+    portfolio.total_pension_income += cf["your_pension"] + cf["partner_pension"]
     base_salary = cf["base_salary"]
     saved_after_tax = cf["saved"]
 
@@ -4337,6 +4575,36 @@ def _collect_rmds(
     return rmd_total, rmd_tax
 
 
+def _collect_pensions(
+    portfolio: AccountPortfolio, your_age: int
+) -> Tuple[float, float]:
+    """Collect this retirement year's pensions and tax the taxable part.
+
+    Each person's pension pays from their own start age (cfg.pension_by_person).
+    The taxable part is ordinary income on the recipient's return, taxed like
+    an RMD (state retirement-income exclusion included) and recognized into
+    the year's income BEFORE Social Security is sized, so it counts in the SS
+    provisional-income formula, ACA MAGI, the IRMAA history and Roth-conversion
+    room. Both pensions are collected here even if the partner still works:
+    the working-year cashflow carries pensions only in years the primary
+    works, so nothing is counted twice. Returns (gross cash, tax).
+    """
+    total = 0.0
+    tax = 0.0
+    for owner, pension in cfg.pension_by_person(your_age).items():
+        if pension["gross"] <= 0:
+            continue
+        total += pension["gross"]
+        if pension["taxable"] > 0:
+            tax += portfolio.calculate_marginal_tax_on_income(
+                pension["taxable"], owner=owner, retirement=True)
+    if tax > 0:
+        portfolio.total_taxes_paid += tax
+    portfolio.total_pension_income += total
+    portfolio._current_year_pension = total
+    return total, tax
+
+
 def _collect_social_security(
     portfolio: AccountPortfolio, your_age: int, inflation_factor: float
 ) -> Tuple[float, float]:
@@ -4536,6 +4804,7 @@ def _fund_net_expenses(
     college_529_withdrawn: float, healthcare_factor: float,
     partner_income: float = 0.0, partner_magi: float = 0.0,
     sepp_total: float = 0.0, sepp_tax: float = 0.0,
+    pension_total: float = 0.0, pension_tax: float = 0.0,
 ) -> Tuple[bool, float]:
     """
     Fund this year's net expenses via tax-efficient withdrawals, run the Roth
@@ -4564,7 +4833,11 @@ def _fund_net_expenses(
     # 72(t) SEPP proceeds are after-tax cash in hand, so they reduce what has to
     # be withdrawn this year exactly like SS or RMD proceeds do.
     sepp_after_tax = max(0.0, sepp_total - sepp_tax)
+    # Pension cash after its tax offsets the withdrawal need the same way;
+    # any surplus is banked by the reinvested-surplus path below.
+    pension_after_tax = pension_total - pension_tax
     covering_income = (ss_after_tax + rmd_after_tax + sepp_after_tax
+                       + pension_after_tax
                        + college_529_withdrawn + partner_income)
     net_expenses = total_expenses - covering_income
 
@@ -4839,6 +5112,8 @@ def _flush_withdrawal_log(
         'state_tax': float(max(0.0, year_state_tax)),
         'penalties': float(max(0.0, year_penalties)),
         # Transfer, NOT spending/withdrawal — deliberately excluded from `total`.
+        # Pension cash received this year (income, not a withdrawal).
+        'pension': float(max(0.0, getattr(portfolio, "_current_year_pension", 0.0))),
         'roth_conversion': float(max(0.0, year_roth_conversion)),
         'roth_conversion_tax': float(max(0.0, year_roth_conversion_tax)),
     })
@@ -4900,6 +5175,12 @@ def simulate_retirement_year(
             {ret: float(partner_magi)})
     portfolio.employer_health_coverage = partner_working and getattr(
         cfg, "PARTNER_EMPLOYER_HEALTH_COVERAGE", False)
+    # A young child still qualifies for the child tax credit in retirement:
+    # claim the nonrefundable part against this year's withdrawal/conversion
+    # tax -- unless a still-working partner's working-year tax already
+    # claimed it (partner_magi is their pay on the return).
+    portfolio.child_credit_in_portfolio_tax = (
+        not partner_working and partner_magi <= 0)
     portfolio.update_target_portfolio(inflation_factor)
 
     # Snapshot cumulative tax/penalty running totals so the per-year deltas can be
@@ -4965,6 +5246,10 @@ def simulate_retirement_year(
     # once started, must run for the longer of 5 years or until 59.5.
     sepp_total, sepp_tax = _collect_sepp(portfolio, your_age)
 
+    # Pensions first: their taxable part is ordinary income the Social
+    # Security provisional-income formula and conversion room stack on.
+    pension_total, pension_tax = _collect_pensions(portfolio, your_age)
+
     # Social Security income + tax on its taxable portion.
     ss_income, ss_tax = _collect_social_security(portfolio, your_age, inflation_factor)
 
@@ -5006,6 +5291,7 @@ def simulate_retirement_year(
         car_cost, ss_income, ss_tax, rmd_total, rmd_tax, college_529_withdrawn,
         healthcare_factor, partner_income=partner_income, partner_magi=partner_magi,
         sepp_total=sepp_total, sepp_tax=sepp_tax,
+        pension_total=pension_total, pension_tax=pension_tax,
     )
     if not solvent:
         return False
@@ -5606,11 +5892,14 @@ def run_monte_carlo_with_scenario(
             current_age = cfg.YOUR_AGE + year
             current_year = cfg.CURRENT_YEAR + year
 
-            stock_return, bond_return = generate_correlated_returns_for_scenario(scenario)
             stock_alloc, bond_alloc = cfg.calculate_asset_allocation(current_age, retirement_age)
             _validate_allocation(stock_alloc, bond_alloc)
-            annual_return = stock_alloc * stock_return + bond_alloc * bond_return
-            annual_return = clamp_return(annual_return)
+            annual_return = _draw_blended_return(
+                stock_alloc, bond_alloc,
+                params['stock_return'] - cfg.INVESTMENT_FEE_RATE,
+                params['bond_return'] - cfg.INVESTMENT_FEE_RATE,
+                params['stock_volatility'], params['bond_volatility'],
+                params.get('stock_bond_correlation', cfg.STOCK_BOND_CORRELATION))
 
             acc_solvent = simulate_accumulation_year(
                 portfolio, current_age, annual_return,
@@ -5643,9 +5932,13 @@ def run_monte_carlo_with_scenario(
             )
 
             stock_alloc, bond_alloc = cfg.calculate_asset_allocation(current_age, retirement_age)
-            stock_return, bond_return = generate_correlated_returns_for_scenario(scenario)
-            annual_return = stock_alloc * stock_return + bond_alloc * bond_return
-            annual_return = clamp_return(annual_return)
+            _validate_allocation(stock_alloc, bond_alloc)
+            annual_return = _draw_blended_return(
+                stock_alloc, bond_alloc,
+                params['stock_return'] - cfg.INVESTMENT_FEE_RATE,
+                params['bond_return'] - cfg.INVESTMENT_FEE_RATE,
+                params['stock_volatility'], params['bond_volatility'],
+                params.get('stock_bond_correlation', cfg.STOCK_BOND_CORRELATION))
 
             partner_income = 0.0
             partner_magi = 0.0

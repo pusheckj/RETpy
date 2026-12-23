@@ -19,7 +19,7 @@ BEFORE the end-of-year market return is applied,
     delta(total_balance) == income_in - spending_out - taxes_out
 
 where
-    income_in    = Social Security income (external cash into the household),
+    income_in    = Social Security + pension income (external cash),
     spending_out = base expenses + LTC + car + college(529) + ACTUAL health
                    premium (the Pass-2 trued-up premium, captured via the
                    premium running totals), and
@@ -93,12 +93,13 @@ def _run_year_reconciled(your_age, seed, expenses, retirement_age=60):
         state["ltc"] = ltc_cost
         state["car"] = car_cost
         state["ss"] = ss_income
+        state["pension"] = kwargs.get("pension_total", 0.0)
         state["c529"] = college_529_withdrawn
         result = orig_fund(
             portfolio, ya, adjusted_expenses, health_insurance, ltc_cost,
             car_cost, ss_income, ss_tax, rmd_total, rmd_tax,
             college_529_withdrawn, healthcare_factor,
-            partner_income=partner_income, partner_magi=partner_magi,
+            partner_income=partner_income, partner_magi=partner_magi, **kwargs,
         )
         # Snapshot BEFORE the end-of-year market return is applied.
         state["bal_after_fund"] = portfolio.get_total_balance()
@@ -119,7 +120,7 @@ def _run_year_reconciled(your_age, seed, expenses, retirement_age=60):
     finally:
         sim._fund_net_expenses = orig_fund
 
-    income_in = state["ss"]
+    income_in = state["ss"] + state.get("pension", 0.0)
     spending_out = (
         state["adjusted_expenses"] + state["ltc"] + state["car"]
         + state["c529"] + health
@@ -250,3 +251,16 @@ def test_surplus_income_is_reinvested_not_destroyed():
         f"surplus ${state['surplus']:,.2f} not reinvested; brokerage moved "
         f"${delta_brokerage:,.2f}"
     )
+
+
+def test_retirement_year_with_pension_conserves_dollars(monkeypatch):
+    cfg.ENABLE_ROTH_CONVERSION = True
+    cfg.INCLUDE_SOCIAL_SECURITY = True
+    monkeypatch.setattr(cfg, "YOUR_AGE", 65)
+    monkeypatch.setattr(cfg, "PARTNER_AGE", 63)
+    monkeypatch.setattr(cfg, "YOUR_PENSION_MONTHLY", 3000)
+    monkeypatch.setattr(cfg, "YOUR_PENSION_START_AGE", 65)
+    residual, info = _run_year_reconciled(65, 7, 60_000)
+    assert info["ok"]
+    assert info["income_in"] >= 36_000          # the pension (SS not yet claimed)
+    assert abs(residual) < 1e-6

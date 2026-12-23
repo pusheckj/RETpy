@@ -198,6 +198,11 @@ def _defaults() -> dict:
         "hashes": None,                   # per target: hash of what the browser holds now
         "device_on": False,               # this session wrote a device copy (so turning Remember me off removes it)
         "op": None,                       # queued write, sent for a few renders then dropped
+        "op_prior": {},                   # per-target state before the queued write (rollback on error)
+        "op_digests": {},                 # per-target digest/drop marker for retry caps
+        "op_attempts": {},                # failed attempts per target+digest
+        "op_failed": [],                  # targets already reported failed for the queued op
+        "op_seq": 0,                      # nonce so a retry is not deduped browser-side
         "published": False,               # narrow / view tabs were copied to session_state
         "forgot_pending": False,          # forget() ran before sync() this run (e.g. a callback)
         "run": None,                      # this run's writer slot + bookkeeping
@@ -308,10 +313,28 @@ def _consume(store: dict, value: Any) -> None:
         _consume_read(store, value)
     elif kind == "write_error":
         op = store.get("op")
-        target = value.get("target")
-        if op and value.get("sig") == op.get("sig") and target in TARGETS:
-            store["op"] = None
-            store["targets"][target] = "failed"
+        targets = value.get("targets") or [value.get("target")]
+        if op and value.get("sig") == op.get("sig"):
+            for target in targets:
+                if target not in TARGETS or target in store.get("op_failed", []):
+                    continue
+                store.setdefault("op_failed", []).append(target)
+                prior = store.get("op_prior", {}).get(target)
+                if prior:
+                    store["hashes"][target] = prior.get("hash")
+                    if target != "prefs":
+                        store[target] = prior.get("value")
+                    if "saved_at" in prior:
+                        store["saved_at"] = prior["saved_at"]
+                    if "device_on" in prior:
+                        store["device_on"] = prior["device_on"]
+                key = f"{target}:{store.get('op_digests', {}).get(target)}"
+                attempts = store.setdefault("op_attempts", {})
+                attempts[key] = attempts.get(key, 0) + 1
+                if attempts[key] >= 3:
+                    store["targets"][target] = "failed"
+                    for field in _OP_FIELDS[target]:
+                        op.pop(field, None)
             store["error"] = str(value.get("error") or "write failed")
             if all(store["targets"][t] != "ok" for t in ("tab", "device")):
                 store["status"] = "unavailable"
@@ -444,17 +467,35 @@ def sync(st, key: str = DEFAULT_KEY) -> dict:
     return _public(store)
 
 
-def _queue(store: dict, changes: dict) -> None:
-    """Merge ``changes`` (a dict of op fields) into the queued write. An older op
-    that has not been sent three times yet keeps the targets this one does not touch."""
+def _prior(store: dict, name: str) -> dict:
+    prior = {"hash": store["hashes"].get(name), "value": _copy(store.get(name)),
+             "saved_at": store.get("saved_at")}
+    if name == "device":
+        prior["device_on"] = store.get("device_on", False)
+    return prior
+
+
+def _queue(store: dict, changes: dict, prior: dict | None = None,
+           digests: dict | None = None) -> None:
+    """Merge ``changes`` into the queued write, keeping untouched targets."""
     old = store["op"] if store["op"] and store["op"].get("kind") == "set" else {}
     op = {"kind": "set"}
-    for fields in _OP_FIELDS.values():
+    touched = set()
+    for name, fields in _OP_FIELDS.items():
         source = changes if any(f in changes for f in fields) else old
+        if source is changes:
+            touched.add(name)
         for f in fields:
             if f in source:
                 op[f] = source[f]
-    op["sig"] = _hash_normalized({k: v for k, v in op.items() if k != "kind"})
+    merged_prior = {k: v for k, v in store.get("op_prior", {}).items() if k not in touched}
+    merged_prior.update(prior or {})
+    merged_digests = {k: v for k, v in store.get("op_digests", {}).items() if k not in touched}
+    merged_digests.update(digests or {})
+    store["op_prior"], store["op_digests"], store["op_failed"] = merged_prior, merged_digests, []
+    store["op_seq"] = store.get("op_seq", 0) + 1
+    op["sig"] = _hash_normalized({"op": {k: v for k, v in op.items() if k != "kind"},
+                                  "seq": store["op_seq"]})
     op["renders"] = 0
     store["op"] = op
 
@@ -481,6 +522,8 @@ def save(st, tab: dict | None, device: dict | None, prefs: dict | None = None,
     if run is not None and run["forgot"]:
         return
     changes: dict = {}
+    prior: dict = {}
+    digests: dict = {}
     for name in TARGETS:
         if store["targets"].get(name) != "ok":
             continue
@@ -488,6 +531,8 @@ def save(st, tab: dict | None, device: dict | None, prefs: dict | None = None,
         if name == "device":
             if value is None:
                 if store["device_on"]:           # Remember me was turned off: remove the copy, once
+                    prior["device"] = _prior(store, "device")
+                    digests["device"] = "drop"
                     store["device_on"] = False
                     store["device"] = None
                     store["hashes"]["device"] = None
@@ -507,12 +552,14 @@ def save(st, tab: dict | None, device: dict | None, prefs: dict | None = None,
         if len(raw.encode("utf-8")) > MAX_ITEM_BYTES:
             continue                              # never stored; the app trims optional parts first
         changes[name] = raw
+        prior[name] = _prior(store, name)
+        digests[name] = digest
         store["hashes"][name] = digest
         if name != "prefs":
             store[name] = value
             store["saved_at"] = envelope["saved_at"]
     if changes:
-        _queue(store, changes)
+        _queue(store, changes, prior, digests)
     if store["op"] is not None and run is not None and run["sig"] != store["op"]["sig"]:
         _render_writer(store, key, run)
     elif store["op"] is not None and run is None and changes and _in_fragment():
@@ -525,9 +572,10 @@ def drop_tab(st, key: str = DEFAULT_KEY) -> None:
     store = _store(st, key)
     if store["status"] != "ready" or store["targets"].get("tab") != "ok":
         return
+    prior = {"tab": _prior(store, "tab")}
     store["tab"] = None
     store["hashes"]["tab"] = None
-    _queue(store, {"drop_tab": True})
+    _queue(store, {"drop_tab": True}, prior, {"tab": "drop"})
     run = _live_run(store)
     if run is not None and run["sig"] != store["op"]["sig"]:
         _render_writer(store, key, run)
@@ -539,6 +587,9 @@ def forget(st, key: str = DEFAULT_KEY) -> None:
     if storage is unavailable). Any save() later in the same run is ignored;
     turn your "remember" setting off too, or the next run will save again."""
     store = _store(st, key)
+    store["op_prior"] = {name: _prior(store, name) for name in ("tab", "device")}
+    store["op_digests"] = {"tab": "drop", "device": "drop"}
+    store["op_failed"] = []
     store["op"] = {"kind": "remove", "sig": "rm-" + uuid.uuid4().hex[:12], "renders": 0}
     store["read_token"] = None
     if store["status"] != "unavailable":

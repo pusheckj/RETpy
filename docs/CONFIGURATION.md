@@ -290,7 +290,7 @@ These are today's-dollar amounts and grow at the healthcare **real-excess** rate
 | Scenario | Stock return | Bond return | Stock vol | Bond vol | When to use |
 |---|---|---|---|---|---|
 | `conservative` | 7.0% | 2.0% | 19% | 8% | Prudent planning below historical averages. |
-| `historical` | 8.7% | 3.1% | 20% | 8.7% | 1926–2024 real arithmetic mean. |
+| `historical` | 8.7% | 3.1% | 20% | 8.7% | 1926–2025 real arithmetic mean. |
 | `pessimistic` | 5.0% | 1.0% | 22% | 10% | Stress test for low-return futures. |
 | `forward` | 5.1% | 2.4% | 15.5% | 6% | Investment firms' 2026 10-15 year forecasts (base case); stock-bond correlation +0.10. |
 
@@ -347,6 +347,18 @@ Get personal estimates from [ssa.gov](https://www.ssa.gov) — log in and downlo
 | `SS_EARNINGS_TEST_LIMIT_FRA_YEAR` | `$65,160` | 2026 limit for the year of full retirement age (the year at 66): $1 per $3 above it. |
 
 Social Security benefits are entered in today's dollars. Because SS is COLA-indexed, in the all-real frame they are held **flat in real terms** (no growth beyond general CPI) — no nominal inflation is applied.
+
+### Pensions
+
+| Parameter | Default | Description |
+|---|---|---|
+| `YOUR_PENSION_MONTHLY` / `PARTNER_PENSION_MONTHLY` | `$0` | Monthly pension at its start age, in today's dollars. $0 = no pension; plans without one project exactly as before. |
+| `YOUR_PENSION_START_AGE` / `PARTNER_PENSION_START_AGE` | `65` | That person's own age when payments start. Pays whether or not they still work. |
+| `YOUR_PENSION_COLA_PCT` / `PARTNER_PENSION_COLA_PCT` | `0.0` | Yearly COLA as a fraction. In today's dollars the payment grows at (1 + COLA) / (1 + general inflation) − 1, so 0 shrinks in real terms and a COLA matching inflation stays flat. |
+| `YOUR_PENSION_TAXABLE_PCT` / `PARTNER_PENSION_TAXABLE_PCT` | `1.0` | Share taxed as ordinary income. The rest is tax-free cash outside AGI/MAGI. |
+| `YOUR_PENSION_SURVIVOR_PCT` / `PARTNER_PENSION_SURVIVOR_PCT` | `0.5` | Share that would continue to a surviving partner. Saved, but not yet applied: the model assumes both people live to the plan's end (same limitation as Social Security survivor benefits). Enter the amount payable while both are alive. |
+
+The taxable part is ordinary income on the recipient's return: federal and state tax (with the state's retirement-income exclusion, shared with that person's 401(k)/IRA distributions), no FICA, and it counts in the Social Security provisional-income formula, ACA MAGI and the IRMAA two-year lookback.
 
 ---
 

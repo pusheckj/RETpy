@@ -216,7 +216,7 @@ def render(st, results: dict, chart_key: str = "tax_tab_main") -> None:
     with st.expander("About these tax categories"):
         st.markdown(
             f"""
-            - **Federal income tax**: 2026 brackets for {ctx['status_label']} (held flat in today's dollars), applied to ordinary income: wages, Traditional 401(k)/IRA withdrawals, and up to 85% of Social Security. In working years the child tax credit comes off this tax, so the Federal band can be below zero when the refundable part of the credit pays out.{two_returns}
+            - **Federal income tax**: 2026 brackets for {ctx['status_label']} (held flat in today's dollars), applied to ordinary income: wages, Traditional 401(k)/IRA withdrawals, and up to 85% of Social Security. The child tax credit comes off this tax while a child is under 17, in working years and retirement alike, so the Federal band can be below zero in working years when the refundable part of the credit pays out.{two_returns}
             - **{ctx['state_label']}**: {ctx['state_name']} income tax from its {ctx['state_year']} tax table (brackets, deductions, and whether it taxes Social Security and retirement income). In retirement years it covers the state tax on withdrawals and conversions; the Federal band also carries capital-gains, Roth-conversion and RMD tax.
             - **Payroll (FICA)**: Social Security and Medicare tax on working-year pay.
             - **LTCG**: long-term capital gains tax (0%, 15% or 20%) on taxable brokerage withdrawals.

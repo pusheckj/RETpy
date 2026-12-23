@@ -1,8 +1,11 @@
 """Sidebar component for saving/loading a profile of user inputs.
 
 Renders inside an expander at the top of the sidebar. Lets the user:
-  - Download the current ``st.session_state.user_overrides`` as a JSON file.
+  - Download the current inputs as a JSON file: ``user_overrides`` plus the
+    extra/simple/pins sections ``utils.persist`` builds from the session, so
+    a download restores the whole session, not just the planner inputs.
   - Upload a previously saved JSON file AND explicitly click "Load" to apply.
+    A section the file does not carry (an older download) is cleared.
 
 The explicit two-step (upload → click Load) avoids the uploader
 auto-retriggering on every rerun, which was causing sidebar values to reset
@@ -16,7 +19,8 @@ try:
     # Preferred: package-relative import.
     from utils.config_builder import comp_table_edited_by_hand
     from utils.file_reader import read_file
-    from utils.profile_io import serialize_overrides, deserialize_overrides
+    from utils.persist import apply_profile_sections, profile_sections
+    from utils.profile_io import deserialize_profile, serialize_overrides
     from utils.widget_sync import (
         sync_widgets_from_overrides,
         reset_input_widget_state,
@@ -24,15 +28,28 @@ try:
 except Exception:  # pragma: no cover - fallback for unusual sys.path configs
     from ui.utils.config_builder import comp_table_edited_by_hand  # type: ignore
     from ui.utils.file_reader import read_file  # type: ignore
-    from ui.utils.profile_io import serialize_overrides, deserialize_overrides  # type: ignore
+    from ui.utils.persist import apply_profile_sections, profile_sections  # type: ignore
+    from ui.utils.profile_io import deserialize_profile, serialize_overrides  # type: ignore
     from ui.utils.widget_sync import (  # type: ignore
         sync_widgets_from_overrides,
         reset_input_widget_state,
     )
 
 
-def _apply_restored(st, restored: dict, source_name: str) -> None:
-    """Wipe known widget state, install the restored overrides, and repopulate."""
+def _apply_restored(st, restored: dict, source_name: str, sections: dict | None = None) -> None:
+    """Wipe known widget state, install the restored profile, and repopulate.
+
+    ``restored`` is the overrides dict; ``sections`` is the whole profile as
+    ``deserialize_profile`` returns it (its extra/simple/pins replace the
+    session's, and a section it does not carry is cleared). For convenience
+    ``restored`` may itself be that whole-profile dict. With no sections at
+    all (an older file, or an older caller) the sections are cleared, so the
+    previous profile's extras, check-up answers and pins never leak through.
+    """
+    if sections is None and isinstance(restored, dict) \
+            and isinstance(restored.get("overrides"), dict) \
+            and set(restored) <= {"overrides", "label", "extra", "simple", "pins"}:
+        sections, restored = restored, restored["overrides"]
     # Shared with the profile dropdown so both paths clear the SAME keys — this
     # previously cleared only the mapped keys, leaving the compensation editor
     # (and its "customized" flag) holding the prior profile's numbers, which
@@ -53,6 +70,14 @@ def _apply_restored(st, restored: dict, source_name: str) -> None:
         st.session_state.pop("_extras_bg", None)
     st.session_state.pop("_extras_pending", None)
     st.session_state["_extras_gen"] = st.session_state.get("_extras_gen", 0) + 1
+    # A goal-lever preview/undo belongs to the old inputs and results: undoing
+    # it after a load would write the old profile's values into the new one.
+    st.session_state.pop("goal_try", None)
+    st.session_state.pop("goal_undo", None)
+    # Extra/simple/pins from the file, clearing any section it does not carry.
+    # After the widget reset (which clears the extra keys) and before the sync.
+    apply_profile_sections(st, sections)
+    st.session_state["_full_touched"] = True
     sync_widgets_from_overrides(st)
     st.session_state["_save_load_last_load"] = source_name
 
@@ -68,7 +93,9 @@ def render(st) -> None:
 
         # --- Download ---
         try:
-            json_blob = serialize_overrides(overrides)
+            sections = profile_sections(st.session_state)
+            json_blob = serialize_overrides(overrides, **sections) if sections \
+                else serialize_overrides(overrides)
             filename = f"retirement_inputs_{date.today().isoformat()}.json"
             st.download_button(
                 label="⬇ Download current inputs",
@@ -98,13 +125,14 @@ def render(st) -> None:
         if uploaded is not None:
             # Parse once per file to offer a preview.
             try:
-                preview = deserialize_overrides(uploaded["text"])
+                profile = deserialize_profile(uploaded["text"])
+                preview = profile["overrides"]
             except ValueError as exc:
                 st.error(f"Couldn't read that file: {exc}")
-                preview = None
+                profile = preview = None
             except Exception as exc:  # pragma: no cover
                 st.error(f"Something went wrong reading that file: {exc}")
-                preview = None
+                profile = preview = None
 
             if isinstance(preview, dict):
                 st.caption(f"**{uploaded['name']}**: {len(preview)} inputs ready to load.")
@@ -114,7 +142,7 @@ def render(st) -> None:
                     width="stretch",
                     type="primary",
                 ):
-                    _apply_restored(st, preview, uploaded["name"])
+                    _apply_restored(st, preview, uploaded["name"], sections=profile)
                     st.session_state["_save_load_msg"] = f"Loaded {len(preview)} inputs from {uploaded['name']}."
                     # A new component key clears the staged file, so the button goes away.
                     st.session_state["_save_load_upload_n"] = n + 1

@@ -11,6 +11,21 @@ from utils.coerce import safe_int, safe_float, as_fraction
 from retirement_sim import config as cfg
 
 
+def _pension_now(overrides: dict, prefix: str, age: int):
+    """(gross, taxable) pension this year from the sidebar inputs: $0 before
+    the start age, then the monthly amount grown at its COLA relative to
+    inflation (the engine's rule, cfg.pension_by_person)."""
+    monthly = max(0, safe_int(overrides.get(f"{prefix}_PENSION_MONTHLY", 0), 0))
+    start = safe_int(overrides.get(f"{prefix}_PENSION_START_AGE", 65), 65)
+    if monthly <= 0 or age < start:
+        return 0.0, 0.0
+    cola = as_fraction(overrides.get(f"{prefix}_PENSION_COLA_PCT", 0.0), 0.0)
+    infl = float(cfg.INFLATION_RATES.get("general", 0.0) or 0.0)
+    gross = monthly * 12.0 * ((1.0 + cola) / (1.0 + infl)) ** (age - start)
+    taxable_pct = as_fraction(overrides.get(f"{prefix}_PENSION_TAXABLE_PCT", 1.0), 1.0)
+    return gross, gross * max(0.0, min(1.0, taxable_pct))
+
+
 def compute_total_income(overrides: dict) -> int:
     """Return household gross annual income (today's $) from the income breakdown.
 
@@ -22,6 +37,11 @@ def compute_total_income(overrides: dict) -> int:
         "PARTNER_BASE_SALARY", "PARTNER_BONUS_AMOUNT", "PARTNER_RSU_AMOUNT", "PARTNER_OTHER_INCOME",
     ]
     total = sum(safe_int(overrides.get(k, 0), 0) for k in keys)
+    total += int(round(_pension_now(overrides, "YOUR",
+                                    safe_int(overrides.get("YOUR_AGE", 30), 30))[0]))
+    if safe_int(overrides.get("PARTNER_AGE", 0), 0) > 0:
+        total += int(round(_pension_now(
+            overrides, "PARTNER", safe_int(overrides.get("PARTNER_AGE", 0), 0))[0]))
     if total == 0:
         # Backwards-compat fallback
         total = safe_int(overrides.get("HOUSEHOLD_INCOME_QUICK", 0), 0)
@@ -94,6 +114,9 @@ def _working_tax_inputs(overrides: dict, pretax_savings: bool = True) -> dict:
     return dict(
         your_wages=your_wages, partner_wages=partner_wages,
         your_other=your_other, partner_other=partner_other,
+        your_pension=_pension_now(overrides, "YOUR", your_age)[1],
+        partner_pension=(_pension_now(overrides, "PARTNER", partner_age)[1]
+                         if partner else 0.0),
         your_401k=k401, partner_401k=p401, your_hsa=hsa, your_deduction=deduction,
         your_hsa_employer=hsa_employer(overrides, your_age, partner or bool(cfg.children_in(overrides)))
         if pretax_savings else 0.0,

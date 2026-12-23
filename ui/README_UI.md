@@ -36,7 +36,7 @@ A simple, elegant UI for the retirement Monte Carlo simulator, built with Stream
 
 ```bash
 cd <project-root>
-pip install -r ui/requirements-ui.txt
+pip install -r ui/requirements.txt
 bash ui/run.sh          # macOS/Linux
 ui\run.bat              # Windows
 # or directly, on any OS:

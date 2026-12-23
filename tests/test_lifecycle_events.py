@@ -252,7 +252,10 @@ class TestLifecycleFeaturesDefaultOff:
         # projections do not. Higher volatility at the same arithmetic mean
         # lowers median compounding, so success falls at both ages, as
         # expected. Previously {45: 0.224, 50: 0.708}.
-        assert results == {45: 0.209, 50: 0.6755}   # + MC volatility alignment
+        # REBASELINED 2026-12-23 for combined round 2: retirement-year
+        # child tax credit + owner-aware withdrawal order (raises success)
+        # and moment-matched clamped draw (noise-level). Measured combined.
+        assert results == {45: 0.201, 50: 0.686}   # combined round 2, measured
         # REBASELINED 2026-12-21 for taxable cost basis / capital losses
         # (PR #5): signed average-cost realization, loss netting, the $3,000
         # deduction and per-return carryforward, effective capital income in

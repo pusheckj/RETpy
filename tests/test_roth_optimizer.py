@@ -206,6 +206,8 @@ def test_preview_pins_best_and_current_in_scenario_compare(monkeypatch):
     res = sr.run_roth_sweep(SINGLE, 300, 55)
     at = AppTest.from_function(_script, default_timeout=240)
     at.session_state["user_overrides"] = dict(SINGLE)
+    # Current plan pins the last run's snapshot, not live edits (age 29 vs 30).
+    at.session_state["last_run_overrides"] = dict(SINGLE, YOUR_AGE=29)
     at.session_state["n_simulations"] = 300
     at.session_state["results"] = {"primary_result": {"success_rate": 0.5, "retirement_age": 55}}
     at.session_state["roth_sweep_result"] = dict(res)                       # (stale hash: still drawn)
@@ -216,6 +218,7 @@ def test_preview_pins_best_and_current_in_scenario_compare(monkeypatch):
     pinned = at.session_state["pinned_scenarios"]
     names = list(pinned)
     assert names[0] == "Current plan" and names[1].startswith("Best Roth plan: ")
+    assert pinned["Current plan"]["overrides"]["YOUR_AGE"] == 29
     best = res["cells"][res["best_key"]]
     assert pinned[names[1]]["summary"]["success_rate"] == pytest.approx(best["success"])
     assert pinned[names[1]]["overrides"]["ENABLE_ROTH_CONVERSION"] == bool(best["enabled"])

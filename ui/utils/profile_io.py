@@ -5,9 +5,13 @@ whose keys mirror ``retirement_sim.config`` constants. This module provides a
 small, versioned JSON envelope so users can download their current inputs and
 restore them later, even across releases.
 
-The envelope may also carry an optional top-level ``"label"`` (the name shown
-in the profile picker). :func:`deserialize_overrides` ignores it, so it never
-leaks into the overrides.
+The envelope may also carry optional siblings of ``"overrides"``: ``"label"``
+(the name shown in the profile picker), ``"extra"`` (planner inputs that live
+outside ``user_overrides``), ``"simple"`` (the money check-up answers) and
+``"pins"`` (pinned scenarios), in the shapes ``utils.persist`` builds.
+:func:`deserialize_profile` returns them beside the overrides;
+:func:`deserialize_overrides` ignores them, so they never leak into the
+overrides. Files saved before the siblings existed simply have none.
 
 Loading also brings an older profile up to today's keys (its two-child keys
 become a ``CHILDREN`` list; the retired wedding flag is dropped -- see
@@ -229,30 +233,77 @@ def sanitize_overrides(overrides: dict) -> dict:
     return out
 
 
-def serialize_overrides(user_overrides: dict) -> str:
-    """Serialize user_overrides dict to a JSON string with metadata envelope."""
+# Optional envelope siblings of "overrides" and the type each must have.
+# "extra"/"simple"/"pins" are the utils.persist shapes; their contents are
+# checked where they are applied (persist's allow-list, the check-up
+# normalizer, the pin reader), so this module only checks the outer type.
+PROFILE_SECTIONS = {"extra": dict, "simple": dict, "pins": list}
+
+
+def serialize_overrides(user_overrides: dict, extra: dict | None = None,
+                        simple: dict | None = None, pins: list | None = None,
+                        label: str | None = None) -> str:
+    """Serialize user_overrides to a JSON string with metadata envelope.
+
+    The optional ``extra``/``simple``/``pins`` sections (and ``label``) ride
+    as siblings of ``"overrides"``; one left as None is not written at all,
+    so a plain call produces exactly the file older versions wrote. An empty
+    section that is passed explicitly is written empty.
+    """
     if not isinstance(user_overrides, dict):
         raise TypeError(
             f"user_overrides must be a dict, got {type(user_overrides).__name__}"
         )
+    sections = {"extra": extra, "simple": simple, "pins": pins}
+    for name, value in sections.items():
+        if value is not None and not isinstance(value, PROFILE_SECTIONS[name]):
+            raise TypeError(
+                f"{name} must be a {PROFILE_SECTIONS[name].__name__} or None, "
+                f"got {type(value).__name__}"
+            )
+    if label is not None and not isinstance(label, str):
+        raise TypeError(f"label must be a str or None, got {type(label).__name__}")
     payload = {
         "version": SCHEMA_VERSION,
         "app": APP_TAG,
         "saved_at": datetime.now().isoformat(timespec="seconds"),
         "overrides": _stringify_keys(user_overrides),
     }
+    if label:
+        payload["label"] = label
+    for name, value in sections.items():
+        if value is not None:
+            payload[name] = _stringify_keys(value)
     return json.dumps(payload, indent=2, default=str)
 
 
-def deserialize_overrides(json_str: str) -> dict:
-    """Parse JSON produced by :func:`serialize_overrides` and return the
-    overrides dict.
+def serialize_profile(user_overrides: dict, sections: dict | None = None,
+                      label: str | None = None) -> str:
+    """Serialize a whole profile: overrides plus a sections dict as returned
+    by :func:`deserialize_profile` / ``utils.persist.profile_sections``.
+    Unknown keys in ``sections`` are ignored."""
+    sections = sections or {}
+    if not label and isinstance(sections.get("label"), str):
+        label = sections["label"]
+    return serialize_overrides(
+        user_overrides,
+        extra=sections.get("extra"), simple=sections.get("simple"),
+        pins=sections.get("pins"), label=label,
+    )
+
+
+def deserialize_profile(json_str: str) -> dict:
+    """Parse JSON produced by :func:`serialize_overrides` and return the whole
+    profile: ``{"overrides": {...}}`` plus whichever optional siblings the
+    file carries (``"label"``, ``"extra"``, ``"simple"``, ``"pins"``).
 
     Accepts both the versioned envelope and a raw dict of overrides (tolerant
     for hand-edited files or legacy saves). An envelope with no version is read
-    as the current one. Values that do not fit what their key stands for are
-    dropped (see :func:`sanitize_overrides`), so a damaged file loads on the
-    defaults. Anything that cannot be read at all raises ``ValueError``.
+    as the current one. Override values that do not fit what their key stands
+    for are dropped (see :func:`sanitize_overrides`), so a damaged file loads
+    on the defaults; a section of the wrong outer type is dropped the same
+    way (it counts as absent), while its contents are checked where they are
+    applied. Anything that cannot be read at all raises ``ValueError``.
     """
     if not isinstance(json_str, (str, bytes, bytearray)):
         raise ValueError(
@@ -270,6 +321,10 @@ def deserialize_overrides(json_str: str) -> dict:
 
     # Versioned envelope: any of these keys marks the file as our envelope. A
     # hand-edited file may wrap the envelope in another one: open each layer.
+    # Optional siblings are collected from every layer; the outermost layer
+    # that carries a section wins, and a section of the wrong type is dropped
+    # (absent) rather than failing the whole load.
+    sections: dict = {}
     for _ in range(3):
         if not any(k in data for k in ("version", "app", "overrides")):
             break
@@ -284,14 +339,30 @@ def deserialize_overrides(json_str: str) -> dict:
                 f"Incompatible profile schema version {file_version!r} "
                 f"(expected major {expected_major}.x)."
             )
+        if isinstance(data.get("label"), str) and data["label"].strip():
+            sections.setdefault("label", data["label"])
+        for name, kind in PROFILE_SECTIONS.items():
+            if name in data and isinstance(data[name], kind):
+                sections.setdefault(name, data[name])
         data = overrides
-    # else: a bare dict (legacy, no envelope keys) is the overrides themselves.
+    # else: a bare dict (legacy, no envelope keys) is the overrides themselves,
+    # and any "extra"/"simple"/"pins" keys in it stay override keys, as before.
 
     try:
         values = sanitize_overrides(_restore_int_keys(data))
-        return cfg.migrate_legacy_overrides(values)
+        profile = {"overrides": cfg.migrate_legacy_overrides(values)}
+        for name, value in sections.items():
+            profile[name] = value if name == "label" else _restore_int_keys(value)
+        return profile
     except RecursionError as exc:
         raise ValueError("Malformed JSON: nested too deeply") from exc
+
+
+def deserialize_overrides(json_str: str) -> dict:
+    """The overrides dict in a saved profile (see :func:`deserialize_profile`
+    for the whole file). Optional envelope siblings are ignored, exactly as
+    before they existed, so every existing caller keeps working."""
+    return deserialize_profile(json_str)["overrides"]
 
 
 # ---------------------------------------------------------------------------

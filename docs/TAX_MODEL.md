@@ -18,7 +18,7 @@ than silently becoming MFJ, because in law MFS filers are generally
 ineligible for the ACA premium tax credit, apart from narrow
 domestic-abuse / spousal-abandonment exceptions, and face their own IRMAA
 tiers and thresholds.
-- **Out of scope by design:** AMT, self-employment tax, tax credits other than the working-year child tax credit (last subsection of section 11) and California's exemption credits (§4.1; the earned-income credit and other state credits are out), itemized deductions, city/county income taxes, estate and gift tax, foreign-tax credits.
+- **Out of scope by design:** AMT, self-employment tax, tax credits other than the child tax credit (last subsection of section 11) and California's exemption credits (§4.1; the earned-income credit and other state credits are out), itemized deductions, city/county income taxes, estate and gift tax, foreign-tax credits.
 
 ---
 
@@ -63,6 +63,7 @@ Example (MFJ, both 66, 2026, MAGI $200,000): 2 × ($6,000 − 6% × $50,000) = *
 
 - Wages, salary, bonuses, RSUs (in the year of vest), less pre-tax 401(k) and HSA deferrals
 - Other income (`YOUR_OTHER_INCOME` / `PARTNER_OTHER_INCOME`)
+- The taxable share of a pension (`YOUR_PENSION_*` / `PARTNER_PENSION_*`): ordinary income on the recipient's return from its start age, working or retired, with the state's retirement-income exclusion (shared with that person's 401(k)/IRA distributions) and no FICA. The untaxed share is not income. It counts in provisional income (§5), ACA MAGI and the IRMAA lookback (§7). The survivor share is not applied (no mortality model).
 - Traditional 401(k) and Traditional IRA withdrawals, RMDs, 72(t) distributions
 - Roth **conversions** (in the year of conversion)
 - Taxable portion of Social Security (§5)
@@ -512,9 +513,9 @@ The backdoor Roth pathway uses the IRA limit; no separate cap is enforced for th
 
 ---
 
-### Child tax credit (working years)
+### Child tax credit
 
-$2,200 per child under 17 (One Big Beautiful Bill Act, 2025; indexed later, so flat in the real frame), off the federal tax of the return you file. It phases out by $50 per $1,000 of MAGI over $200,000 (single / head of household) or $400,000 (joint); those thresholds are not indexed and decay in real terms. If the credit is more than the tax, the refundable part pays out the rest, up to $1,700 a child and 15% of earned income over $2,500, so federal tax can be negative. An unmarried couple's children go on your return. Retirement-year taxes carry no credits. Switch: `MODEL_CHILD_TAX_CREDIT`. The 2026 amounts ($2,200 / $1,700) are confirmed by Rev. Proc. 2025-32 §4.05.
+$2,200 per child under 17 (One Big Beautiful Bill Act, 2025; indexed later, so flat in the real frame), off the federal tax of the return you file. It phases out by $50 per $1,000 of MAGI over $200,000 (single / head of household) or $400,000 (joint); those thresholds are not indexed and decay in real terms. If the credit is more than the tax, the refundable part pays out the rest, up to $1,700 a child and 15% of earned income over $2,500, so federal tax can be negative. An unmarried couple's children go on your return. Retiring does not end the credit while a child is still under 17: in a retirement year where no working-year tax claimed it, the nonrefundable part offsets tax on withdrawals, Roth conversions and gains (the refundable part needs earned income, so it does not pay out then; NIIT is not offset). While a partner still works, their working-year tax claims the credit as before and the retirement calculation does not claim it again. Switch: `MODEL_CHILD_TAX_CREDIT`. The 2026 amounts ($2,200 / $1,700) are confirmed by Rev. Proc. 2025-32 §4.05.
 
 ## 12. Source references
 

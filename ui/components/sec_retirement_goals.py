@@ -210,6 +210,53 @@ def render_retirement_ages(st) -> None:
                 )
 
 
+def _pension_inputs(st, who: str, prefix: str, key_prefix: str) -> int:
+    """One person's pension inputs; returns the monthly amount entered."""
+    ensure_default(st, f"{key_prefix}_pension_monthly",
+                   safe_int(get_override(st, f"{prefix}_PENSION_MONTHLY", 0), 0))
+    monthly = st.number_input(
+        f"{who} monthly pension ($)", min_value=0, max_value=100_000, step=50,
+        key=f"{key_prefix}_pension_monthly",
+        help="A work pension or annuity payment, in today's dollars at the age "
+             "it starts. Leave at $0 if there is none. It pays from the start "
+             "age whether or not you still work.")
+    set_override(st, f"{prefix}_PENSION_MONTHLY", safe_int(monthly))
+    if safe_int(monthly) <= 0:
+        return 0
+    ensure_default(st, f"{key_prefix}_pension_start",
+                   safe_int(get_override(st, f"{prefix}_PENSION_START_AGE", 65), 65))
+    start = slider_with_box(st, f"{who} pension start age", 40, 80, 1,
+                            key=f"{key_prefix}_pension_start",
+                            help="The age payments start, in that person's own age.")
+    set_override(st, f"{prefix}_PENSION_START_AGE", safe_int(start))
+    ensure_default(st, f"{key_prefix}_pension_cola",
+                   safe_float(get_override(st, f"{prefix}_PENSION_COLA_PCT", 0.0), 0.0) * 100)
+    cola = slider_with_box(st, f"{who} pension COLA (%/yr)", 0.0, 6.0, 0.25,
+                           key=f"{key_prefix}_pension_cola", unit="%",
+                           help="Yearly increase once payments start. 0 means the "
+                                "check never rises, so it buys less each year. "
+                                "About 2.75% keeps pace with inflation.")
+    set_override(st, f"{prefix}_PENSION_COLA_PCT", round(float(cola) / 100, 4))
+    ensure_default(st, f"{key_prefix}_pension_taxable",
+                   safe_float(get_override(st, f"{prefix}_PENSION_TAXABLE_PCT", 1.0), 1.0) * 100)
+    taxable = slider_with_box(st, f"{who} pension taxed (%)", 0, 100, 5,
+                              key=f"{key_prefix}_pension_taxable", unit="%",
+                              help="Share taxed as ordinary income. Usually 100%. "
+                                   "Lower it only if part is a tax-free return of "
+                                   "your own after-tax contributions.")
+    set_override(st, f"{prefix}_PENSION_TAXABLE_PCT", round(float(taxable) / 100, 4))
+    ensure_default(st, f"{key_prefix}_pension_survivor",
+                   safe_float(get_override(st, f"{prefix}_PENSION_SURVIVOR_PCT", 0.5), 0.5) * 100)
+    survivor = slider_with_box(st, f"{who} pension survivor share (%)", 0, 100, 5,
+                               key=f"{key_prefix}_pension_survivor", unit="%",
+                               help="Share that would continue to a surviving partner. "
+                                    "Saved with your plan, but not yet used: the model "
+                                    "assumes both of you live to the end of the plan, "
+                                    "the same as Social Security survivor benefits.")
+    set_override(st, f"{prefix}_PENSION_SURVIVOR_PCT", round(float(survivor) / 100, 4))
+    return safe_int(monthly)
+
+
 def render_body(st) -> None:
     # ----- When you retire -----
     _section_label(st, "When you retire")
@@ -343,6 +390,23 @@ def render_body(st) -> None:
             "If you are a widow or widower, enter the benefit you get now as your full-age amount. "
             "The model does not change it."
         )
+
+    # ----- Pensions -----
+    _section_label(st, "Pensions")
+    your_pension = _pension_inputs(st, "Your", "YOUR", "rg_your")
+    partner_pension = 0
+    if has_partner:
+        partner_pension = _pension_inputs(st, "Partner's", "PARTNER", "rg_partner")
+    else:
+        set_override(st, "PARTNER_PENSION_MONTHLY", 0)
+    if your_pension > 0 or partner_pension > 0:
+        st.caption(
+            "Pension income is taxed as ordinary income (no Social Security or "
+            "Medicare tax) and counts toward health-insurance and Medicare "
+            "income limits. Enter the amount payable while both of you are "
+            "alive; a survivor step-down is not modeled yet.")
+    else:
+        st.caption("No pension. Add one if a job pension or annuity will pay you monthly.")
 
     # ----- Long-term care -----
     _section_label(st, "Long-term care")

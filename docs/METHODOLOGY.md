@@ -72,7 +72,7 @@ Earlier versions also subtracted σ_p²/2 from every draw, which counted the dra
 
 ### 3.4 Clamping
 
-Annual portfolio returns are clamped to **[−35%, +50%]** for an 80/20 portfolio. These bounds bracket the worst 12-month real return in the historical S&P 500/Treasury record (≈ −38.5%, 1931) and the best (≈ +57.6%, 1933). Clamping prevents pathological tail draws from dominating the distribution while still allowing credible crisis-level drawdowns.
+Annual portfolio returns are clamped to **[−35%, +50%]**. These bounds bracket the worst 12-month real return in the historical S&P 500/Treasury record (≈ −38.5%, 1931) and the best (≈ +57.6%, 1933). Clamping prevents pathological tail draws from dominating the distribution while still allowing credible crisis-level drawdowns. The clamp is **moment-matched**: the underlying normal is widened/shifted so the clamped draw still has exactly the configured portfolio mean and volatility (a plain clamped normal would run about 0.2 points low on mean and a point low on volatility at 100% stocks, so the labels would not describe the draws). The same seeded shocks are used; only their mapping to returns changes.
 
 ### 3.5 Scenarios
 
@@ -90,11 +90,11 @@ All values below are **real** (inflation-adjusted) returns.
 
 ### 3.6 Historical replay ("If you had retired in a real year")
 
-`run_detailed_simulation(retirement_age, historical_start_year=Y)` replays real market history instead of drawing returns. The first retirement year earns year `Y`'s returns, the next year `Y+1`'s, and so on to the plan's end. The working years before use the years just before `Y` (`historical_replay_years`). Each year the stock and bond sleeves earn that year's **real** stock and bond returns from `historical_returns.py` (1926-2024, already after inflation, so nothing is deflated), less `INVESTMENT_FEE_RATE`, at the plan's mix for that age (`calculate_asset_allocation`, so glide paths and bond tents apply). Real data is not clamped (§3.4). A year outside 1926-2024 earns the plan's expected median (geometric) real return for that mix, after fees, with no randomness (`geometric_portfolio_return`). No market draws are made, so a replay is deterministic; the non-market draws (healthcare and childcare inflation, long-term care) still use `random_seed`.
+`run_detailed_simulation(retirement_age, historical_start_year=Y)` replays real market history instead of drawing returns. The first retirement year earns year `Y`'s returns, the next year `Y+1`'s, and so on to the plan's end. The working years before use the years just before `Y` (`historical_replay_years`). Each year the stock and bond sleeves earn that year's **real** stock and bond returns from `historical_returns.py` (1926-2025, already after inflation, so nothing is deflated), less `INVESTMENT_FEE_RATE`, at the plan's mix for that age (`calculate_asset_allocation`, so glide paths and bond tents apply). Real data is not clamped (§3.4). A year outside 1926-2025 earns the plan's expected median (geometric) real return for that mix, after fees, with no randomness (`geometric_portfolio_return`). No market draws are made, so a replay is deterministic; the non-market draws (healthcare and childcare inflation, long-term care) still use `random_seed`.
 
 The Stress tests tab (`sim_runner.plan_historical_backtest`) replays the plan once per start year, with the same seed for every year so they differ only by their markets. It uses the start years whose whole plan (working years and retirement) fits inside the data. When fewer than 10 such years exist (a plan of more than about 90 years), the range starts at 1926 and the years outside the data use the expected return; the caption says how many start years that affects. The start years overlap heavily, so they are far fewer independent tests than their count suggests, and past sequences don't bound future ones.
 
-The older `historical_sequence=` mode (`SEQUENCE_TESTS`, nominal stock returns 2000-2024 deflated by the expected inflation rate, bonds drawn around each stock return) is unchanged.
+The older `historical_sequence=` mode (`SEQUENCE_TESTS`, nominal stock returns 2000-2025 deflated by the expected inflation rate, bonds drawn around each stock return) is unchanged.
 ---
 
 ## 4. Inflation
@@ -183,7 +183,7 @@ Each retirement year proceeds in this order:
 1. **Compute gross annual expenses** — sum of housing, food, transport, healthcare (age-banded), child costs (each child in `CHILDREN` costs their own monthly amount from birth until their own leave-home age, plus their `childcare_monthly` until age 5), college (paid first from that child's own 529), leisure, and discretionary (see 6.1 and 6.2 for housing and the retirement lifestyle phases).
 2. **Apply dynamic spending adjustments** (Section 8) if enabled.
 3. **Apply return-based spending adjustments** (Section 9) if enabled.
-4. **Subtract Social Security** income for both spouses, if each has reached their claim age. Benefits start at the claim age even while still working (the working-year cash flow adds them, with the taxable part taxed as ordinary income). The earnings test applies to anyone who claims before full retirement age and still earns wages (Section 12.4).
+4. **Subtract Social Security and pension** income for both spouses, if each has reached their claim/ pension start age. Pension cash after tax offsets withdrawals the same way, and any surplus is banked. Benefits start at the claim age even while still working (the working-year cash flow adds them, with the taxable part taxed as ordinary income). The earnings test applies to anyone who claims before full retirement age and still earns wages (Section 12.4).
 5. **Subtract RMD** income (Section 13) — RMDs must be withdrawn regardless of need.
 6. **Compute net withdrawal** needed from the portfolio = expenses + taxes − SS − RMD surplus.
 7. **Withdraw from accounts** in the tax-efficient order described in Section 7.
@@ -267,11 +267,18 @@ with π the expected general inflation (`EXPECTED_INFLATION`). This is the same 
 
 ## 7. Withdrawal order
 
-The engine uses a strict tax-efficient withdrawal hierarchy
-(`_withdrawal_order`). The split is the **primary's** age; the penalty on a
-traditional draw is then decided by the **account owner's** age, so a
-younger partner's traditional account is penalized even after the primary
-passes 59½. Mandatory draws come first each retirement year, before this
+The engine uses a strict tax-efficient withdrawal hierarchy. Traditional
+accounts are split by whether **that account's owner** can draw
+penalty-free (owner past 59½, or Rule of 55 on their employer 401(k),
+`RULE_OF_55_ENABLED`):
+penalty-free traditional money comes before Roth, penalized traditional
+money after it. An age-gap couple therefore never pays a penalty one
+partner's accounts could have avoided — a younger partner's traditional
+account is not drained while the primary's penalty-free money remains,
+and an older partner's penalty-free traditional money is drawn before
+Roth even while the primary is under 59½. When both owners are on the
+same side of 59½ and no Rule of 55 applies, the order is the familiar
+one below. Mandatory draws come first each retirement year, before this
 waterfall funds spending: RMDs, then any SEPP payment, then Social
 Security, and Roth conversions after the spending withdrawals
 (Section 14).
@@ -281,7 +288,9 @@ Security, and Roth conversions after the spending withdrawals
 1. Cash reserves
 2. Taxable brokerage (long-term gains at the average embedded-gain ratio;
    Section 16 and `TAX_MODEL.md` §3.2)
-3. Roth 401(k) / Roth IRA — the **whole balance** is reachable at this
+3. Traditional money an owner can already draw penalty-free — an older
+   partner past 59½, or a Rule-of-55 401(k) (ordinary income, no penalty)
+4. Roth 401(k) / Roth IRA — the **whole balance** is reachable at this
    step, not only contributions. With `ROTH_LADDER_ENABLED` off (the
    default) the draw is tax- and penalty-free however large, including
    earnings and unseasoned conversions: an optimistic simplification. With
@@ -290,30 +299,34 @@ Security, and Roth conversions after the spending withdrawals
    inside five taxable years), then earnings (taxable until qualified);
    Roth 401(k) is pro-rata basis/earnings under its own clock
    (`TAX_MODEL.md` §10.2).
-4. Traditional 401(k) / IRA (ordinary income + 10% early-withdrawal
-   penalty, unless an opt-in exception applies: Rule of 55 on a 401(k)
-   after separating at 55+, `RULE_OF_55_ENABLED`; a scheduled SEPP payment
-   is taken separately, before this waterfall, `SEPP_72T_ENABLED` —
-   `TAX_MODEL.md` §8)
-5. HSA for non-medical use (ordinary income + 20% penalty before 65)
+5. Traditional 401(k) / IRA whose owner cannot yet draw penalty-free
+   (ordinary income + 10% early-withdrawal penalty; a scheduled SEPP
+   payment is taken separately, before this waterfall, `SEPP_72T_ENABLED`
+   — `TAX_MODEL.md` §8)
+6. HSA for non-medical use (ordinary income + 20% penalty before the
+   owner's 65)
 
 ### 7.2 Age 59½ and later, non-medical need
 
 1. Cash reserves
 2. Taxable brokerage (LTCG)
-3. Traditional 401(k) / IRA (ordinary income; a younger partner's account
-   is still penalized until their own 59½, subject to the same exceptions)
+3. Traditional 401(k) / IRA whose owner can draw penalty-free (ordinary
+   income)
 4. Roth 401(k) / Roth IRA (tax-free with the ladder off; with it on,
    earnings are taxable until that owner's qualified-distribution clock —
    five taxable years from their first Roth year — and 59½ are both met)
-5. HSA for non-medical use (ordinary income + 20% penalty until 65;
-   ordinary income only from 65)
+5. Traditional 401(k) / IRA whose owner is still under 59½ (ordinary
+   income + 10% penalty, subject to the same exceptions) — a younger
+   partner's account waits behind Roth until their own 59½
+6. HSA for non-medical use (ordinary income + 20% penalty until the
+   owner's 65; ordinary income only from 65; an owner past 65 is drawn
+   before a younger owner's HSA)
 
 ### 7.3 Medical need, at any age
 
 A qualified-medical need is funded in a different order: cash, then **HSA
-second** (tax-free), then taxable, then Roth before 59½ / traditional at or
-after 59½, then the other of those two. Non-medical HSA money is last in
+second** (tax-free), then taxable, then penalty-free traditional, Roth,
+and penalized traditional, as above. Non-medical HSA money is last in
 the non-medical order above; it is never the medical source of last resort.
 
 **Rationale.** Drawing from taxable first realizes LTCG at preferential
@@ -423,7 +436,9 @@ If `LTC_ENABLED = True`, an additional long-term-care shock is modeled in late-l
 
 ---
 
-## 12. Social Security
+## 12. Social Security and pensions
+
+Pensions (`YOUR_PENSION_*` / `PARTNER_PENSION_*`, default $0) pay each person a monthly amount from their own start age, working or not. The amount is in today's dollars at the start age and then grows at its COLA relative to general inflation, so a no-COLA pension shrinks in today's dollars. The taxable share (default all of it) is ordinary income on the recipient's return — federal/state tax with the state's retirement-income exclusion, no FICA — recognized before Social Security is sized, so it counts in the provisional-income formula, ACA MAGI, the IRMAA lookback and Roth-conversion room. The untaxed share is cash outside AGI/MAGI. Pension cash after tax offsets retirement withdrawals like Social Security, and any surplus is banked. The survivor share is recorded but not applied: with no mortality model both people are assumed alive to the plan's end, the same limitation as Social Security survivor benefits, so enter the amount payable while both are alive.
 
 ### 12.1 Full retirement age
 
@@ -652,8 +667,8 @@ The Money check-up has no area or children, so its line uses US average prices a
   not modeled** and an imported or API MFS value is rejected by
   `normalize_filing_status` rather than silently becoming MFJ
   (`TAX_MODEL.md` §1).
-- **Geography:** federal + any state or DC (2026 tables; `state_tax_data.py`, sources in `DATA_SOURCES.md`). City/county income taxes, state credits (other than California's exemption credits) and itemized deductions are not modeled; some states' figures are labelled approximate. Federal tax credits other than the child tax credit (working years only; see `TAX_MODEL.md`) are not modeled.
-- **Not modeled:** inherited IRAs (no 10-year rule accounting), pension income, rental real estate, a second home held at the same time as the main one, annuities, cash-value life insurance, business equity, deferred comp.
+- **Geography:** federal + any state or DC (2026 tables; `state_tax_data.py`, sources in `DATA_SOURCES.md`). City/county income taxes, state credits (other than California's exemption credits) and itemized deductions are not modeled; some states' figures are labelled approximate. Federal tax credits other than the child tax credit (see `TAX_MODEL.md`) are not modeled.
+- **Not modeled:** inherited IRAs (no 10-year rule accounting), pension survivor step-downs and lump-sum/election choices, rental real estate, a second home held at the same time as the main one, annuities, cash-value life insurance, business equity, deferred comp.
 - **Medicare** is per-enrollee Part B + Part D IRMAA surcharge + a flat
   $200/month supplemental estimate, floored by age-banded all-in costs,
   starting at 65 for each adult and priced on each return's MAGI from two

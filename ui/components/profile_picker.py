@@ -2,30 +2,31 @@
 from __future__ import annotations
 
 import hashlib
-import json
 import os
 import warnings
 
 try:
     from utils.hosting import is_hosted
-    from utils.profile_io import deserialize_overrides, personal_profile_path
+    from utils.profile_io import deserialize_profile, personal_profile_path
 except ImportError:  # pragma: no cover
     from ui.utils.hosting import is_hosted  # type: ignore
-    from ui.utils.profile_io import deserialize_overrides, personal_profile_path  # type: ignore
+    from ui.utils.profile_io import deserialize_profile, personal_profile_path  # type: ignore
 
 # "My situation" is your own saved profile: an app-export JSON (Settings -> Save)
 # kept OUTSIDE the repository at ~/.config/retirement-sim/my_profile.json, or
 # wherever RETIREMENT_SIM_PROFILE points, so personal numbers never get
 # committed. Its optional top-level "label" names the picker entry; a label like
-# "My situation (Name & Name)" also feeds the top bar's Name(s) metric. With no
-# file, the entry simply doesn't appear.
+# "My situation (Name & Name)" also feeds the top bar's Name(s) metric. Its
+# optional extra/simple/pins sections load with it, like a Save / Load upload.
+# With no file, the entry simply doesn't appear.
 MY_SITUATION_DEFAULT_LABEL = "My situation"
 
 
-def _read_personal_profile(path: str | None = None) -> tuple[str, dict, str] | None:
-    """(label, overrides, fingerprint) for the private profile, or None when there isn't one.
-    The fingerprint is a short hash of the bytes that were read, so it names exactly the
-    profile this process holds (see ``PERSONAL_PROFILE_FP``)."""
+def _read_personal_profile(path: str | None = None) -> tuple[str, dict, str, dict] | None:
+    """(label, overrides, fingerprint, sections) for the private profile, or None when
+    there isn't one. The fingerprint is a short hash of the bytes that were read, so it
+    names exactly the profile this process holds (see ``PERSONAL_PROFILE_FP``).
+    ``sections`` is the whole profile as ``deserialize_profile`` returns it."""
     if is_hosted():
         return None
     path = path or personal_profile_path()
@@ -34,15 +35,15 @@ def _read_personal_profile(path: str | None = None) -> tuple[str, dict, str] | N
     try:
         with open(path, "rb") as fh:
             raw = fh.read()
-        text = raw.decode("utf-8")
-        overrides = deserialize_overrides(text)
-        label = json.loads(text).get("label")
+        profile = deserialize_profile(raw.decode("utf-8"))
     except Exception as exc:  # broken file: leave the entry out, never crash the app
         warnings.warn(f"Ignoring unreadable profile {path}: {exc}")
         return None
+    label = profile.get("label")
     if not isinstance(label, str) or not label.strip():
         label = MY_SITUATION_DEFAULT_LABEL
-    return label.strip(), overrides, hashlib.sha256(raw).hexdigest()[:16]
+    return (label.strip(), profile["overrides"],
+            hashlib.sha256(raw).hexdigest()[:16], profile)
 
 
 def load_personal_profile(path: str | None = None) -> tuple[str, dict] | None:
@@ -50,6 +51,15 @@ def load_personal_profile(path: str | None = None) -> tuple[str, dict] | None:
     A hosted app never offers one, even if a profile file is on the server."""
     found = _read_personal_profile(path)
     return found[:2] if found else None
+
+
+def load_personal_sections(path: str | None = None) -> dict | None:
+    """The private profile's extra/simple/pins sections (the whole-profile dict
+    ``deserialize_profile`` returns), or None when there is no profile. A file
+    saved before sections existed returns a dict with none of them, which a
+    load treats as "clear those sections"."""
+    found = _read_personal_profile(path)
+    return found[3] if found else None
 
 
 def _load_my_situation(path: str | None = None) -> dict | None:
@@ -156,11 +166,30 @@ _MY_SITUATION = _MY_SITUATION_READ[:2] if _MY_SITUATION_READ else None
 # server restarts, so the browser copy's "file changed" check compares against this, not the
 # file on disk now (persist.file_fp).
 PERSONAL_PROFILE_FP = _MY_SITUATION_READ[2] if _MY_SITUATION_READ else None
+# The personal profile's label and its extra/simple/pins sections, as read at
+# start-up (the same bytes the fingerprint names). None when there is no file.
+PERSONAL_PROFILE_LABEL = _MY_SITUATION_READ[0] if _MY_SITUATION_READ else None
+PERSONAL_PROFILE_SECTIONS = _MY_SITUATION_READ[3] if _MY_SITUATION_READ else None
 if _MY_SITUATION is not None:
     PROFILES = {_MY_SITUATION[0]: _MY_SITUATION[1], **PROFILES}
 
 # The app opens on your own profile when you have one, else the first preset.
 DEFAULT_PROFILE = next(iter(PROFILES))
+
+
+def apply_personal_sections(st) -> bool:
+    """Put the personal profile's extra/simple/pins into the session, clearing
+    any section the file does not carry. False (and no change) when there is
+    no personal profile. Used at start-up when the file wins over the browser
+    copy, and when the picker entry is chosen."""
+    if PERSONAL_PROFILE_SECTIONS is None:
+        return False
+    try:
+        from utils.persist import apply_profile_sections
+    except ImportError:  # pragma: no cover
+        from ui.utils.persist import apply_profile_sections  # type: ignore
+    apply_profile_sections(st, PERSONAL_PROFILE_SECTIONS)
+    return True
 
 
 GEN_KEY = "_profile_selectbox_gen"
@@ -229,13 +258,17 @@ def render(st) -> None:
             pass
         st.session_state.pop("_main_pending", None)
         st.session_state.pop("_extras_pending", None)
+        # A goal-lever preview/undo belongs to the profile just left (the sweep
+        # below would drop these too; say so where the switch happens).
+        st.session_state.pop("goal_try", None)
+        st.session_state.pop("goal_undo", None)
         st.session_state["user_overrides"] = dict(preset)
         st.session_state["results"] = None
         st.session_state["whatif_results"] = None
         # If the preset carries an explicit compensation ramp, mark it customized
         # so sec_income preserves it instead of overwriting with its auto table.
         st.session_state["si_comp_customized"] = "YOUR_COMPENSATION_BY_AGE" in preset
-        for k in ("fi_result", "swr_result", "last_run_inputs_hash"):
+        for k in ("fi_result", "swr_result", "last_run_inputs_hash", "last_run_overrides"):
             st.session_state.pop(k, None)
         # Clear EVERY widget's session_state entry so all inputs re-initialize
         # from the new profile. A widget's stored key takes precedence over its
@@ -285,6 +318,12 @@ def render(st) -> None:
         except Exception:  # pragma: no cover
             from ui.utils.widget_sync import sync_widgets_from_overrides  # type: ignore
         sync_widgets_from_overrides(st)
+        # Your own profile is a saved snapshot, not a starting point: its
+        # extra/simple/pins replace the session's (a section the file does not
+        # carry is cleared). A built-in preset leaves the check-up answers and
+        # pins alone, as before, so scenarios can be pinned across presets.
+        if selected == PERSONAL_PROFILE_LABEL:
+            apply_personal_sections(st)
         # NOTE: deliberately NOT calling sim_runner.clear_cache() here. The cache
         # is content-keyed on (hashed overrides, n_simulations, target age), so a
         # different profile misses it naturally. Clearing only evicted the OTHER

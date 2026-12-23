@@ -304,7 +304,7 @@ INCLUDE_SOCIAL_SECURITY = True
 
 # --- Return scenario ---
 # 'conservative'  : 7% stock / 2% bond real — prudent planning
-# 'historical'    : 8.7% stock / 3.1% bond real — 1926-2024 mean
+# 'historical'    : 8.7% stock / 3.1% bond real — 1926-2025 mean
 # 'pessimistic'   : 5% stock / 1% bond real — stress test
 ACTIVE_RETURN_SCENARIO = 'historical'
 

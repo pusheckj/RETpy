@@ -3576,7 +3576,7 @@ def backtest_start_years(retirement_age: int) -> Tuple[List[int], bool]:
     year of every replay is inside the data.
 
     Preferred: the start years whose whole plan -- working years before and
-    retirement years after -- falls in 1926-2024. A very long plan leaves fewer
+    retirement years after -- falls in 1926-2025. A very long plan leaves fewer
     than BACKTEST_MIN_YEARS of those; then the range runs from 1926 instead,
     and the years outside the data use the expected return
     (account_simulation.historical_replay_return)."""

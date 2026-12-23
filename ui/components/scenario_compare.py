@@ -14,6 +14,7 @@ estimate a differing input's isolated effect, but never touches the main
 """
 from __future__ import annotations
 
+import copy
 from typing import Any, Dict
 
 from utils.formatting import money, pct
@@ -76,18 +77,25 @@ def render(st, results: dict | None) -> None:
         st.caption("Run a simulation to pin a scenario.")
         return
 
+    # Pin the inputs that produced these results (app._finish_main's snapshot),
+    # not the live inputs: an edit since the run must not relabel old numbers.
+    snapshot = st.session_state.get("last_run_overrides")
+    can_pin = isinstance(snapshot, dict)
     with st.form("pin_scenario_form", clear_on_submit=True):
         cols = st.columns([3, 1], vertical_alignment="bottom")
         with cols[0]:
             default_name = f"Scenario {len(pinned) + 1}"
             name = st.text_input("Name this scenario", value=default_name, key="pin_scenario_name")
         with cols[1]:
-            submitted = st.form_submit_button("Pin this scenario", width="stretch")
-    if submitted:
+            submitted = st.form_submit_button(
+                "Pin this scenario", width="stretch", disabled=not can_pin,
+                help=None if can_pin else "Run a simulation first, so the pin "
+                                          "saves the inputs behind these results.")
+    if submitted and can_pin:
         label = (name or "").strip() or f"Scenario {len(pinned) + 1}"
         pinned[label] = {
-            "summary": _extract_summary(results),
-            "overrides": dict(st.session_state.get("user_overrides", {})),
+            "summary": copy.deepcopy(_extract_summary(results)),
+            "overrides": copy.deepcopy(snapshot),
         }
 
     if not pinned:

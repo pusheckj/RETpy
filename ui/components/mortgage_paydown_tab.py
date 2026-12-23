@@ -35,7 +35,12 @@ STATE_KEY = "mortgage_paydown_result"
 
 def render(st, results: dict = None, chart_key: str = "mortgage_paydown") -> None:
     res = st.session_state.get(STATE_KEY)
-    if not res or not res.get("curve"):
+    # Stamp guard (as goal_levers): a sweep from an earlier run must not sit
+    # beside the new main results while its replacement computes. Unstamped
+    # (pre-stamp) results count as mismatched.
+    stamp = st.session_state.get("last_run_inputs_hash")
+    if (not res or not res.get("curve") or stamp is None
+            or res.get("_inputs_hash") != stamp):
         st.caption(
             "The mortgage paydown check runs with the rest of the page. "
             "If it's not done yet, give it a moment or click **Run simulation**."
