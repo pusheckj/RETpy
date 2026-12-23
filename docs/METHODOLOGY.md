@@ -497,11 +497,15 @@ Conversion income is added to ordinary income for the year and taxed
 accordingly. Room is the fill target minus ordinary income already
 recognized that year (`year_ordinary_income`, or each return's own income
 on two returns), computed **before** the standard deduction — so the fill
-is conservative in that sense — but it does not reserve room for capital
-gains already realized, and it is set before the taxable-Social-Security
-true-up, so the year's total MAGI and taxable income can exceed the nominal
-bracket-fill target even though conversion income itself is capped as
-described. Within a retirement year the order is RMDs first, then any SEPP
+is conservative in that sense. Taxable Social Security counts in that
+ordinary income even though it is only booked in the year-end true-up:
+conversions are sized after it, solving for the conversion whose income
+plus the taxable benefits it creates (provisional-income formula) lands
+ordinary income on the target, per return. A year claiming Social
+Security therefore converts less than the bare bracket room — before,
+it overshot the target by the whole taxable benefit. Room does not
+reserve for capital gains already realized, so the year's total MAGI can
+still exceed the nominal bracket-fill target. Within a retirement year the order is RMDs first, then any SEPP
 payment, then Social Security and the spending withdrawals, and conversions
 after them; an RMD therefore consumes conversion room, as in law it must be
 taken before converting.
@@ -515,8 +519,11 @@ contributions, conversion cohorts FIFO with 10% recapture on the taxable
 part inside five taxable years, then earnings taxable until that owner's
 qualified-distribution clock and 59½ are met; Roth 401(k) is pro-rata
 under its own clock. Unknown opening basis/history (`None`) counts the
-whole opening balance as basis with a seasoned clock, explicitly. Full
-detail: `TAX_MODEL.md` §10.2.
+whole opening balance as basis with a seasoned clock, explicitly; past
+conversions in the opening balance can be recorded as dated layers
+(`YOUR_PAST_ROTH_CONVERSIONS` / `PARTNER_...`) so their recapture clocks
+run, and a partner's backdoor Roth is booked as a nontaxable conversion
+layer exactly as the primary's is. Full detail: `TAX_MODEL.md` §10.2.
 
 **Roth conversion optimizer (Deep dives -> Roth conversions).** `sim_runner.plan_roth_sweep` runs the plan at the target age with no conversions and with nine settings: fill the 12%, 22% or 24% bracket, with a yearly cap of $50K, $100K or $200K, plus your own setting if it is not one of them. Because the engine compares the fill target with income **before** the standard deduction, "fill the X% bracket" is the bracket's top plus the standard deduction for the filing status of your return (2026 joint: $133,000 / $243,600 / $435,750; `ui/utils/roth_brackets.py`, from `FEDERAL_BRACKETS_BY_STATUS` and `STANDARD_DEDUCTION_BY_STATUS`). The 65+ extra deduction is left out, so after 65 the fill stops a little short. Each setting runs the same count as the safe-withdrawal sweep (the app's simulation count, between 300 and 3,000) on the same seeds as the main run, so your own setting's success equals the plan's. The best setting has the highest success (ties: the larger median ending balance). Because every setting sees the same market paths, a setting is compared with the best path by path: it is marked "within noise" when its gap is at most 2 paired standard errors (the standard deviation of the per-path differences over the square root of the path count). Taxes are the median of `total_taxes_paid` per path: income tax and penalties paid from the accounts in retirement, in today's dollars.
 

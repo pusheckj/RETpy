@@ -130,6 +130,16 @@ YOUR_TRADITIONAL_IRA = 0
 # distribution clock accurately when ROTH_LADDER_ENABLED is on.
 YOUR_ROTH_IRA_CONTRIBUTION_BASIS = None
 YOUR_FIRST_ROTH_IRA_TAX_YEAR = None
+# Past Roth IRA conversions still in the opening balance, oldest first:
+# [{"tax_year": 2024, "taxable": 40000, "nontaxable": 0}, ...]. ``taxable``
+# is the part included in income in the conversion year (the part subject
+# to the 10% recapture tax inside five taxable years and before 59.5);
+# ``nontaxable`` is converted basis. Contribution basis above EXCLUDES
+# conversions: they are a separate ordering layer. Empty = none recorded
+# (the old behavior; an unrecorded past conversion is then whatever the
+# basis figure above says it is). Recording one also dates the first
+# Roth IRA tax year to its year unless an earlier year is set above.
+YOUR_PAST_ROTH_CONVERSIONS = []
 YOUR_ROTH_401K = 0
 YOUR_ROTH_401K_BASIS = None
 YOUR_FIRST_ROTH_401K_TAX_YEAR = None
@@ -154,6 +164,7 @@ PARTNER_401K = 7_000
 PARTNER_ROTH_IRA = 2_500
 PARTNER_ROTH_IRA_CONTRIBUTION_BASIS = None
 PARTNER_FIRST_ROTH_IRA_TAX_YEAR = None
+PARTNER_PAST_ROTH_CONVERSIONS = []  # same shape as YOUR_PAST_ROTH_CONVERSIONS
 PARTNER_ROTH_401K = 0
 PARTNER_ROTH_401K_BASIS = None
 PARTNER_FIRST_ROTH_401K_TAX_YEAR = None
@@ -454,6 +465,10 @@ PARTNER_401K_CONTRIBUTION = 2_500  # ~6% of salary (median contribution)
 PARTNER_401K_MATCH_PCT = 0.0       # Many jobs have no match
 # Roth IRA, limited by earned income and the IRA limit. No income phase-out: above
 # the direct-Roth range it is a backdoor Roth, as YOUR_BACKDOOR_ROTH is for you.
+# The split matters for withdrawability: the direct part is contribution
+# basis (reachable any time), the backdoor part is a nontaxable conversion
+# layer (reachable penalty-free, but only in conversion order, behind any
+# older unseasoned taxable conversion) -- exactly as your backdoor is kept.
 PARTNER_ROTH_CONTRIBUTION = 2_000
 PARTNER_BROKERAGE_CONTRIBUTION = 0 # Annual partner after-tax savings to brokerage
 
@@ -2904,7 +2919,10 @@ ENABLE_ROTH_CONVERSION = True  # Toggle Roth conversion strategy on/off
 # FEDERAL_BRACKETS_BY_STATUS); a number applies to every return. Compared
 # against the year's ordinary income (before the standard deduction), so the
 # fill stops short of the bracket top by the deduction -- a deliberately
-# conservative reading.
+# conservative reading. Taxable Social Security counts in that ordinary
+# income: conversions are sized AFTER it, including the extra benefits the
+# conversion itself makes taxable (the provisional-income formula), so a
+# year claiming Social Security converts less than the bare bracket room.
 ROTH_CONVERSION_TARGET_BRACKET = None
 ROTH_CONVERSION_TARGET_BY_STATUS = {
     status: brackets[1][0] for status, brackets in FEDERAL_BRACKETS_BY_STATUS.items()

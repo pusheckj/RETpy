@@ -447,13 +447,14 @@ Applied in addition to guardrails.
 | Parameter | Default | Description |
 |---|---|---|
 | `ENABLE_ROTH_CONVERSION` | `True` | Convert traditional → Roth during low-income retirement years. |
-| `ROTH_CONVERSION_TARGET_BRACKET` | `None` | Convert enough to fill up to this income; `None` = the top of the 12% bracket for the filing status. |
+| `ROTH_CONVERSION_TARGET_BRACKET` | `None` | Convert enough to fill up to this income; `None` = the top of the 12% bracket for the filing status. Taxable Social Security counts toward the fill, including benefits the conversion itself makes taxable. |
 | `ROTH_CONVERSION_MAX_ANNUAL` | `$100,000` | Hard cap per year. |
 | `ROTH_CONVERSION_STOP_AGE` | `67` | Stop once SS starts pushing up ordinary income. |
 | `ROTH_LADDER_ENABLED` | `False` | `False` keeps the optimistic simplification that Roth withdrawals are always tax- and penalty-free. `True` applies IRS rules per owner: Roth IRA contributions first, conversion cohorts FIFO (10% recapture on the taxable part inside five taxable years and before 59.5), then earnings (taxable until qualified: five taxable years from the first Roth year and 59.5); Roth 401(k) withdrawals are pro-rata basis/earnings under their own clock. |
 | `YOUR_ROTH_IRA_CONTRIBUTION_BASIS` / `PARTNER_...` | `None` | Opening Roth IRA contribution basis. `None` = unknown, so the whole opening balance counts as basis and the five-year clock as seasoned (the legacy assumption, now explicit). Set a number (0 allowed) to model earnings. |
 | `YOUR_FIRST_ROTH_IRA_TAX_YEAR` / `PARTNER_...` | `None` | First Roth IRA tax year for the qualified-distribution clock. `None` = unknown/seasoned. |
-| `YOUR_ROTH_401K` / `PARTNER_ROTH_401K` | `0` | Opening designated Roth 401(k) balance, with matching `..._BASIS` (`None` = all basis) and `YOUR_FIRST_ROTH_401K_TAX_YEAR` / `PARTNER_...` clock fields. |
+| `YOUR_PAST_ROTH_CONVERSIONS` / `PARTNER_...` | `[]` | Past Roth IRA conversions still in the opening balance: `[{"tax_year": 2024, "taxable": 40000, "nontaxable": 0}]`, oldest first. Contribution basis excludes them; a recorded conversion dates the qualified clock. Empty = none recorded. |
+| `YOUR_ROTH_401K` / `PARTNER_ROTH_401K` | `0` | Opening designated Roth 401(k) balance, with matching `..._BASIS` (`None` = all basis) and `YOUR_FIRST_ROTH_401K_TAX_YEAR` / `PARTNER_...` clock fields, entered in the ladder section. History is kept even at a $0 balance. |
 | `YOUR_TRADITIONAL_IRA_BASIS` / `PARTNER_...` | `0` | After-tax traditional IRA basis (Form 8606), recovered pro-rata on withdrawals and conversions. |
 
 Conversions always land in the converting owner's own Roth IRA, which is

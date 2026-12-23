@@ -187,20 +187,26 @@ def render_body(st) -> None:
             "Opening Roth history is unknown unless you enter it: by default "
             "the whole starting balance counts as contribution basis and its "
             "5-year clock as already seasoned. Enter -1 to keep that "
-            "assumption, or a basis / first Roth tax year for each person."
+            "assumption, or a basis / first Roth tax year for each person, "
+            "for the Roth IRA and the Roth 401(k) separately -- they have "
+            "separate clocks, and Roth 401(k) withdrawals are part earnings."
         )
-        for label, basis_key, year_key, widget in (
-                ("Your", "YOUR_ROTH_IRA_CONTRIBUTION_BASIS",
+        for label, kind, basis_key, year_key, widget in (
+                ("Your", "Roth IRA", "YOUR_ROTH_IRA_CONTRIBUTION_BASIS",
                  "YOUR_FIRST_ROTH_IRA_TAX_YEAR", "ea_your_roth"),
-                ("Partner", "PARTNER_ROTH_IRA_CONTRIBUTION_BASIS",
-                 "PARTNER_FIRST_ROTH_IRA_TAX_YEAR", "ea_partner_roth")):
+                ("Partner", "Roth IRA", "PARTNER_ROTH_IRA_CONTRIBUTION_BASIS",
+                 "PARTNER_FIRST_ROTH_IRA_TAX_YEAR", "ea_partner_roth"),
+                ("Your", "Roth 401(k)", "YOUR_ROTH_401K_BASIS",
+                 "YOUR_FIRST_ROTH_401K_TAX_YEAR", "ea_your_roth401k"),
+                ("Partner", "Roth 401(k)", "PARTNER_ROTH_401K_BASIS",
+                 "PARTNER_FIRST_ROTH_401K_TAX_YEAR", "ea_partner_roth401k")):
             c1, c2 = st.columns(2)
             with c1:
                 cur = get_override(st, basis_key, None)
                 ensure_default(st, widget + "_basis",
                                -1 if cur is None else safe_int(cur, -1))
                 b = st.number_input(
-                    f"{label} Roth IRA contribution basis ($, -1 = unknown)",
+                    f"{label} {kind} contribution basis ($, -1 = unknown)",
                     min_value=-1, max_value=100_000_000, step=1_000,
                     key=widget + "_basis")
                 set_override(st, basis_key, None if b < 0 else safe_int(b))
@@ -209,9 +215,53 @@ def render_body(st) -> None:
                 ensure_default(st, widget + "_year",
                                -1 if cur is None else safe_int(cur, -1))
                 y = st.number_input(
-                    f"{label} first Roth IRA tax year (-1 = unknown)",
+                    f"{label} first {kind} tax year (-1 = unknown)",
                     min_value=-1, max_value=2100, step=1, key=widget + "_year")
                 set_override(st, year_key, None if y < 0 else safe_int(y))
+        st.caption(
+            "Converted money in the starting Roth IRA balance? Record a "
+            "past conversion so its own 5-year clock runs: the part that "
+            "was taxed in the conversion year, any nontaxable part, and "
+            "that year. Contribution basis above excludes conversions. "
+            "Leave the amounts at 0 if there was none. (One per person "
+            "here; a profile can carry more.)"
+        )
+        for label, past_key, widget in (
+                ("Your", "YOUR_PAST_ROTH_CONVERSIONS", "ea_your_past_conv"),
+                ("Partner", "PARTNER_PAST_ROTH_CONVERSIONS",
+                 "ea_partner_past_conv")):
+            existing = get_override(st, past_key, None) or []
+            first = existing[0] if existing and isinstance(existing[0], dict) else {}
+            c1, c2, c3 = st.columns(3)
+            with c1:
+                ensure_default(st, widget + "_taxable",
+                               safe_int(first.get("taxable", 0), 0))
+                taxable = st.number_input(
+                    f"{label} past conversion, taxable part ($)",
+                    min_value=0, max_value=100_000_000, step=1_000,
+                    key=widget + "_taxable")
+            with c2:
+                ensure_default(st, widget + "_nontaxable",
+                               safe_int(first.get("nontaxable", 0), 0))
+                nontaxable = st.number_input(
+                    f"{label} past conversion, nontaxable part ($)",
+                    min_value=0, max_value=100_000_000, step=1_000,
+                    key=widget + "_nontaxable")
+            with c3:
+                ensure_default(st, widget + "_year",
+                               safe_int(first.get("tax_year", 0), 0))
+                year = st.number_input(
+                    f"{label} past conversion tax year (0 = none)",
+                    min_value=0, max_value=2100, step=1,
+                    key=widget + "_year")
+            entry = []
+            if safe_int(taxable) + safe_int(nontaxable) > 0 and safe_int(year) > 0:
+                entry = [{"tax_year": safe_int(year),
+                          "taxable": safe_int(taxable),
+                          "nontaxable": safe_int(nontaxable)}]
+            # Keep any further recorded conversions from the profile:
+            # this row edits only the first.
+            set_override(st, past_key, entry + list(existing[1:]))
     conversions_on = bool(get_override(st, "ENABLE_ROTH_CONVERSION", True))
     if v and not conversions_on:
         st.warning(

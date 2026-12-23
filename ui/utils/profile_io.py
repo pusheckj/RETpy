@@ -192,6 +192,22 @@ def sanitize_overrides(overrides: dict) -> dict:
             ok, rows = _fit(value, [])
             if ok:
                 out[key] = _fit_rows(rows, cfg.CHILD_DEFAULTS, lambda r: True)
+        elif key in ("YOUR_PAST_ROTH_CONVERSIONS",
+                     "PARTNER_PAST_ROTH_CONVERSIONS"):
+            # Dated conversion layers: a damaged row (no whole tax year,
+            # a negative amount) goes rather than crashing the engine,
+            # which rejects malformed layers outright.
+            ok, rows = _fit(value, [])
+            if ok:
+                out[key] = _fit_rows(
+                    rows, {"tax_year": 0, "taxable": 0, "nontaxable": 0},
+                    lambda r: (_number(r.get("tax_year")) is not None
+                               and int(r["tax_year"]) == r["tax_year"]
+                               and r["tax_year"] > 0
+                               and r.get("taxable", 0) >= 0
+                               and r.get("nontaxable", 0) >= 0
+                               and r.get("taxable", 0)
+                               + r.get("nontaxable", 0) > 0))
         elif key == "DEBTS":
             if isinstance(value, list):                  # the debts module's own cleaner never raises
                 out[key] = debts.normalize_debts(value)
