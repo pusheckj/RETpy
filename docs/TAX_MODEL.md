@@ -90,7 +90,7 @@ take-home = wages + other − 401(k) (pre-tax and Roth) − HSA − federal − 
 
 401(k) deferrals remain FICA wages; HSA contributions made through payroll do not. An employer HSA deposit (`YOUR_HSA_MATCH`) is neither federal income nor FICA wages; California and New Jersey add it to state taxable income, as they do your own HSA contributions. On a joint return each spouse's share of the income tax is pro-rata to their taxable income (used to attribute savings to each person's accounts). A comp-table row that sets `after_tax` overrides the primary's computed take-home.
 
-The employer 401(k) match is `min(deferral, match % × base)`, per person, on the whole deferral (a Roth catch-up included). The partner's Roth IRA contribution is limited by the IRA limit and earned income, with no income phase-out: above the direct-Roth range it is a backdoor Roth, as the primary's `YOUR_BACKDOOR_ROTH` is.
+The employer 401(k) match is `min(deferral, match % × base)`, per person, on the whole deferral (a Roth catch-up included). The partner's Roth IRA contribution is limited by the IRA limit and earned income, with no income phase-out: above the direct-Roth range it is a backdoor Roth, as the primary's `YOUR_BACKDOOR_ROTH` is. The direct part (what the phase-out allows at the return's MAGI, approximated by its AGI) is booked as contribution basis and the backdoor part as a nontaxable conversion layer, for each person alike, so withdrawability follows the same ordering rules for both.
 
 ---
 
@@ -467,11 +467,28 @@ whole opening balance counts as basis and the clock counts as seasoned —
 the legacy assumption, now stated rather than hidden, so saved profiles
 project as before. Set a basis (0 allowed: all earnings) and/or a first tax
 year to model earnings taxation, recapture and the qualified clock
-accurately.
+accurately. The ladder section asks for the Roth IRA and Roth 401(k)
+history separately for each person, and entered Roth 401(k) history is
+kept even at a $0 balance, so its clock survives until the first catch-up
+or mega-backdoor dollar lands there.
+
+**Past conversions can be recorded.** `YOUR_PAST_ROTH_CONVERSIONS` /
+`PARTNER_PAST_ROTH_CONVERSIONS` list conversions still in the opening
+Roth IRA balance as dated layers (`tax_year`, the `taxable` part included
+in income that year, and any `nontaxable` part), oldest first; the ladder
+section records one per person. Contribution basis excludes them. A
+recorded conversion dates the qualified clock to its year unless an
+earlier first year is set, and with basis unknown its amount comes out of
+the whole-balance-is-basis figure so the same dollars are not counted
+twice. Empty (the default) records none, and projections are unchanged.
+The bridge-to-59½ penalty-free Roth figure follows the same ordering:
+basis, then conversion layers oldest-first — a nontaxable (backdoor)
+layer is reachable, an unseasoned taxable layer blocks everything behind
+it.
 
 ### 10.3 Strategic use
 
-See `METHODOLOGY.md` §14 for the conversion policy (fill ordinary income up to the top of the 12% bracket for the filing status — $100,800 / $50,400 / $67,450 (2026) — unless `ROTH_CONVERSION_TARGET_BRACKET` is set; $100k annual cap; conversions stop once the primary reaches `ROTH_CONVERSION_STOP_AGE`, default 67 — an independent setting, not the Social Security claim age). An unmarried couple fills each person's own return. Room is the target minus ordinary income already recognized that year, before the standard deduction and before capital gains already realized are counted, so the year's total MAGI and taxable income can exceed the nominal fill target (§14).
+See `METHODOLOGY.md` §14 for the conversion policy (fill ordinary income up to the top of the 12% bracket for the filing status — $100,800 / $50,400 / $67,450 (2026) — unless `ROTH_CONVERSION_TARGET_BRACKET` is set; $100k annual cap; conversions stop once the primary reaches `ROTH_CONVERSION_STOP_AGE`, default 67 — an independent setting, not the Social Security claim age). An unmarried couple fills each person's own return. Room is the target minus ordinary income already recognized that year and minus the taxable Social Security the year will recognize, including the extra benefits the conversion itself makes taxable under the provisional-income formula, so conversions in a Social Security year are smaller than the bare bracket room and ordinary income lands on the target. Capital gains already realized are not reserved for, so total MAGI can still exceed the nominal fill target (§14).
 
 ---
 

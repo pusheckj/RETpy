@@ -464,6 +464,60 @@ class AccountType(Enum):
 _TRADITIONAL_TYPES = (AccountType.TRADITIONAL_401K, AccountType.TRADITIONAL_IRA)
 
 
+def normalize_past_roth_conversions(value, owner: str = "you") -> List[Dict[str, float]]:
+    """Past Roth IRA conversions as dated layers, oldest first.
+
+    Each entry is ``{"tax_year": int, "taxable": $, "nontaxable": $}`` (a
+    ``(tax_year, taxable, nontaxable)`` tuple is also accepted): the part
+    included in income in the conversion year and the converted-basis
+    part. ``None``/empty means none recorded. Anything else malformed --
+    a non-positive or fractional year, a negative or non-finite amount --
+    raises: a silently dropped or re-dated conversion would misstate the
+    five-year recapture clock, so it is never guessed at.
+    """
+    if value is None:
+        return []
+    if isinstance(value, (str, bytes, dict)) or not hasattr(value, "__iter__"):
+        raise ValueError(
+            f"past Roth conversions for {owner!r} must be a list of "
+            "{'tax_year', 'taxable', 'nontaxable'} entries")
+    out: List[Dict[str, float]] = []
+    for entry in value:
+        if isinstance(entry, dict):
+            year = entry.get("tax_year")
+            taxable = entry.get("taxable", 0.0)
+            nontaxable = entry.get("nontaxable", 0.0)
+        elif isinstance(entry, (list, tuple)) and len(entry) == 3:
+            year, taxable, nontaxable = entry
+        else:
+            raise ValueError(
+                f"past Roth conversion for {owner!r} must be a "
+                "{'tax_year', 'taxable', 'nontaxable'} entry, "
+                f"got {entry!r}")
+        for label, amount in (("taxable", taxable), ("nontaxable", nontaxable)):
+            if (isinstance(amount, bool) or amount is None
+                    or not isinstance(amount, (int, float))
+                    or not math.isfinite(float(amount))
+                    or float(amount) < 0):
+                raise ValueError(
+                    f"past Roth conversion {label} amount for {owner!r} "
+                    f"must be finite and >= 0, got {amount!r}")
+        if (isinstance(year, bool) or year is None
+                or not isinstance(year, (int, float))
+                or not math.isfinite(float(year))
+                or int(year) != float(year) or int(year) <= 0):
+            raise ValueError(
+                f"past Roth conversion tax_year for {owner!r} must be a "
+                f"positive whole year, got {year!r}")
+        if float(taxable) + float(nontaxable) <= 0:
+            continue
+        out.append({"tax_year": float(int(year)),
+                    "taxable": float(taxable),
+                    "nontaxable": float(nontaxable)})
+    out.sort(key=lambda c: c["tax_year"])
+    return out
+
+
 @dataclass
 class Account:
     """
@@ -497,6 +551,10 @@ class Account:
     # separately via first_roth_tax_year.
     roth_contribution_basis: Optional[float] = None
     first_roth_tax_year: Optional[int] = None
+    # Past Roth IRA conversions still in the opening balance (see
+    # normalize_past_roth_conversions). A separate ordering layer from
+    # contribution basis, which excludes them.
+    past_roth_conversions: Any = None
     # After-tax basis inside a traditional account (Form 8606 / after-tax
     # 401(k) basis). 0 = the legacy all-pre-tax assumption.
     traditional_basis: float = 0.0
@@ -927,6 +985,11 @@ class AccountPortfolio:
         # and simulate_accumulation_year (working years); reset each year.
         self.year_ss_benefits = {"you": 0.0, "partner": 0.0}
         self.year_ss_taxable = {"you": 0.0, "partner": 0.0}
+        # Whether taxable SS has actually been RECOGNIZED into ordinary
+        # income this year (the true-up), as opposed to merely quoted
+        # provisionally in year_ss_taxable.  Conversion sizing reads it
+        # so taxable SS is counted once, neither skipped nor doubled.
+        self._ss_tax_recognized = {"you": False, "partner": False}
         # MAGI history for the IRMAA two-year lookback, keyed by the
         # PRIMARY's age in the income year: {age: {"you": magi,
         # "partner": magi}} with each return's own IRMAA MAGI (on a joint
@@ -1007,6 +1070,9 @@ class AccountPortfolio:
         self._roth_401k_rollovers: Dict[str, List[Dict[str, float]]] = {}
         self._traditional_ira_basis: Dict[str, float] = {}
         self._roth_opening_credited: Dict[str, Tuple[str, str, float]] = {}
+        # Opening past-conversion layers credited per account name, so
+        # replacing the account removes exactly its own layers.
+        self._roth_opening_cohorts: Dict[str, Tuple[str, list, list]] = {}
         # Compatibility scalar: remaining Roth IRA contribution basis plus
         # remaining designated Roth basis, household-wide.  Kept in sync by
         # _sync_roth_compat(); new code should use the per-owner ledgers.
@@ -1098,6 +1164,15 @@ class AccountPortfolio:
         return account
 
     def add_account(self, account: Account):
+        # Validate past conversions before mutating anything: they are
+        # Roth IRA layers, and recording one on any other account is a
+        # caller error, never re-homed or silently dropped.
+        past = normalize_past_roth_conversions(
+            account.past_roth_conversions, account.owner)
+        if past and account.account_type != AccountType.ROTH_IRA:
+            raise ValueError(
+                "past Roth conversions belong to a Roth IRA, not "
+                f"{account.name!r} ({account.account_type.value})")
         # Replacing an account must not double-count its opening basis.
         credited = self._roth_opening_credited.pop(account.name, None)
         if credited is not None:
@@ -1106,26 +1181,66 @@ class AccountPortfolio:
                       else self._roth_401k_basis if kind == "401k"
                       else self._traditional_ira_basis)
             ledger[owner] = max(0.0, ledger.get(owner, 0.0) - amount)
+        past_credited = self._roth_opening_cohorts.pop(account.name, None)
+        if past_credited is not None:
+            owner, remaining, gross = past_credited
+            for ledger, layers in ((self._roth_ira_cohorts, remaining),
+                                   (self._roth_ira_cohorts_gross, gross)):
+                kept = [c for c in ledger.get(owner, [])
+                        if all(c is not layer for layer in layers)]
+                if kept:
+                    ledger[owner] = kept
+                else:
+                    ledger.pop(owner, None)
         self.accounts[account.name] = account
         if account.account_type in (AccountType.ROTH_IRA, AccountType.ROTH_401K):
             is_ira = account.account_type == AccountType.ROTH_IRA
             basis_ledger = self._roth_ira_basis if is_ira else self._roth_401k_basis
             year_ledger = (self._roth_ira_first_year if is_ira
                            else self._roth_401k_first_year)
+            past_total = sum(c["taxable"] + c["nontaxable"] for c in past)
             if account.roth_contribution_basis is None:
                 # Legacy unknown-history assumption, now explicit: the whole
                 # opening balance is basis.  Supplying an explicit basis
-                # (including 0) overrides it.
-                basis = max(0.0, float(account.balance))
+                # (including 0) overrides it.  Recorded past conversions
+                # come out of that whole-balance figure first, so the same
+                # dollars are not both contribution basis and a conversion
+                # layer.
+                basis = max(0.0, float(account.balance) - past_total)
             else:
                 basis = max(0.0, float(account.roth_contribution_basis))
             basis_ledger[account.owner] = basis_ledger.get(account.owner, 0.0) + basis
             self._roth_opening_credited[account.name] = (
                 account.owner, "ira" if is_ira else "401k", basis)
+            if past:
+                remaining = [dict(c) for c in past]
+                gross = [dict(c) for c in past]
+                # FIFO by tax year across opening and later conversions:
+                # keep the owner's layers sorted, stable for same-year.
+                self._roth_ira_cohorts[account.owner] = sorted(
+                    self._roth_ira_cohorts.get(account.owner, []) + remaining,
+                    key=lambda c: c["tax_year"])
+                self._roth_ira_cohorts_gross[account.owner] = sorted(
+                    self._roth_ira_cohorts_gross.get(account.owner, []) + gross,
+                    key=lambda c: c["tax_year"])
+                self._roth_opening_cohorts[account.name] = (
+                    account.owner, remaining, gross)
             if account.first_roth_tax_year is not None:
                 self._note_roth_first_year(
                     year_ledger, account.owner, int(account.first_roth_tax_year))
-            elif float(account.balance) > 0 and year_ledger.get(account.owner) is None:
+            if past:
+                # A recorded conversion dates the qualified clock: the
+                # first Roth IRA year is no later than that conversion,
+                # unless an earlier explicit year was just noted.  This
+                # replaces the seasoned sentinel a balance-only account
+                # would have taken.
+                first_past = int(past[0]["tax_year"])
+                current = year_ledger.get(account.owner)
+                if current is None or current == 0 or first_past < current:
+                    year_ledger[account.owner] = first_past
+            elif (account.first_roth_tax_year is None
+                    and float(account.balance) > 0
+                    and year_ledger.get(account.owner) is None):
                 # Unknown opening history: seasoned clock (legacy default).
                 year_ledger[account.owner] = 0
             self._sync_roth_compat()
@@ -1212,6 +1327,7 @@ class AccountPortfolio:
         self.year_partner_investment = 0.0
         self.year_ss_benefits = {"you": 0.0, "partner": 0.0}
         self.year_ss_taxable = {"you": 0.0, "partner": 0.0}
+        self._ss_tax_recognized = {"you": False, "partner": False}
         self._retirement_excluded = {"you": 0.0, "partner": 0.0}
         pending = getattr(self, "_pending_housing_income", None)
         self._pending_housing_income = None
@@ -1901,11 +2017,18 @@ class AccountPortfolio:
 
     def roth_penalty_free_amount(self, your_age: float) -> float:
         """Roth dollars reachable without the 10% additional tax at
-        ``your_age`` (primary age): per owner, Roth IRA basis plus seasoned
-        conversion layers (full balance once the owner is 59.5), and a
-        designated Roth balance only once qualified -- a nonqualified
-        designated distribution is pro-rata earnings, so none of it is
-        counted as penalty-free bridge fuel."""
+        ``your_age`` (primary age): per owner, Roth IRA contribution basis
+        plus conversion layers in IRS order (full balance once the owner
+        is 59.5), and a designated Roth balance only once qualified -- a
+        nonqualified designated distribution is pro-rata earnings, so none
+        of it is counted as penalty-free bridge fuel.
+
+        Conversion order matters: a seasoned layer is reachable whole,
+        and so is the nontaxable part of an unseasoned layer (backdoor
+        principal was never included in income, so no recapture applies),
+        but an unseasoned TAXABLE layer blocks everything behind it --
+        ordering forces a withdrawal through it, penalty and all, before
+        any later layer or earnings can be reached."""
         tax_year = self._tax_year_for_age(your_age)
         total = 0.0
         owners = {a.owner for a in self.accounts.values()
@@ -1916,12 +2039,15 @@ class AccountPortfolio:
             if owner_age >= cfg.EARLY_WITHDRAWAL_AGE_401K_IRA:
                 total += max(0.0, ira_balance)
             else:
-                seasoned = sum(
-                    c["taxable"] + c["nontaxable"]
-                    for c in self._roth_ira_cohorts.get(owner, [])
-                    if tax_year >= c["tax_year"] + 5)
-                total += min(max(0.0, ira_balance),
-                             self._roth_ira_basis.get(owner, 0.0) + seasoned)
+                reachable = self._roth_ira_basis.get(owner, 0.0)
+                for cohort in self._roth_ira_cohorts.get(owner, []):
+                    if tax_year >= cohort["tax_year"] + 5:
+                        reachable += cohort["taxable"] + cohort["nontaxable"]
+                    elif cohort["taxable"] > 0:
+                        break
+                    else:
+                        reachable += cohort["nontaxable"]
+                total += min(max(0.0, ira_balance), reachable)
             first = self._roth_401k_first_year.get(owner)
             if (owner_age >= cfg.EARLY_WITHDRAWAL_AGE_401K_IRA
                     and first is not None and tax_year >= first + 5):
@@ -2363,13 +2489,61 @@ class AccountPortfolio:
         tax = self.calculate_marginal_tax_on_income(taxable_total, owner=owner)
         return converted, tax
 
+    def _roth_conversion_room(self, ret: str, your_age: int) -> float:
+        """Gross conversion that fills ``ret``'s ordinary income to the
+        target, sized AFTER Social Security.
+
+        Taxable Social Security is ordinary income, but in a retirement
+        year it is only recognized in the true-up AFTER conversions run
+        (its taxable part depends on the year's full provisional income).
+        Sizing on the bare bracket room therefore overshot the target by
+        the whole taxable benefit -- and by more as the conversion itself
+        dragged more benefits into taxable income.  Solve instead for
+        the conversion ``C`` with
+        ``ordinary + C + taxable_ss(other_magi + C) == target``, where
+        ``other_magi`` is the return's MAGI so far (ordinary plus
+        effective capital income, taxable SS not yet in it).  The
+        taxable-SS formula is monotone in ``C``, so bisection is exact
+        enough; with no benefits (or taxable SS already recognized) this
+        is the old bare room, unchanged.  ``C`` is gross converted
+        dollars, treated as income as before: a conversion carrying
+        traditional-IRA basis underfills by its nontaxable part, the
+        conservative direction.
+        """
+        target = cfg.roth_conversion_target(self.return_status[ret])
+        room = target - self._return_income(ret)
+        if room <= 0:
+            return 0.0
+        benefits = float(self.year_ss_benefits.get(ret, 0.0) or 0.0)
+        if benefits <= 0 or self._ss_tax_recognized.get(ret):
+            return room
+        other_magi = self._return_magi(ret)
+        years = max(0, int(your_age) - int(cfg.YOUR_AGE))
+
+        def total_with(conversion: float) -> float:
+            return conversion + cfg.calculate_taxable_social_security(
+                benefits, other_magi + conversion,
+                years_from_start=years, status=self.return_status[ret])
+
+        if total_with(0.0) >= room:
+            return 0.0
+        lo, hi = 0.0, room
+        for _ in range(80):
+            mid = 0.5 * (lo + hi)
+            if total_with(mid) <= room:
+                lo = mid
+            else:
+                hi = mid
+        return lo
+
     def perform_roth_conversion(self, your_age: int) -> Tuple[float, float]:
         """Perform Roth conversion to fill up lower tax brackets.
 
         Converted dollars always land in the SAME owner's Roth IRA, which
         is created if the owner has none (a Roth 401(k) is not an IRA
         conversion destination).  They never disappear and never cross
-        owners."""
+        owners.  Sizing counts taxable Social Security (see
+        ``_roth_conversion_room``)."""
         if not cfg.ENABLE_ROTH_CONVERSION:
             return 0.0, 0.0
         if your_age >= cfg.ROTH_CONVERSION_STOP_AGE:
@@ -2377,8 +2551,7 @@ class AccountPortfolio:
         if self.two_returns:
             return self._perform_roth_conversion_two_returns(your_age)
 
-        bracket_room = max(0, cfg.roth_conversion_target(self.return_status["you"])
-                           - self.year_ordinary_income)
+        bracket_room = self._roth_conversion_room("you", your_age)
         if bracket_room <= 0:
             return 0.0, 0.0
         conversion_target = min(bracket_room, cfg.ROTH_CONVERSION_MAX_ANNUAL)
@@ -2415,8 +2588,7 @@ class AccountPortfolio:
         total_converted = 0.0
         total_tax = 0.0
         for owner in ("you", "partner"):
-            room = max(0.0, cfg.roth_conversion_target(self.return_status[owner])
-                       - self._return_income(owner))
+            room = self._roth_conversion_room(owner, your_age)
             target = min(room, cap_left)
             if target <= 0:
                 continue
@@ -2987,8 +3159,14 @@ def create_initial_portfolio() -> AccountPortfolio:
     portfolio.add_account(Account(
         "your_roth_ira", AccountType.ROTH_IRA, cfg.YOUR_ROTH_IRA, "you",
         roth_contribution_basis=getattr(cfg, "YOUR_ROTH_IRA_CONTRIBUTION_BASIS", None),
-        first_roth_tax_year=getattr(cfg, "YOUR_FIRST_ROTH_IRA_TAX_YEAR", None)))
-    if getattr(cfg, "YOUR_ROTH_401K", 0):
+        first_roth_tax_year=getattr(cfg, "YOUR_FIRST_ROTH_IRA_TAX_YEAR", None),
+        past_roth_conversions=getattr(cfg, "YOUR_PAST_ROTH_CONVERSIONS", None)))
+    # A $0 designated Roth with recorded history still gets its account, so
+    # the basis / first-year clock the user entered is not dropped before
+    # the first catch-up or mega-backdoor dollar lands there.
+    if (getattr(cfg, "YOUR_ROTH_401K", 0)
+            or getattr(cfg, "YOUR_ROTH_401K_BASIS", None) is not None
+            or getattr(cfg, "YOUR_FIRST_ROTH_401K_TAX_YEAR", None) is not None):
         portfolio.add_account(Account(
             "your_roth_401k", AccountType.ROTH_401K, cfg.YOUR_ROTH_401K, "you",
             roth_contribution_basis=getattr(cfg, "YOUR_ROTH_401K_BASIS", None),
@@ -3009,8 +3187,12 @@ def create_initial_portfolio() -> AccountPortfolio:
             "partner_roth_ira", AccountType.ROTH_IRA, cfg.PARTNER_ROTH_IRA, "partner",
             roth_contribution_basis=getattr(
                 cfg, "PARTNER_ROTH_IRA_CONTRIBUTION_BASIS", None),
-            first_roth_tax_year=getattr(cfg, "PARTNER_FIRST_ROTH_IRA_TAX_YEAR", None)))
-        if getattr(cfg, "PARTNER_ROTH_401K", 0):
+            first_roth_tax_year=getattr(cfg, "PARTNER_FIRST_ROTH_IRA_TAX_YEAR", None),
+            past_roth_conversions=getattr(
+                cfg, "PARTNER_PAST_ROTH_CONVERSIONS", None)))
+        if (getattr(cfg, "PARTNER_ROTH_401K", 0)
+                or getattr(cfg, "PARTNER_ROTH_401K_BASIS", None) is not None
+                or getattr(cfg, "PARTNER_FIRST_ROTH_401K_TAX_YEAR", None) is not None):
             portfolio.add_account(Account(
                 "partner_roth_401k", AccountType.ROTH_401K, cfg.PARTNER_ROTH_401K,
                 "partner",
@@ -3318,7 +3500,7 @@ def working_year_cashflow(your_age: int, partner_working: bool = True,
     )
     two = taxes["two_returns"]
 
-    partner_roth = 0.0
+    partner_roth = partner_roth_direct = partner_roth_backdoor = 0.0
     if partner_working:
         ira_limit = cfg.get_ira_limit(partner_age, current_year)
         desired = _contribution_for_year(
@@ -3331,6 +3513,18 @@ def working_year_cashflow(your_age: int, partner_working: bool = True,
         # would zero it and the money would drift into taxable brokerage).
         earned = partner_wages + (max(0.0, your_wages - your_roth) if joint else 0.0)
         partner_roth = min(desired, earned)
+        # Direct vs backdoor split, for withdrawability: the direct part
+        # (what the phase-out allows at this return's MAGI, approximated
+        # by its AGI) is contribution basis; the rest is a nontaxable
+        # conversion layer, kept exactly as your backdoor is.  Booking
+        # the whole amount as basis made a partner's backdoor dollars
+        # jump ahead of older unseasoned taxable conversions in the
+        # ordering rules, where yours wait behind them.
+        return_agi = (taxes["partner"]["agi"] if two
+                      else taxes["you"]["agi"] + taxes["partner"]["agi"])
+        partner_roth_direct = cfg.roth_ira_allowed(
+            partner_roth, return_agi, status=cfg.return_status("partner"))
+        partner_roth_backdoor = partner_roth - partner_roth_direct
 
     # Take-home is after every payroll deferral, the Roth catch-up included.
     your_take_home = taxes["you"]["take_home"] - your_401k_roth
@@ -3369,6 +3563,8 @@ def working_year_cashflow(your_age: int, partner_working: bool = True,
         "partner_other": partner_other, "partner_401k": partner_401k,
         "partner_401k_roth": partner_401k_roth,
         "partner_match": partner_match, "partner_roth": partner_roth,
+        "partner_roth_direct": partner_roth_direct,
+        "partner_roth_backdoor": partner_roth_backdoor,
         "your_agi": taxes["you"]["agi"], "partner_agi": taxes["partner"]["agi"],
         "your_take_home": your_take_home,
         "partner_take_home": partner_take_home,
@@ -3377,6 +3573,19 @@ def working_year_cashflow(your_age: int, partner_working: bool = True,
         "gross_income": your_wages + your_other + partner_wages + partner_other + ss_total,
         "taxes": taxes,
     }
+
+
+def _contribute_partner_roth(portfolio: AccountPortfolio, cf: Dict[str, Any]) -> None:
+    """Deposit the partner's Roth IRA money by source: the direct part as
+    contribution basis, the backdoor part as a nontaxable conversion
+    layer (taxable part 0, the same clean-backdoor assumption
+    YOUR_BACKDOOR_ROTH makes -- no earnings or pre-tax IRA pro-rata)."""
+    if cf.get("partner_roth_direct", 0.0) > 0:
+        portfolio.contribute("partner_roth_ira", cf["partner_roth_direct"],
+                             roth_source="contribution")
+    if cf.get("partner_roth_backdoor", 0.0) > 0:
+        portfolio.contribute("partner_roth_ira", cf["partner_roth_backdoor"],
+                             roth_source="conversion", taxable_amount=0.0)
 
 
 def _simulate_partner_working_year(
@@ -3401,8 +3610,7 @@ def _simulate_partner_working_year(
         acct = portfolio._ensure_roth_account("partner", AccountType.ROTH_401K)
         portfolio.contribute(acct.name, cf["partner_401k_roth"],
                              roth_source="designated")
-    if cf["partner_roth"] > 0:
-        portfolio.contribute("partner_roth_ira", cf["partner_roth"])
+    _contribute_partner_roth(portfolio, cf)
     return cf["partner_take_home"], cf["partner_agi"], cf["partner_roth"]
 
 
@@ -3506,8 +3714,7 @@ def simulate_accumulation_year(portfolio: AccountPortfolio, your_age: int, annua
             acct = portfolio._ensure_roth_account("partner", AccountType.ROTH_401K)
             portfolio.contribute(acct.name, cf["partner_401k_roth"],
                                  roth_source="designated")
-        if cf["partner_roth"] > 0:
-            portfolio.contribute("partner_roth_ira", cf["partner_roth"])
+        _contribute_partner_roth(portfolio, cf)
     partner_after_tax = cf["partner_take_home"]
     partner_roth_contribution = cf["partner_roth"]
 
@@ -3534,6 +3741,9 @@ def simulate_accumulation_year(portfolio: AccountPortfolio, your_age: int, annua
             portfolio.year_ss_taxable[_owner] = (
                 _taxable * portfolio.year_ss_benefits[_owner] / _benefits
                 if _benefits > 0 else 0.0)
+            # Already inside the AGI seeded into year_ordinary_income.
+            portfolio._ss_tax_recognized[_owner] = (
+                portfolio.year_ss_taxable[_owner] > 0)
     # Salary tax was netted out of take-home without the loss carryforward's
     # $3,000 deduction; credit its benefit to this year's cash (below).
     if portfolio.two_returns:
@@ -4234,6 +4444,9 @@ def _true_up_social_security_tax(
         if taxable_ss > 0:
             ss_tax += portfolio.calculate_marginal_tax_on_income(
                 taxable_ss, is_state_taxable=False, owner=owner)
+            # Taxable SS is now inside year_ordinary_income; conversion
+            # sizing must not count it a second time.
+            portfolio._ss_tax_recognized[owner] = True
     if ss_tax <= 0:
         return 0.0
 
