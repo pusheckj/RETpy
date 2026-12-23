@@ -478,8 +478,12 @@ class Account:
             ``None`` (the default) means unknown: the account starts at
             ``DEFAULT_COST_BASIS_RATIO`` of its balance. An explicit value --
             including 0, and including more than the balance (an underwater
-            position, whose sale realizes a loss) -- is preserved as given.
-            Ignored (zeroed) for non-taxable accounts.
+            position, whose sale realizes a loss) -- is preserved as given,
+            except that a basis stated with a zero balance is ignored
+            (zeroed): there are no holdings for it to attach to, and treating
+            it as basis would invent a loss on the first contribution's sale
+            (an opening loss carryforward is not an input). Ignored (zeroed)
+            for non-taxable accounts too.
     """
     name: str
     account_type: AccountType
@@ -513,13 +517,15 @@ class Account:
         if float(self.cost_basis) < 0:
             raise ValueError(f"taxable account {self.name!r}: cost basis cannot be negative")
         if float(self.balance) == 0 and float(self.cost_basis) > 0:
-            # Basis with no holdings is a capital-loss carryforward, not
-            # account basis; accepting it here would invent a loss on the
-            # first contribution's sale. Opening carryforwards are not an
-            # input yet (documented limitation).
-            raise ValueError(
-                f"taxable account {self.name!r}: cost basis with a zero balance "
-                "is a loss carryforward, not account basis")
+            # Basis with no holdings (a stale basis left behind after the
+            # balance was zeroed, say) must not break the plan, and must not
+            # be kept either: it is not account basis, and keeping it would
+            # invent a loss on the first contribution's sale. It is also not
+            # converted into a capital-loss carryforward -- opening
+            # carryforwards are not an input yet (documented limitation), and
+            # a stale basis is not evidence of a realized loss. Ignore it.
+            self.cost_basis = 0.0
+            return
         self.cost_basis = float(self.cost_basis)
 
 
@@ -840,7 +846,14 @@ class AccountPortfolio:
         self.total_ss_taxes_paid = 0.0
         self.yearly_history: List[Dict] = []
         self.home_equity = cfg.HOME_EQUITY * cfg.HOME_EQUITY_ACCESSIBLE_PCT
+        # Lifetime total drawn from the backstop (reported in batch results),
+        # and the part of it still outstanding against the home held NOW.
+        # The outstanding draw is settled out of the sale proceeds when that
+        # home is sold (_sell_home), so the same equity is not collected a
+        # second time as proceeds; the lifetime total is not reset, so
+        # paths_using_home_equity still sees the draw after a move.
         self.home_equity_used = 0.0
+        self.home_equity_outstanding = 0.0
         # --- Home state for the housing timeline (cfg.housing_events) --------
         # These mirror the config's housing representation so that, with no
         # timeline (no HOME_EVENTS, no legacy house move), the engine reads
@@ -1169,12 +1182,28 @@ class AccountPortfolio:
         The year just ended also rolls capital losses forward: it nets raw
         realized gain/loss against the carryforward entering it, deducts up
         to CAPITAL_LOSS_DEDUCTION_LIMIT, and carries the excess into the new
-        year (IRS Topic No. 409).
+        year (IRS Topic No. 409). Only the part of that deduction the year's
+        taxable income actually absorbs is consumed: in a year whose
+        ordinary income does not clear the deduction, the $3,000 shelters
+        nothing, so the saved loss is not wasted -- it carries forward whole
+        (the Capital Loss Carryover Worksheet in IRS Pub. 550 preserves the
+        unused part when taxable income is zero). The tracked ages still
+        describe the year just ended here (update_ages runs after the reset),
+        so the deduction read below is that year's.
         """
         for ret in ("you", "partner"):
             net = self._return_investment(ret) - self.capital_loss_carryforward[ret]
-            self.capital_loss_carryforward[ret] = (
-                max(0.0, -net - CAPITAL_LOSS_DEDUCTION_LIMIT) if net < 0 else 0.0)
+            if net >= 0:
+                self.capital_loss_carryforward[ret] = 0.0
+                continue
+            loss = -net
+            ordinary = max(0.0, self._return_income(ret))
+            owner = "partner" if ret == "partner" else "you"
+            deduction = self.get_standard_deduction(
+                owner, ordinary - min(CAPITAL_LOSS_DEDUCTION_LIMIT, loss))
+            absorbed = min(CAPITAL_LOSS_DEDUCTION_LIMIT, loss,
+                           max(0.0, ordinary - deduction))
+            self.capital_loss_carryforward[ret] = loss - absorbed
         self.year_ordinary_income = 0.0
         self.year_state_exempt_income = 0.0
         self.year_investment_income = 0.0
@@ -2163,6 +2192,8 @@ class AccountPortfolio:
             home_contribution = min(remaining, self.home_equity)
             self.home_equity -= home_contribution
             self.home_equity_used += home_contribution
+            self.home_equity_outstanding = (
+                getattr(self, "home_equity_outstanding", 0.0) + home_contribution)
             remaining -= home_contribution
 
         total_cost = taxes_paid + penalties_paid
@@ -2226,14 +2257,17 @@ class AccountPortfolio:
         """Recompute the accessible-equity reserve from value minus principal
         (both in today's dollars).
 
-        ``home_equity_used`` (drawn as an emergency backstop) is netted out so a
-        prior draw is not silently restored by the next year's paydown.
+        The draw still outstanding against this home
+        (``home_equity_outstanding``) is netted out so a prior draw is not
+        silently restored by the next year's paydown. A draw settled at a
+        past sale no longer nets against the home held now.
         """
         if not getattr(cfg, "TRACK_HOME_EQUITY_PAYDOWN", False):
             return
         gross = max(0.0, self.home_value - self.real_mortgage_balance())
         self.home_equity = max(
-            0.0, gross * cfg.HOME_EQUITY_ACCESSIBLE_PCT - self.home_equity_used
+            0.0, gross * cfg.HOME_EQUITY_ACCESSIBLE_PCT
+            - getattr(self, "home_equity_outstanding", 0.0)
         )
 
     def seasoned_conversion_basis(self, your_age: float,
@@ -2284,6 +2318,7 @@ class AccountPortfolio:
             'roth_penalty_free': self.roth_penalty_free_amount(age),
             'accounts': {name: acc.balance for name, acc in self.accounts.items()},
             'home_equity': self.home_equity, 'home_equity_used': self.home_equity_used,
+            'home_equity_outstanding': getattr(self, "home_equity_outstanding", 0.0),
             # Loan state, so the UI can chart real home equity (value − principal)
             # instead of the accessible reserve. Both in today's dollars.
             'home_value': self.home_value,
@@ -2743,8 +2778,9 @@ class AccountPortfolio:
 
         Each event:
           1. sells the home if one is owned (_sell_home): net proceeds = value -
-             remaining principal - selling costs - tax on the gain above the
-             exclusion, into cash;
+             remaining principal - selling costs - any backstop draw still
+             outstanding against it - tax on the gain above the exclusion,
+             into cash;
           2. then either buys (_buy_home): down payment (price - loan) + costs
              from the portfolio, and the new loan, value and accessible equity
              replace the old; or starts renting (_start_renting): costs from the
@@ -2816,7 +2852,17 @@ class AccountPortfolio:
                 self.mortgage_monthly, months_remaining
             ) * cfg.cpi_index(self._mortgage_origin_age) / cpi
         selling_costs = self.home_value * selling_cost_pct
-        net_proceeds = max(0.0, self.home_value - remaining_principal - selling_costs)
+        # Equity already collected through the backstop is settled out of the
+        # proceeds: that money was spent once, so paying the full proceeds
+        # again would collect the same equity twice. The reserve is zeroed
+        # before any payment below (or the down payment on the next home) can
+        # draw on the home that was just sold. ``home_equity_used`` keeps the
+        # lifetime total for reporting; only the outstanding draw settles.
+        outstanding = max(0.0, getattr(self, "home_equity_outstanding", 0.0))
+        self.home_equity_outstanding = 0.0
+        self.home_equity = 0.0
+        net_proceeds = (max(0.0, self.home_value - remaining_principal
+                            - selling_costs) - outstanding)
         # Main-home gain above the exclusion ($250k per owner, $500k joint) is a
         # long-term capital gain. Paid from the proceeds, any rest from savings.
         # Tax law fixes the basis and the exclusion in nominal dollars (neither
@@ -2825,8 +2871,9 @@ class AccountPortfolio:
         basis = self.home_value if self.home_cost_basis is None else self.home_cost_basis / cpi
         taxable_gain = self.home_value - selling_costs - basis - cfg.home_sale_exclusion() / cpi
         tax = self._tax_home_sale_gain(taxable_gain) if taxable_gain > 0 else 0.0
-        self._deposit_cash(net_proceeds - min(tax, net_proceeds))
+        self._deposit_cash(max(0.0, net_proceeds - tax))
         if tax > net_proceeds:
+            # Also covers proceeds too small to settle the outstanding draw.
             self.pay_lump_sum(tax - net_proceeds, your_age)
 
     def _tax_home_sale_gain(self, gain: float) -> float:
@@ -2872,6 +2919,9 @@ class AccountPortfolio:
         self.mortgage_payoff_age = your_age + event["years"]
         self._mortgage_origin_age = your_age
         self.home_equity = down_payment * cfg.HOME_EQUITY_ACCESSIBLE_PCT
+        # A draw against a previous home was settled at its sale; it does
+        # not net against this home's reserve.
+        self.home_equity_outstanding = 0.0
         self.rent_monthly = 0.0
         # Re-anchor the amortization schedule on the NEW loan so equity starts
         # rebuilding from the down payment at this age.
@@ -2890,6 +2940,7 @@ class AccountPortfolio:
         self.mortgage_payoff_age = your_age
         self.mortgage_balance = self._mortgage_pi = 0.0
         self.home_equity = 0.0
+        self.home_equity_outstanding = 0.0
         self.rent_monthly = float(event["rent"])
 
     def _deposit_cash(self, amount: float) -> None:
@@ -4365,12 +4416,15 @@ def _fund_net_expenses(
     real_ss_tax = _true_up_social_security_tax(portfolio, ss_income, ss_tax)
     ss_tax_shortfall = real_ss_tax - ss_tax
     if ss_tax_shortfall > 0:
-        extra_ss_withdrawn, _ = portfolio.withdraw_tax_efficient(
+        extra_ss_withdrawn, extra_ss_cost = portfolio.withdraw_tax_efficient(
             ss_tax_shortfall, is_medical=False, your_age=your_age
         )
         withdrawn_other += extra_ss_withdrawn
         total_withdrawn += extra_ss_withdrawn
-        net_delivered += extra_ss_withdrawn
+        # Net, not gross: the tax on this supplemental withdrawal does not
+        # pay the SS tax bill. Crediting the gross figure declared the year
+        # solvent when the portfolio emptied delivering less than the need.
+        net_delivered += extra_ss_withdrawn - extra_ss_cost
         net_expenses += ss_tax_shortfall
 
     # ------------------------------------------------------------------
@@ -4425,12 +4479,14 @@ def _fund_net_expenses(
         # move: it reads two-year-old MAGI; this year's spike lands in the
         # recorded history for the premium year two years out.)
         for _pass in range(3):
-            extra_withdrawn, _extra_tax = portfolio.withdraw_tax_efficient(
+            extra_withdrawn, extra_cost = portfolio.withdraw_tax_efficient(
                 premium_shortfall, is_medical=False, your_age=your_age
             )
             withdrawn_other += extra_withdrawn
             total_withdrawn += extra_withdrawn
-            net_delivered += extra_withdrawn
+            # Net of the withdrawal's own tax/penalties, as above: crediting
+            # the gross amount inflated the solvency test by that tax.
+            net_delivered += extra_withdrawn - extra_cost
             net_expenses += premium_shortfall
             _requote_magi = _actual_aca_magi()
             requoted = portfolio.quote_health_insurance_cost(

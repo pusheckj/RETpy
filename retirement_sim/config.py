@@ -142,8 +142,9 @@ YOUR_BROKERAGE = 2_500
 # assumes half the starting balance is basis and half is unrealized gain --
 # the historical assumption, kept so existing profiles do not change. Set it
 # (0 is a real value: every dollar sold is gain; more than the balance is an
-# underwater position whose sale realizes a loss) for gains taxed on your
-# actual basis. Carried in today's dollars like the rest of the model; see
+# underwater position whose sale realizes a loss; a basis with a zero balance
+# is ignored, not an error) for gains taxed on your actual basis. Carried in
+# today's dollars like the rest of the model; see
 # docs/TAX_MODEL.md.
 YOUR_BROKERAGE_COST_BASIS = None
 YOUR_CASH = 4_000
