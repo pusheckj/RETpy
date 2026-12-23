@@ -66,10 +66,12 @@ class TestStartingBasis:
         with pytest.raises(ValueError):
             Account("b", AccountType.TAXABLE, 100_000, "you", cost_basis=basis)
 
-    def test_basis_without_holdings_rejected(self):
-        # That is a loss carryforward, not account basis.
-        with pytest.raises(ValueError):
-            Account("b", AccountType.TAXABLE, 0, "you", cost_basis=10_000)
+    def test_basis_without_holdings_is_ignored(self):
+        # A stale basis with a zero balance must not break the plan, and is
+        # not kept (it would invent a loss on the first contribution's sale)
+        # nor converted into an opening loss carryforward.
+        acct = Account("b", AccountType.TAXABLE, 0, "you", cost_basis=10_000)
+        assert acct.cost_basis == 0.0
 
     def test_negative_balance_rejected(self):
         with pytest.raises(ValueError):
@@ -257,7 +259,10 @@ class TestLosses:
         assert pf._effective_capital_income("you") == pytest.approx(25_000)
         assert pf._effective_capital_income("partner") == pytest.approx(-3_000)
         pf.reset_yearly_income()
-        assert pf.capital_loss_carryforward == {"you": 0.0, "partner": 17_000}
+        # The partner had no ordinary income this year, so none of the
+        # $3,000 deduction was absorbed on their return: the whole $20,000
+        # loss carries forward (it is not wasted in a no-tax year).
+        assert pf.capital_loss_carryforward == {"you": 0.0, "partner": 20_000}
 
     def test_partner_loss_nets_on_a_joint_return(self, monkeypatch):
         pf = _portfolio(monkeypatch, status="MFJ", partner_age=62)

@@ -198,7 +198,12 @@ dated moves (the old single house move becomes one of them), applied at the star
 of their year in both phases, before that year's expenses:
 
 - **Sell** (any move while owning): proceeds = value − loan left (the tracked,
-  amortized nominal balance, deflated) − selling costs − tax, into cash. The
+  amortized nominal balance, deflated) − selling costs − any home-equity
+  backstop draw still outstanding against that home − tax, into cash. The
+  outstanding draw is settled out of the proceeds, so equity already
+  collected through the backstop (section 15.1) is not collected a second
+  time; if the proceeds cannot settle it, the remainder comes out of
+  savings. A settled draw does not net against the next home's reserve. The
   gain over the cost basis above $250,000 per owner ($500,000 married filing
   jointly; unmarried partners are taken as co-owners) is a long-term gain
   stacked on the year's income (federal LTCG, state, NIIT). The basis and the
@@ -523,7 +528,7 @@ A simulation path is marked a **failure** when, in any year, the portfolio canno
 
 ### 15.1 Home equity backstop
 
-When `USE_HOME_AS_BACKUP = True`, accessible home equity (`HOME_EQUITY_ACCESSIBLE_PCT`, default **85%** of current equity, accounting for selling costs and a residual housing need) is treated as a last-resort cash source before declaring failure. This is modeled as a one-time lump sum that flows into the taxable brokerage; it is not a HELOC or reverse mortgage simulation.
+When `USE_HOME_AS_BACKUP = True`, accessible home equity (`HOME_EQUITY_ACCESSIBLE_PCT`, default **85%** of current equity, accounting for selling costs and a residual housing need) is treated as a last-resort cash source before declaring failure. This is modeled as a one-time lump sum that flows into the taxable brokerage; it is not a HELOC or reverse mortgage simulation. A draw stays outstanding against that home: it nets against the accessible reserve as the loan pays down, and if the home is later sold (section 6.1) it is settled out of the sale proceeds, so the same equity is never collected twice. The reported `home_equity_used` is the lifetime total drawn, settled or not.
 
 ---
 
