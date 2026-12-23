@@ -328,7 +328,11 @@ def _moment_matched_clamp_params(mu: float, sigma: float) -> Tuple[float, float]
     lo, hi = MIN_BLENDED_RETURN, MAX_BLENDED_RETURN
     if sigma <= 0 or not lo < mu < hi or sigma * sigma >= (mu - lo) * (hi - mu):
         return mu, sigma
-    key = (round(mu, 12), round(sigma, 12))
+    # Exact key, not rounded: a rounded key lets a warm cache (this process
+    # ran another plan first, or a pool worker did) answer a slightly
+    # different (mu, sigma) with the earlier solve, so serial and pooled
+    # runs of the same seeded plan differed in the last bits.
+    key = (mu, sigma)
     hit = _CLAMP_SOLVE_CACHE.get(key)
     if hit is not None:
         return hit

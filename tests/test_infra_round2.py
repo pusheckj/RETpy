@@ -121,6 +121,25 @@ def test_clamped_moment_solver_is_exact():
         assert var == pytest.approx(sigma ** 2, abs=1e-9)
 
 
+def test_clamped_moment_cache_key_is_exact():
+    # A rounded cache key let a warm cache answer a (mu, sigma) differing
+    # only past the 12th decimal with an earlier plan's solve, so the same
+    # seeded plan gave last-bit-different numbers serially vs in the pool
+    # (PR #16 slow tier). Each exact pair must get its own solve.
+    import retirement_sim.account_simulation as sim
+
+    mu, sigma = 0.061234567890123, 0.141234567890123
+    near = mu + 2e-13
+    assert round(mu, 12) == round(near, 12)
+    sim._CLAMP_SOLVE_CACHE.pop((mu, sigma), None)
+    sim._CLAMP_SOLVE_CACHE.pop((near, sigma), None)
+    first = sim._moment_matched_clamp_params(mu, sigma)
+    second = sim._moment_matched_clamp_params(near, sigma)
+    assert (mu, sigma) in sim._CLAMP_SOLVE_CACHE
+    assert (near, sigma) in sim._CLAMP_SOLVE_CACHE
+    assert first != second
+
+
 # (9) cache: JSON, outside the project tree, no pickle anywhere
 def test_disk_cache_json_outside_tree(tmp_path, monkeypatch):
     from utils import disk_cache
