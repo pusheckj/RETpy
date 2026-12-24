@@ -762,14 +762,20 @@ class TestMonteCarloResults:
         assert 0 <= result['success_rate'] <= 1.0
 
     def test_monte_carlo_success_rate_consistency(self):
-        """Multiple runs should have similar success rates (high confidence)."""
-        # Run twice with same parameters
-        result1 = run_monte_carlo_detailed(retirement_age=50, n_simulations=50)
-        result2 = run_monte_carlo_detailed(retirement_age=50, n_simulations=50)
+        """Independent seeded runs should have similar success rates.
 
-        # Results should be within 20% (relatively high variance with small N)
+        Seeded (far-apart seeds, so no shared paths) to stay deterministic:
+        unseeded at n=50 the difference has sd ~0.10, so a 0.25 bound
+        flakes ~1% of runs (observed 0.26 in CI). At n=200 the sd is
+        ~0.045, making 0.15 a >3-sigma bound.
+        """
+        result1 = run_monte_carlo_detailed(
+            retirement_age=50, n_simulations=200, random_seed=1000)
+        result2 = run_monte_carlo_detailed(
+            retirement_age=50, n_simulations=200, random_seed=2000)
+
         diff = abs(result1['success_rate'] - result2['success_rate'])
-        assert diff < 0.25
+        assert diff < 0.15
 
     def test_later_retirement_higher_success(self):
         """Retiring later should generally have higher success rate."""
