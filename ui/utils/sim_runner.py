@@ -1738,10 +1738,11 @@ def submit_plan_bg(plan: Plan, generation: int = 0, executor=None,
     old way."""
     ex = executor if executor is not None else _bg_executor()
     n_calls = len(plan.job["calls"])
-    # Several chunks per worker: call costs vary widely (a scan age is
-    # 25-200 sims), so one chunk per worker leaves a worker holding the
-    # slow calls while the others idle.
-    n_chunks = max(1, min(n_calls, 8 * (getattr(ex, "_max_workers", None) or _available_cpus())))
+    # Two chunks per worker: call costs vary widely, so one chunk per
+    # worker leaves a worker holding the slow calls while the others idle.
+    # More chunks than that only adds per-chunk job setup and on_done pokes
+    # (bg extras have no progress bar to feed, unlike the main run).
+    n_chunks = max(1, min(n_calls, 2 * (getattr(ex, "_max_workers", None) or _available_cpus())))
     chunks = [list(range(k, n_calls, n_chunks)) for k in range(n_chunks)]
     # The pool pickles the job later, on its own thread. The config snapshot shares its lists
     # and dicts with the live config, which the next edit changes: send a copy.
