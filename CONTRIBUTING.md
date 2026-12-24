@@ -110,7 +110,9 @@ the approach before you invest time.
   pytest tests/ -m "not slow and not integration and not e2e"
   # slow + integration tier: full Monte Carlo, real pools, real Runtime
   pytest tests/ -m "(slow or integration) and not e2e"
-  # browser tests stay opt-in
+  # browser tests stay opt-in (needs the e2e extra + a browser binary;
+  # RUN_E2E=1 without Playwright installed is an error, not a skip)
+  pip install -e ".[e2e]" && playwright install webkit
   RUN_E2E=1 pytest tests/e2e -m e2e
   ```
 

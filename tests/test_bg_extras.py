@@ -83,10 +83,36 @@ def _swr():
     return sr.plan_swr_analysis(SINGLE, 60, 55)
 
 
+def _tiny_plan(kind="fi"):
+    """A real engine job with almost no work: 2 calls x 2 paths.
+
+    The lifecycle tests below (collect/drain/cancel/failure/lock/snapshot)
+    only need a Plan whose calls ``mc_jobs.run_local`` can execute; they do
+    not assert anything about the FI/SWR sweeps. A real FI plan at
+    ``n_simulations=60`` still runs 16 grid points x 300 paths (the
+    ``max(300, ...)`` floor in ``plan_networth_analysis``), and SWR runs
+    18 x 300, so each lifecycle test used to execute ~5,000 paths --
+    serially, through the fake executors -- in the slow+integration job.
+    The real sweeps stay covered by
+    ``test_background_result_equals_the_server_result`` and
+    ``test_real_pool_matches_the_server``.
+    """
+    # 2 calls < _PARALLEL_MIN_TASKS, so no real pool spins up for these.
+    calls = [["mc", -1, [55, 2, mc_jobs.PATH_SEED + 2 * i]] for i in range(2)]
+    original = sr._apply_overrides(sr.build_config_overrides(SINGLE))
+    try:
+        base = mc_jobs.snapshot()   # the same household the overrides name
+    finally:
+        sr._restore_overrides(original)
+    job = {"base": base, "patches": [], "calls": calls}
+    return sr.Plan(kind, ("tiny", kind), dict(SINGLE), job,
+                   finish=lambda results: {"rates": [r["success_rate"] for r in results]})
+
+
 # ---------------------------------------------------------------- same numbers as the server
 
 @pytest.mark.parametrize("make", [_fi, _swr], ids=["fi", "swr"])
-@pytest.mark.integration  # executes real FI/SWR plans (60 sims x sweep)
+@pytest.mark.integration
 def test_background_result_equals_the_server_result(make):
     whole = sr.execute_plan(make())
     sr.clear_cache(include_disk=False)                       # a fresh plan, not a cache hit
@@ -103,10 +129,20 @@ def test_background_result_equals_the_server_result(make):
     assert sr.collect_bg(handle) == whole
 
 
-@pytest.mark.integration  # executes real FI/SWR plans (60 sims x sweep)
+def test_tiny_plan_is_tiny_and_matches_the_server():
+    """Regression pin for the lifecycle vehicle: if this grows back into a
+    sweep, the fast tier silently re-acquires thousands of paths per test.
+    2 calls x 2 paths, and the background result equals the server's."""
+    plan = _tiny_plan()
+    assert sum(call[2][1] for call in plan.job["calls"]) == 4
+    whole = sr.execute_plan(_tiny_plan())
+    handle = sr.submit_plan_bg(_tiny_plan(), generation=1, executor=InlineExecutor())
+    assert sr.collect_bg(handle) == whole
+
+
 def test_collect_waits_until_every_chunk_is_done():
     ex = ManualExecutor()
-    handle = sr.submit_plan_bg(_fi(), generation=1, executor=ex)
+    handle = sr.submit_plan_bg(_tiny_plan(), generation=1, executor=ex)
     assert not handle.ready()
     assert sr.collect_bg(handle) is None
     ex.release()
@@ -114,11 +150,11 @@ def test_collect_waits_until_every_chunk_is_done():
     assert isinstance(sr.collect_bg(handle), dict)
 
 
-@pytest.mark.integration  # executes real FI/SWR plans (60 sims x sweep)
 def test_done_callback_runs_for_every_chunk_and_ready_needs_them_all():
     ex = ManualExecutor()
     calls = []
-    handle = sr.submit_plan_bg(_fi(), generation=1, executor=ex, on_done=lambda: calls.append(1))
+    handle = sr.submit_plan_bg(_tiny_plan(), generation=1, executor=ex,
+                               on_done=lambda: calls.append(1))
     n = len(handle.futures)
     assert calls == []
     ex.release()
@@ -127,32 +163,29 @@ def test_done_callback_runs_for_every_chunk_and_ready_needs_them_all():
 
 # ---------------------------------------------------------------- late results
 
-@pytest.mark.integration  # executes real FI/SWR plans (60 sims x sweep)
 def test_a_newer_generation_drops_the_late_result():
     ex = ManualExecutor()
-    handle = sr.submit_plan_bg(_fi(), generation=3, executor=ex)
+    handle = sr.submit_plan_bg(_tiny_plan(), generation=3, executor=ex)
     ex.release()
     assert sr.collect_bg(handle, generation=4) is None       # the session moved on
     assert handle.dropped
     assert sr.collect_bg(handle, generation=4) is None
-    handle2 = sr.submit_plan_bg(_fi(), generation=4, executor=InlineExecutor())
+    handle2 = sr.submit_plan_bg(_tiny_plan(), generation=4, executor=InlineExecutor())
     assert sr.collect_bg(handle2, generation=4) is not None
 
 
-@pytest.mark.integration  # executes real FI/SWR plans (60 sims x sweep)
 def test_cancel_stops_chunks_that_have_not_started():
     ex = ManualExecutor()
-    handle = sr.submit_plan_bg(_fi(), generation=1, executor=ex)
+    handle = sr.submit_plan_bg(_tiny_plan(), generation=1, executor=ex)
     sr.cancel_bg(handle)
     assert all(f.cancelled() for f, _fn, _a in ex.pending)
     assert handle.dropped and not handle.ready()
 
 
-@pytest.mark.integration  # executes real FI/SWR plans (60 sims x sweep)
 def test_drain_splits_ready_stale_and_waiting_entries():
-    done = sr.submit_plan_bg(_fi(), generation=2, executor=InlineExecutor())
-    stale = sr.submit_plan_bg(_swr(), generation=1, executor=InlineExecutor())
-    waiting = sr.submit_plan_bg(_fi(), generation=2, executor=ManualExecutor())
+    done = sr.submit_plan_bg(_tiny_plan(), generation=2, executor=InlineExecutor())
+    stale = sr.submit_plan_bg(_tiny_plan("swr"), generation=1, executor=InlineExecutor())
+    waiting = sr.submit_plan_bg(_tiny_plan(), generation=2, executor=ManualExecutor())
     entries = [("fi", done, "store-fi"), ("swr", stale, "store-swr"), ("again", waiting, "store-x")]
     arrived, remaining, failed = sr.drain_bg(entries, generation=2)
     assert failed == []
@@ -164,50 +197,46 @@ def test_drain_splits_ready_stale_and_waiting_entries():
 
 # ---------------------------------------------------------------- failures
 
-@pytest.mark.integration  # executes real FI/SWR plans (60 sims x sweep)
 def test_pool_failure_is_handed_back_not_run_inside_the_collect(monkeypatch):
     """A broken pool must not make the page wait: nothing runs inside collect or drain. The plan
     comes back to the caller, who queues it for the one-per-run path."""
     ran = []
     real = sr.execute_plan
     monkeypatch.setattr(sr, "execute_plan", lambda *a, **k: (ran.append(1), real(*a, **k))[1])
-    plan = _fi()
+    plan = _tiny_plan()
     handle = sr.submit_plan_bg(plan, generation=1, executor=InlineExecutor(fail=True))
     with pytest.raises(sr.BgFailed) as info:
         sr.collect_bg(handle)
     assert info.value.plan is plan
-    h1 = sr.submit_plan_bg(_fi(), generation=1, executor=InlineExecutor(fail=True))
-    h2 = sr.submit_plan_bg(_swr(), generation=1, executor=InlineExecutor(fail=True))
-    waiting = sr.submit_plan_bg(_fi(), generation=1, executor=ManualExecutor())
+    h1 = sr.submit_plan_bg(_tiny_plan(), generation=1, executor=InlineExecutor(fail=True))
+    h2 = sr.submit_plan_bg(_tiny_plan("swr"), generation=1, executor=InlineExecutor(fail=True))
+    waiting = sr.submit_plan_bg(_tiny_plan(), generation=1, executor=ManualExecutor())
     arrived, remaining, failed = sr.drain_bg([("fi", h1, "s1"), ("swr", h2, "s2"), ("w", waiting, "s3")], 1)
     assert arrived == [] and [e[0] for e in remaining] == ["w"]
     assert [(k, st) for k, _p, st in failed] == [("fi", "s1"), ("swr", "s2")]
     assert failed[0][1] is h1.plan and not ran
 
 
-@pytest.mark.integration  # executes real FI/SWR plans (60 sims x sweep)
 def test_a_timed_out_plan_is_handed_back_too(monkeypatch):
     ex = ManualExecutor()
-    handle = sr.submit_plan_bg(_fi(), generation=1, executor=ex)
+    handle = sr.submit_plan_bg(_tiny_plan(), generation=1, executor=ex)
     monkeypatch.setattr(sr, "_BG_TIMEOUT_S", -1)
     arrived, remaining, failed = sr.drain_bg([("fi", handle, "s")], 1)
     assert arrived == [] and remaining == [] and [k for k, _p, _s in failed] == ["fi"]
     assert handle.dropped
 
 
-@pytest.mark.integration  # executes real FI/SWR plans (60 sims x sweep)
 def test_submit_failure_is_raised_for_the_caller_to_fall_back():
     class Broken:
         def submit(self, *_a):
             raise RuntimeError("cannot start")
 
     with pytest.raises(RuntimeError):
-        sr.submit_plan_bg(_fi(), generation=1, executor=Broken())
+        sr.submit_plan_bg(_tiny_plan(), generation=1, executor=Broken())
 
 
 # ---------------------------------------------------------------- the config lock
 
-@pytest.mark.integration  # executes real FI/SWR plans (60 sims x sweep)
 def test_no_config_lock_is_held_while_the_pool_computes():
     held = []
 
@@ -222,7 +251,7 @@ def test_no_config_lock_is_held_while_the_pool_computes():
         t.start()
         t.join()
 
-    handle = sr.submit_plan_bg(_fi(), generation=1, executor=InlineExecutor(probe=probe))
+    handle = sr.submit_plan_bg(_tiny_plan(), generation=1, executor=InlineExecutor(probe=probe))
     assert held and not any(held)
     assert sr.collect_bg(handle) is not None
 
@@ -254,7 +283,6 @@ def test_flag_turns_it_off(monkeypatch):
     assert sr.bg_extras_enabled()
 
 
-@pytest.mark.integration  # executes real FI/SWR plans (60 sims x sweep)
 def test_workers_do_not_re_import_the_main_script(monkeypatch):
     """Under ``streamlit run`` the main file is app.py. Spawned workers would import all of it.
     While the pool takes work, the launch data that spawn and forkserver build leaves the main
@@ -278,18 +306,17 @@ def test_workers_do_not_re_import_the_main_script(monkeypatch):
             t.join()
             return super().submit(fn, *args)
 
-    sr.submit_plan_bg(_fi(), generation=1, executor=Spy())
+    sr.submit_plan_bg(_tiny_plan(), generation=1, executor=Spy())
     assert seen and all(keys == [] and has_file for keys, has_file in seen)
     assert other and all(other)                              # another thread still gets the full data
     assert main_keys() and main.__file__ == "/some/app.py"
 
 
-@pytest.mark.integration  # executes real FI/SWR plans (60 sims x sweep)
 def test_the_snapshot_a_job_sends_is_a_copy():
     """The pool pickles the job later, on its own thread. The snapshot must not share lists
     and dicts with the live config, which the next edit changes."""
     ex = ManualExecutor()
-    plan = _fi()
+    plan = _tiny_plan()
     sr.submit_plan_bg(plan, generation=1, executor=ex)
     sent = ex.pending[0][2][0]
     assert sent["base"] == plan.job["base"]
@@ -577,7 +604,7 @@ def test_switching_profile_with_a_job_pending_leaves_no_results(monkeypatch):
     clears results, cancels both kinds of job and waits for an explicit Run."""
     at = _planner(monkeypatch)
     ex = ManualExecutor()
-    handle = sr.submit_plan_bg(_fi(), generation=0, executor=ex)
+    handle = sr.submit_plan_bg(_tiny_plan(), generation=0, executor=ex)
     stored = []
     ss = at.session_state
     ss["_extras_bg"] = [("fi", handle, lambda res: stored.append(res))]
@@ -610,7 +637,6 @@ def test_switching_profile_with_a_job_pending_leaves_no_results(monkeypatch):
         assert ss.filtered_state.get(key) is None, key
 
 
-@pytest.mark.integration
 def test_the_walkthrough_hands_over_a_selectbox_that_matches_the_profile():
     """_sync_planner sets profile to "Custom" for the visitor's own answers. A profile
     drop-down still holding a sample's name would apply that sample over them."""
@@ -637,8 +663,8 @@ def test_failed_pool_plans_run_one_per_script_run_not_all_in_the_drain(monkeypat
         return real(plan, *a, **k)
 
     monkeypatch.setattr(sr, "execute_plan", spy)
-    h1 = sr.submit_plan_bg(_fi(), generation=0, executor=InlineExecutor(fail=True))
-    h2 = sr.submit_plan_bg(_swr(), generation=0, executor=InlineExecutor(fail=True))
+    h1 = sr.submit_plan_bg(_tiny_plan(), generation=0, executor=InlineExecutor(fail=True))
+    h2 = sr.submit_plan_bg(_tiny_plan("swr"), generation=0, executor=InlineExecutor(fail=True))
     ss = at.session_state
     ss["_extras_gen"] = 0
     ss["_extras_pending"] = []
@@ -650,12 +676,11 @@ def test_failed_pool_plans_run_one_per_script_run_not_all_in_the_drain(monkeypat
     assert not at.session_state["_extras_bg"] and not at.session_state["_extras_pending"]
 
 
-@pytest.mark.integration
 def test_loading_a_file_cancels_the_pool_jobs_of_the_old_inputs():
     import types
     from components.save_load import _apply_restored
     ex = ManualExecutor()
-    handle = sr.submit_plan_bg(_fi(), generation=2, executor=ex)
+    handle = sr.submit_plan_bg(_tiny_plan(), generation=2, executor=ex)
     st = types.SimpleNamespace(session_state={"user_overrides": {}, "_extras_gen": 2,
                                               "_extras_bg": [("fi", handle, lambda r: None)],
                                               "_extras_pending": [("swr", None, None)]})
@@ -666,7 +691,6 @@ def test_loading_a_file_cancels_the_pool_jobs_of_the_old_inputs():
     assert ss["_extras_gen"] == 3
 
 
-@pytest.mark.integration  # executes real FI/SWR plans (60 sims x sweep)
 def test_a_plain_task_error_does_not_reset_the_shared_pool(monkeypatch):
     """One visitor's plan raising an ordinary error must not cancel other visitors' queued work.
     Only a broken pool (BrokenProcessPool) is reset."""
@@ -685,13 +709,13 @@ def test_a_plain_task_error_does_not_reset_the_shared_pool(monkeypatch):
 
     plain = Raising(ValueError("bad input in one plan"))
     monkeypatch.setattr(sr, "_bg_pool", plain)
-    handle = sr.submit_plan_bg(_fi(), generation=1, executor=plain)
+    handle = sr.submit_plan_bg(_tiny_plan(), generation=1, executor=plain)
     with pytest.raises(sr.BgFailed):
         sr.collect_bg(handle)
     assert resets == []
     broken = Raising(BrokenProcessPool("a worker died"))
     monkeypatch.setattr(sr, "_bg_pool", broken)
-    handle = sr.submit_plan_bg(_fi(), generation=1, executor=broken)
+    handle = sr.submit_plan_bg(_tiny_plan(), generation=1, executor=broken)
     with pytest.raises(sr.BgFailed):
         sr.collect_bg(handle)
     assert resets == [broken]

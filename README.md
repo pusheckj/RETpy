@@ -2,7 +2,7 @@
 
 > Open-source Monte Carlo retirement simulator with realistic tax modeling.
 
-[![Python Version](https://img.shields.io/badge/python-3.9%2B-blue.svg)](https://www.python.org/)
+[![Python Version](https://img.shields.io/badge/python-3.10%2B-blue.svg)](https://www.python.org/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 [![Tests](https://img.shields.io/badge/tests-pytest-brightgreen.svg)](tests/)
 [![PRs Welcome](https://img.shields.io/badge/PRs-welcome-orange.svg)](CONTRIBUTING.md)
@@ -169,7 +169,7 @@ At minimum, users typically edit:
 - Parametric Monte Carlo on stock and bond real returns
 - Stock/bond correlation matrix
 - Asset allocation glide path (equity share decreases with age)
-- Optional historical bootstrap from S&P 500 data back to 1926
+- Historical replay ("if you had retired in a real year") from real stock/bond returns back to 1926
 
 ### Withdrawal Strategy
 

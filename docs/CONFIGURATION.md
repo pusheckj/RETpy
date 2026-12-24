@@ -335,16 +335,16 @@ Get personal estimates from [ssa.gov](https://www.ssa.gov) — log in and downlo
 | `INCLUDE_SOCIAL_SECURITY` | `True` | Toggle SS entirely. Turn off for a conservative "what if SS is cut" scenario. |
 | `SS_CLAIM_AGE` | `67` | Age you claim. 62–70. |
 | `PARTNER_SS_CLAIM_AGE` | `None` | Age your partner claims, in their own age (`None` = same as `SS_CLAIM_AGE`). |
-| `MODEL_SPOUSAL_SS_BENEFIT` | `True` | Married couples: a spouse whose own benefit is under half of the other's is topped up to half once both have claimed (reduced if claimed before 67, no delayed credit). Not for unmarried partners. `False` = each person's own benefit only. |
+| `MODEL_SPOUSAL_SS_BENEFIT` | `True` | Married couples: a spouse whose own benefit is under half of the other's is topped up to half once both have claimed (reduced from the age the top-up starts if before that spouse's FRA, no delayed credit). Not for unmarried partners. `False` = each person's own benefit only. |
 | `SS_PAYABLE_FRACTION` | `1.0` | Share of scheduled benefits paid from `SS_PAYABLE_FROM_YEAR` on (both people, spousal top-up included). About 0.78 models no fix to the trust fund shortfall. |
 | `SS_PAYABLE_FROM_YEAR` | `2033` | First calendar year of the cut. |
-| `YOUR_SS_MONTHLY_FRA` | `$2,000` | Your monthly benefit at full retirement age (67). |
+| `YOUR_SS_MONTHLY_FRA` | `$2,000` | Your monthly benefit at your full retirement age (67 if born 1960 or later, 66 to 66y10m if born 1943–1959; `cfg.ss_fra_for_birth_year`). |
 | `PARTNER_SS_MONTHLY_FRA` | `$1,800` | Partner's monthly benefit at FRA. |
 | `EARLY_SS_AGE` | `62` | Earliest SS claim. ~30% benefit reduction vs FRA. |
 | `DELAYED_SS_AGE` | `70` | Latest SS claim. ~24% benefit increase vs FRA. |
 | `SS_EARNINGS_TEST_ENABLED` | `True` | Earnings test for a claimant under full retirement age who still earns wages: benefits withheld, credited back as a higher benefit from full retirement age (METHODOLOGY §12.4). `False` = full benefit while working. |
 | `SS_EARNINGS_TEST_LIMIT` | `$24,480` | 2026 limit: $1 withheld per $2 of wages above it, in the years before the year of full retirement age. |
-| `SS_EARNINGS_TEST_LIMIT_FRA_YEAR` | `$65,160` | 2026 limit for the year of full retirement age (the year at 66): $1 per $3 above it. |
+| `SS_EARNINGS_TEST_LIMIT_FRA_YEAR` | `$65,160` | 2026 limit for the year of full retirement age (the last whole age before FRA): $1 per $3 above it. |
 
 Social Security benefits are entered in today's dollars. Because SS is COLA-indexed, in the all-real frame they are held **flat in real terms** (no growth beyond general CPI) — no nominal inflation is applied.
 
@@ -399,7 +399,7 @@ Legacy values still work: `"CA"`, `"No state tax"` (zero) and `"Other"` (flat ra
 
 ### Medicare premiums and IRMAA
 
-`MEDICARE_IRMAA_BRACKETS_MFJ` and `MEDICARE_IRMAA_BRACKETS_SINGLE` (2026 CMS tiers: standard Part B $202.90; first surcharge above $218k joint / $109k individual). Each enrollee also pays `MEDICARE_SUPPLEMENTAL_MONTHLY_PER_PERSON` ($200, an estimate of a Part D plan plus Medigap). The tier uses each return's MAGI from **two years earlier**, as in law: the engine records MAGI per return every working and retirement year, so income at 63–64 prices Medicare at 65–66. An unmarried couple is priced per return on their own MAGI, never on a halved household total. A plan starting at 64 or 65+ can seed the pre-plan years with `IRMAA_PRIOR_MAGI_2Y_AGO` / `IRMAA_PRIOR_MAGI_1Y_AGO` (and the `PARTNER_` pair on two returns); unset, those first premium years fall back to the current year's MAGI as an explicit assumption. SSA-44 life-changing-event relief is never assumed: `IRMAA_SSA44_RELIEF = True` plus `IRMAA_SSA44_EVENT_AGE` (primary's age in the event year) prices premium years whose lookback predates the event from the current year's MAGI. `MEDICARE_MONTHLY_PREMIUM` ($805.80, a couple at the standard tier) is a reference figure only. Married filing separately is not modeled and is rejected rather than treated as MFJ.
+`MEDICARE_IRMAA_BRACKETS_MFJ` and `MEDICARE_IRMAA_BRACKETS_SINGLE` (2026 CMS tiers: standard Part B $202.90; first surcharge above $218k joint / $109k individual). Each enrollee also pays `MEDICARE_SUPPLEMENTAL_MONTHLY_PER_PERSON` ($200, an estimate of a Part D plan plus Medigap). The tier uses each return's MAGI from **two years earlier**, as in law: the engine records MAGI per return every working and retirement year, so income at 63–64 prices Medicare at 65–66. An unmarried couple is priced per return on their own MAGI, never on a halved household total. A plan starting at 64 or 65+ can seed the pre-plan years with `IRMAA_PRIOR_MAGI_2Y_AGO` / `IRMAA_PRIOR_MAGI_1Y_AGO` (and the `PARTNER_` pair on two returns); unset, those first premium years fall back to the current year's MAGI as an explicit assumption. SSA-44 life-changing-event relief is never assumed: `IRMAA_SSA44_RELIEF = True` plus `IRMAA_SSA44_EVENT_AGE` (primary's age in the event year) prices premium years whose lookback year is the event year or earlier (that return still holds pre-event income) from the current year's MAGI. `MEDICARE_MONTHLY_PREMIUM` ($805.80, a couple at the standard tier) is a reference figure only. Married filing separately is not modeled and is rejected rather than treated as MFJ.
 
 ### Roth conversion target
 

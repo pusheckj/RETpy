@@ -6,7 +6,7 @@ This tutorial walks you from zero to your first Monte Carlo retirement simulatio
 
 ## 1. Prerequisites
 
-- **Python 3.9 or newer** (`python --version` to check)
+- **Python 3.10 or newer** (`python --version` to check)
 - **pip** (ships with modern Python)
 - A terminal and basic familiarity with virtual environments
 

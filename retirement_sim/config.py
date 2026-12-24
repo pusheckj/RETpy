@@ -1612,74 +1612,216 @@ PARTNER_SS_MONTHLY_FRA = 1_800      # Slightly lower for partner
 # If claiming early (age 62): ~70% of FRA amount.
 # If claiming late (age 70): ~124% of FRA amount.
 
-def ss_claim_factor(claim_age: int) -> float:
-    """Share of the full-retirement-age benefit paid when claiming at
-    ``claim_age`` (per SSA rules).
+def ss_fra_for_birth_year(birth_year, survivor: bool = False) -> float:
+    """Full retirement age (years, fractional) for a birth year (SSA tables).
 
-    Early claiming reduction:
-    - Months 1-36 early: 5/9 of 1% per month = 6.67% per year
-    - Months 37-60 early: 5/12 of 1% per month = 5% per year
-    So if claiming at 62 (5 years = 60 months early):
-    - First 36 months: 36 * 5/9 * 1% = 20%
-    - Next 24 months: 24 * 5/12 * 1% = 10%
-    - Total reduction: 30%
+    Retirement FRA is 66 for 1943-1954, rises two months a year for
+    1955-1959, and is 67 for 1960+. The survivor (widow(er)) table lags by
+    two birth years: 66 for 1945-1956, rising to 67 for 1962+. A January 1
+    birthday follows the previous year in law; the engine only knows ages,
+    so that one-day edge is not modeled."""
+    try:
+        year = int(birth_year)
+    except (TypeError, ValueError):
+        return float(SOCIAL_SECURITY_START_AGE)
+    if survivor:
+        if year <= 1939:
+            return 65.0
+        if year <= 1944:
+            return 65.0 + (year - 1939) * 2.0 / 12.0
+        if year <= 1956:
+            return 66.0
+        if year >= 1962:
+            return 67.0
+        return 66.0 + (year - 1956) * 2.0 / 12.0
+    if year <= 1937:
+        return 65.0
+    if year <= 1942:
+        return 65.0 + (year - 1937) * 2.0 / 12.0
+    if year <= 1954:
+        return 66.0
+    if year >= 1960:
+        return 67.0
+    return 66.0 + (year - 1954) * 2.0 / 12.0
 
-    Delayed claiming credit:
-    - 8% per year increase for each year delayed past FRA (up to age 70)
-    """
-    if claim_age < SOCIAL_SECURITY_START_AGE:
-        months_early = (SOCIAL_SECURITY_START_AGE - claim_age) * 12
-        first_36_reduction = min(months_early, 36) * (5/9) * 0.01
-        beyond_36_reduction = max(0, months_early - 36) * (5/12) * 0.01
-        return 1 - first_36_reduction - beyond_36_reduction
-    if claim_age > SOCIAL_SECURITY_START_AGE:
-        return 1 + 0.08 * min(claim_age - SOCIAL_SECURITY_START_AGE, 3)
+
+def ss_fra(person: str = "you", survivor: bool = False) -> float:
+    """``person``'s full retirement age from their birth year on file
+    (YOUR_BIRTH_YEAR / PARTNER_BIRTH_YEAR, kept in step with the ages by
+    the UI; falling back to CURRENT_YEAR - age)."""
+    if person == "partner":
+        year = globals().get("PARTNER_BIRTH_YEAR")
+        if year is None:
+            year = CURRENT_YEAR - PARTNER_AGE
+    else:
+        year = globals().get("YOUR_BIRTH_YEAR")
+        if year is None:
+            year = CURRENT_YEAR - YOUR_AGE
+    return ss_fra_for_birth_year(year, survivor=survivor)
+
+
+def _clamp_claim_age(claim_age) -> float:
+    """A retirement/spousal claim age inside the legal 62-70 window.
+    Out-of-window values (a saved profile, an API config) are clamped
+    rather than paid: claiming at 60 used to pay 60% of PIA, and a claim
+    past 70 must not earn more delayed credit."""
+    try:
+        age = float(claim_age)
+    except (TypeError, ValueError):
+        age = float(SOCIAL_SECURITY_START_AGE)
+    return max(float(EARLY_SS_AGE), min(float(DELAYED_SS_AGE), age))
+
+
+def ss_claim_factor(claim_age: float, fra: float = None) -> float:
+    """Share of the full-retirement-age benefit (PIA) paid when claiming at
+    ``claim_age`` (per SSA rules; ``fra`` defaults to 67, the 1960+ FRA).
+
+    Early: 5/9 of 1% per month for the first 36 months before FRA, then
+    5/12 of 1% per month earlier still (62 with FRA 67 = 60 months early
+    = 20% + 10% = 30% reduction, 70% of PIA; 62 with FRA 66y10m = 58
+    months = 70.83% of PIA). Delayed: 2/3 of 1% per month (8%/yr) from
+    FRA to 70, so FRA 66 claiming at 70 pays 132% of PIA, FRA 67 pays
+    124%. Claim ages are clamped to 62-70."""
+    fra = float(SOCIAL_SECURITY_START_AGE if fra is None else fra)
+    claim_age = _clamp_claim_age(claim_age)
+    if claim_age < fra:
+        months_early = (fra - claim_age) * 12
+        return (1 - min(months_early, 36) * (5 / 9) * 0.01
+                - max(0.0, months_early - 36) * (5 / 12) * 0.01)
+    if claim_age > fra:
+        return 1 + (2 / 3) * 0.01 * (min(claim_age, float(DELAYED_SS_AGE)) - fra) * 12
     return 1.0
 
 
-def ss_spousal_factor(start_age: float) -> float:
+def ss_spousal_factor(start_age: float, fra: float = None) -> float:
     """Share of the full spousal benefit paid when it starts at ``start_age``:
     25/36 of 1% less per month early for 36 months, 5/12 of 1% beyond, and
-    no credit for waiting past full retirement age."""
-    months_early = max(0.0, (SOCIAL_SECURITY_START_AGE - start_age) * 12)
-    return 1 - min(months_early, 36) * (25/36) * 0.01 - max(0.0, months_early - 36) * (5/12) * 0.01
+    no credit for waiting past full retirement age (``fra`` defaults to
+    67). A spousal benefit cannot start before 62, so earlier starts are
+    clamped there (65% of the full spousal amount at 62 with FRA 67)."""
+    fra = float(SOCIAL_SECURITY_START_AGE if fra is None else fra)
+    start_age = max(float(EARLY_SS_AGE), float(start_age))
+    months_early = max(0.0, (fra - start_age) * 12)
+    return (1 - min(months_early, 36) * (25 / 36) * 0.01
+            - max(0.0, months_early - 36) * (5 / 12) * 0.01)
 
 
-def social_security_by_person(your_age: int, claim_age: int = 67) -> dict:
-    """Each person's Social Security this year, in today's dollars, before the
-    earnings test: ``{"you": ..., "partner": ...}``. A spousal top-up is counted
-    with the spouse who receives it. Scaled by ss_payable_factor (the share paid
-    after the trust fund runs short). calculate_social_security is the sum."""
-    out = {"you": 0.0, "partner": 0.0}
+def ss_survivor_factor(claim_age: float, survivor_fra: float = None) -> float:
+    """Share of the survivor benefit paid when it starts at ``claim_age``:
+    reduced by up to 28.5% at 60, spread evenly over the months from 60
+    to the survivor full retirement age (71.5% at 60 with survivor FRA
+    67), and unreduced at/after that age. 0 before 60 (the disability
+    survivor benefit from 50 is not modeled)."""
+    fra = float(SOCIAL_SECURITY_START_AGE if survivor_fra is None else survivor_fra)
+    claim_age = float(claim_age)
+    if claim_age < 60:
+        return 0.0
+    if claim_age >= fra:
+        return 1.0
+    months_early = (fra - claim_age) * 12
+    total_months = max(1.0, (fra - 60) * 12)
+    return 1 - 0.285 * months_early / total_months
 
-    # Primary user's SS
-    if your_age >= claim_age:
-        out["you"] += YOUR_SS_MONTHLY_FRA * ss_claim_factor(claim_age) * 12
 
-    if not has_partner():
-        return {k: v * ss_payable_factor(your_age) for k, v in out.items()}
+def social_security_components_by_person(your_age: int, claim_age: int = 67,
+                                         you_alive: bool = True,
+                                         partner_alive: bool = True) -> dict:
+    """Each person's Social Security this year by component, in today's
+    dollars, before the earnings test:
+    ``{"you": {"own", "spousal", "survivor", "total"}, "partner": {...}}``.
 
-    # Partner's SS (accounting for age difference), at their own claim age
+    Own benefits use each person's own FRA (birth year) and claim age
+    (clamped 62-70, PIA floored at $0). The spousal top-up (married
+    couples, MODEL_SPOUSAL_SS_BENEFIT) is the excess of half the other
+    spouse's PIA over the recipient's own PIA, reduced from the age it
+    starts -- when the second of the two files -- with no delayed credit;
+    it is counted with the spouse who receives it.
+
+    Survivor: with one spouse dead (and a married couple), the survivor
+    is paid the larger of their own benefit and a survivor benefit on
+    the deceased's record, as if the survivor claim starts this year
+    (age 60+, reduced before the survivor FRA). The deceased's base is
+    what they were paid if they had claimed -- but at least 82.5% of
+    their PIA when they claimed early (SSA's RIB-LIM) -- or their PIA
+    plus delayed credits to their would-be age if they had not claimed.
+    ``survivor`` holds only the excess over the survivor's own benefit.
+    This is a snapshot rule, like pension_by_person's survivor share:
+    the engine has no mortality model and always passes both alive, so
+    no simulated year triggers it (see calculate_social_security).
+
+    Every component is scaled by ss_payable_factor."""
+    out = {person: {"own": 0.0, "spousal": 0.0, "survivor": 0.0, "total": 0.0}
+           for person in ("you", "partner")}
+    claim = _clamp_claim_age(claim_age)
+    partner_claim = _clamp_claim_age(
+        globals().get("PARTNER_SS_CLAIM_AGE") or claim_age)
     age_gap = YOUR_AGE - PARTNER_AGE
     partner_age = your_age - age_gap
-    partner_claim_age = globals().get("PARTNER_SS_CLAIM_AGE") or claim_age
-    partner_monthly_fra = globals().get("PARTNER_SS_MONTHLY_FRA", 0) or 0
-    if partner_monthly_fra > 0 and partner_age >= partner_claim_age:
-        out["partner"] += partner_monthly_fra * ss_claim_factor(partner_claim_age) * 12
+    pia = {"you": max(0.0, float(YOUR_SS_MONTHLY_FRA or 0)),
+           "partner": max(0.0, float(globals().get("PARTNER_SS_MONTHLY_FRA", 0) or 0))}
+    ages = {"you": float(your_age), "partner": float(partner_age)}
+    claims = {"you": claim, "partner": partner_claim}
+    alive = {"you": bool(you_alive), "partner": bool(partner_alive)}
+    if not has_partner():
+        alive["partner"] = False
+        pia["partner"] = 0.0
 
-    # Spousal top-up: married couples only, once BOTH have claimed. It starts
-    # when the second of the two files, at the receiving spouse's age then.
-    if (globals().get("MODEL_SPOUSAL_SS_BENEFIT", False)
-            and normalize_filing_status() == _FILING_MFJ
-            and your_age >= claim_age and partner_age >= partner_claim_age):
-        partner_top_up = max(0.0, 0.5 * YOUR_SS_MONTHLY_FRA - partner_monthly_fra)
-        your_top_up = max(0.0, 0.5 * partner_monthly_fra - YOUR_SS_MONTHLY_FRA)
-        out["partner"] += 12 * partner_top_up * ss_spousal_factor(
-            max(partner_claim_age, claim_age - age_gap))
-        out["you"] += 12 * your_top_up * ss_spousal_factor(
-            max(claim_age, partner_claim_age + age_gap))
+    for person in ("you", "partner"):
+        if alive[person] and pia[person] > 0 and ages[person] >= claims[person]:
+            out[person]["own"] = (pia[person]
+                                  * ss_claim_factor(claims[person], ss_fra(person)) * 12)
+
+    married = normalize_filing_status() == _FILING_MFJ
+    if alive["you"] and alive["partner"] and has_partner():
+        # Spousal top-up: married couples only, once BOTH have claimed.
+        if (globals().get("MODEL_SPOUSAL_SS_BENEFIT", False) and married
+                and your_age >= claim and partner_age >= partner_claim):
+            starts = {"you": max(claim, partner_claim + age_gap),
+                      "partner": max(partner_claim, claim - age_gap)}
+            for person, other in (("you", "partner"), ("partner", "you")):
+                excess = max(0.0, 0.5 * pia[other] - pia[person])
+                out[person]["spousal"] = (12 * excess * ss_spousal_factor(
+                    starts[person], ss_fra(person)))
+    elif has_partner() and married and alive["you"] != alive["partner"]:
+        survivor = "you" if alive["you"] else "partner"
+        deceased = "partner" if survivor == "you" else "you"
+        if pia[deceased] > 0 and ages[survivor] >= 60:
+            fra_d = ss_fra(deceased)
+            if ages[deceased] >= claims[deceased]:
+                base = pia[deceased] * ss_claim_factor(claims[deceased], fra_d)
+                if claims[deceased] < fra_d:
+                    base = max(base, 0.825 * pia[deceased])   # RIB-LIM floor
+            else:
+                # Died before claiming: PIA, plus delayed credits earned
+                # by the would-be age if that is past FRA (capped at 70).
+                base = pia[deceased] * ss_claim_factor(
+                    max(float(EARLY_SS_AGE), min(ages[deceased],
+                                                 float(DELAYED_SS_AGE))), fra_d) \
+                    if ages[deceased] > fra_d else pia[deceased]
+            survivor_annual = (base * 12 * ss_survivor_factor(
+                ages[survivor], ss_fra(survivor, survivor=True)))
+            out[survivor]["survivor"] = max(
+                0.0, survivor_annual - out[survivor]["own"])
+
     cut = ss_payable_factor(your_age)
-    return {k: v * cut for k, v in out.items()}
+    for person in out:
+        for key in out[person]:
+            out[person][key] *= cut
+        out[person]["total"] = (out[person]["own"] + out[person]["spousal"]
+                                + out[person]["survivor"])
+    return out
+
+
+def social_security_by_person(your_age: int, claim_age: int = 67,
+                              you_alive: bool = True,
+                              partner_alive: bool = True) -> dict:
+    """Each person's Social Security this year, in today's dollars, before the
+    earnings test: ``{"you": ..., "partner": ...}`` (the totals of
+    social_security_components_by_person, which documents the own /
+    spousal / survivor rules)."""
+    parts = social_security_components_by_person(
+        your_age, claim_age, you_alive=you_alive, partner_alive=partner_alive)
+    return {person: parts[person]["total"] for person in parts}
 
 
 def calculate_social_security(your_age: int, claim_age: int = 67) -> float:
@@ -1704,10 +1846,13 @@ def calculate_social_security(your_age: int, claim_age: int = 67) -> float:
     retirement age.
 
     LIMITATION: both spouses are assumed alive for the full planning horizon
-    (see PLAN_UNTIL_AGE). This function does not model survivor benefits
-    (the higher of the two SS benefits continuing alone after a spouse's
-    death) because there is no stochastic mortality in this model. Benefits
-    are the FRA amounts you enter; they do not change with when you stop work.
+    (see PLAN_UNTIL_AGE), so no simulated year pays a survivor benefit or
+    steps a pension down, and the filing status never changes at a first
+    death: there is no mortality model. The survivor rule itself is
+    implemented in social_security_components_by_person (you_alive /
+    partner_alive), as pension_by_person implements the pension survivor
+    share, but nothing in the engine triggers either yet. Benefits are
+    the FRA amounts you enter; they do not change with when you stop work.
     """
     return sum(social_security_by_person(your_age, claim_age).values())
 
@@ -1729,20 +1874,24 @@ SS_EARNINGS_TEST_LIMIT = 24_480
 SS_EARNINGS_TEST_LIMIT_FRA_YEAR = 65_160
 
 
-def ss_earnings_test_withholding(benefit: float, wages: float, person_age: float) -> float:
+def ss_earnings_test_withholding(benefit: float, wages: float, person_age: float,
+                                 fra: float = None) -> float:
     """Benefits withheld this year from one person (today's dollars).
 
     ``benefit`` is their benefit for the year, ``wages`` their earnings (wages,
-    not investment or other income), ``person_age`` their own age. The year at
-    age SOCIAL_SECURITY_START_AGE - 1 counts as the year they reach full
-    retirement age (approximation: the higher limit and $1-in-$3 apply to the
-    whole year, not only the months before the birthday). Nothing is withheld
-    from full retirement age on."""
+    not investment or other income), ``person_age`` their own age, ``fra``
+    their full retirement age (default 67). The year at age ceil(fra) - 1
+    counts as the year they reach full retirement age (approximation: the
+    higher limit and $1-in-$3 apply to the whole year, not only the months
+    before the birthday). Nothing is withheld from the year after that on,
+    which for a fractional FRA is the first whole age past it."""
+    import math
+    fra = float(SOCIAL_SECURITY_START_AGE if fra is None else fra)
     benefit = max(0.0, float(benefit or 0.0))
-    if not SS_EARNINGS_TEST_ENABLED or benefit <= 0 or person_age >= SOCIAL_SECURITY_START_AGE:
+    if not SS_EARNINGS_TEST_ENABLED or benefit <= 0 or person_age >= math.ceil(fra):
         return 0.0
     wages = max(0.0, float(wages or 0.0))
-    if person_age >= SOCIAL_SECURITY_START_AGE - 1:
+    if person_age >= math.ceil(fra) - 1:
         excess = max(0.0, wages - SS_EARNINGS_TEST_LIMIT_FRA_YEAR) / 3.0
     else:
         excess = max(0.0, wages - SS_EARNINGS_TEST_LIMIT) / 2.0
@@ -1816,7 +1965,8 @@ PARTNER_PENSION_TAXABLE_PCT = 1.0
 def _pension_for_owner(prefix: str, owner_age: float) -> dict:
     """One person's pension this year (today's dollars): gross and taxable."""
     monthly = max(0.0, float(globals().get(prefix + "_PENSION_MONTHLY", 0) or 0))
-    start_age = float(globals().get(prefix + "_PENSION_START_AGE", 65) or 65)
+    _start = globals().get(prefix + "_PENSION_START_AGE", 65)
+    start_age = 65.0 if _start is None else float(_start)
     if monthly <= 0 or owner_age < start_age:
         return {"gross": 0.0, "taxable": 0.0}
     cola = float(globals().get(prefix + "_PENSION_COLA_PCT", 0.0) or 0.0)
@@ -1824,7 +1974,8 @@ def _pension_for_owner(prefix: str, owner_age: float) -> dict:
     inflation = float(INFLATION_RATES.get("general", 0.0) or 0.0)
     real_factor = ((1.0 + cola) / (1.0 + inflation)) ** (owner_age - start_age)
     gross = monthly * 12.0 * real_factor
-    taxable_pct = float(globals().get(prefix + "_PENSION_TAXABLE_PCT", 1.0))
+    _taxable = globals().get(prefix + "_PENSION_TAXABLE_PCT", 1.0)
+    taxable_pct = 1.0 if _taxable is None else float(_taxable)
     taxable_pct = max(0.0, min(1.0, taxable_pct))
     return {"gross": gross, "taxable": gross * taxable_pct}
 
@@ -1837,7 +1988,10 @@ def pension_by_person(your_age: int, you_alive: bool = True,
     ``gross`` is the cash received; ``taxable`` is the ordinary-income part.
     A dead owner's pension continues at their survivor share to the surviving
     partner (credited to the survivor, whose return it lands on); with no
-    surviving partner it stops. The engine passes both alive (no mortality
+    surviving partner it stops. A survivor share on a pension whose owner
+    died before its start age pays nothing until that would-be start age
+    (a plan's pre-retirement survivor annuity, if any, is plan-specific
+    and not modeled). The engine passes both alive (no mortality
     model -- see the PENSIONS note above), so in simulation each person simply
     receives their own pension from their own start age.
     """
@@ -1856,7 +2010,8 @@ def pension_by_person(your_age: int, you_alive: bool = True,
             recipient, share = person, 1.0
         elif spouse_alive and has_partner():
             recipient = "partner" if person == "you" else "you"
-            share = float(globals().get(prefix + "_PENSION_SURVIVOR_PCT", 0.5))
+            _share = globals().get(prefix + "_PENSION_SURVIVOR_PCT", 0.5)
+            share = 0.5 if _share is None else float(_share)
             share = max(0.0, min(1.0, share))
         else:
             continue
@@ -2514,10 +2669,28 @@ def state_retirement_exclusion(rules: dict, age) -> float:
 # by $50 per $1,000 of MAGI over $200,000 (single / head of household) or $400,000
 # (joint) -- thresholds that are NOT indexed, so they decay in this real frame like
 # the other frozen-nominal thresholds. The credit amounts are indexed, hence flat
-# in real terms. Applied on the return you file (an unmarried couple's children
-# go on yours). Working years claim it in working_year_taxes; a retirement year
-# with no working-year claim applies the nonrefundable part against tax on
-# withdrawals/conversions/gains (the refundable part needs earned income).
+# in real terms (IRC 24; 2026 Schedule 8812).
+#
+# Utilization is PER RETURN, and the children are assigned to the return(s)
+# where they are worth most (allocate_child_tax_credit): an unmarried couple
+# may split qualifying children between their two returns (each child whole,
+# claimed by one parent only -- IRC 152(c)(4) tie-breakers apply only when
+# both claim the same child), so fixing every child on the primary's return
+# discarded the whole credit whenever the primary had no/low tax or earned
+# income and the partner did. Filing statuses are taken as configured (a
+# head-of-household return keeps at least one child, which its status needs;
+# the partner's Single status is not re-optimized to HOH). Married filing
+# separately is not modeled anywhere and raises (normalize_filing_status).
+#
+# The same allocation runs over the WHOLE year's tax: working_year_taxes
+# claims the credit against wage tax, and the portfolio tax then books only
+# the INCREMENTAL credit as withdrawal/conversion/gain income arrives
+# (account_simulation._household_federal_tax), so a remainder the wage tax
+# could not absorb (past the refundable cap) still offsets portfolio tax on
+# the same return -- and the phase-out MAGI includes that income. Earned
+# income for the refundable part is Box-1 wages (pay minus pre-tax 401(k)
+# and payroll HSA, per the Schedule 8812 earned-income worksheet), never
+# pensions, Social Security, withdrawals or gains.
 # Set MODEL_CHILD_TAX_CREDIT False to leave it out.
 MODEL_CHILD_TAX_CREDIT = True
 CHILD_TAX_CREDIT_PER_CHILD = 2_200
@@ -2543,11 +2716,24 @@ _count_children_under_17 = children_under_17      # working_year_taxes has a par
 
 
 def child_tax_credit(n_children: int, income_tax: float, magi: float, earned_income: float,
-                     status=None, years_from_start: float = 0.0) -> float:
-    """Dollars the child tax credit takes off the federal income tax of a return:
-    the credit (phased out above the income threshold) first reduces the tax to
-    zero, then the refundable part pays out the rest, up to $1,700 a child and 15%
-    of earned income over $2,500. Can exceed ``income_tax`` (a refund)."""
+                     status=None, years_from_start: float = 0.0,
+                     payroll_taxes: float = None, eitc: float = 0.0) -> float:
+    """Dollars the child tax credit takes off the federal income tax of ONE
+    return (Schedule 8812 Parts I-II): the credit (phased out by $50 per
+    $1,000 or part thereof of MAGI above $400k joint / $200k other) first
+    reduces the tax to zero, then the refundable additional credit pays out
+    the rest, up to $1,700 a child and 15% of earned income over $2,500.
+    Can exceed ``income_tax`` (a refund).
+
+    ``payroll_taxes`` (Social Security + Medicare + Additional Medicare
+    withheld, W-2 boxes 4+6) enables the Part II-B alternative for three or
+    more qualifying children: the refundable limit is the LARGER of the 15%
+    formula and payroll taxes minus the earned income credit (``eitc``).
+    The household flows do not pass it: the EITC itself is not modeled, and
+    at the low earned incomes where Part II-B could win the EITC it must be
+    reduced by is usually larger, so passing payroll taxes with eitc=0
+    would overstate the refundable part. The primitive supports it so the
+    formula is pinned and ready if the EITC is ever modeled."""
     if not MODEL_CHILD_TAX_CREDIT or n_children <= 0:
         return 0.0
     start = real_frozen_threshold(
@@ -2557,10 +2743,53 @@ def child_tax_credit(n_children: int, income_tax: float, magi: float, earned_inc
     reduction = CHILD_TAX_CREDIT_PHASEOUT_PER_1000 * int(-(-round(over, 6) // 1_000))
     credit = max(0.0, n_children * CHILD_TAX_CREDIT_PER_CHILD - reduction)
     used = min(credit, max(0.0, income_tax))
+    refundable_limit = (CHILD_TAX_CREDIT_REFUNDABLE_RATE
+                        * max(0.0, earned_income - CHILD_TAX_CREDIT_EARNED_INCOME_FLOOR))
+    if payroll_taxes is not None and n_children >= 3:
+        refundable_limit = max(refundable_limit,
+                               max(0.0, payroll_taxes - max(0.0, eitc or 0.0)))
     refundable = min(credit - used, n_children * CHILD_TAX_CREDIT_REFUNDABLE_MAX,
-                     CHILD_TAX_CREDIT_REFUNDABLE_RATE
-                     * max(0.0, earned_income - CHILD_TAX_CREDIT_EARNED_INCOME_FLOOR))
+                     refundable_limit)
     return used + max(0.0, refundable)
+
+
+def child_credit_allocations(n_children: int, statuses) -> list:
+    """Every way to split ``n_children`` whole children across the returns
+    with filing ``statuses`` (one or two returns), as tuples in return
+    order. A head-of-household return keeps at least one child when there
+    are enough children to go round: its status needs a qualifying person,
+    and statuses are taken as configured, not re-optimized."""
+    n = max(0, int(n_children))
+    if len(statuses) <= 1:
+        return [(n,)]
+    hoh = [normalize_filing_status(s) == _FILING_HOH for s in statuses[:2]]
+    out = []
+    for first in range(n + 1):
+        alloc = (first, n - first)
+        if n >= sum(hoh) and any(h and a == 0 for h, a in zip(hoh, alloc)):
+            continue
+        out.append(alloc)
+    return out or [(n, 0)]
+
+
+def allocate_child_tax_credit(n_children: int, returns, years_from_start: float = 0.0):
+    """Assign the children to the one or two returns where the federal
+    credit is worth most in total. ``returns`` is a list of dicts with
+    ``tax`` (pre-credit federal income tax), ``magi``, ``earned_income``
+    and ``status``. Returns ``(allocation, credits)`` tuples in return
+    order; ties keep as many children as possible on the first return, so
+    a household the old fixed assignment already served is unchanged."""
+    best = None
+    for alloc in child_credit_allocations(
+            n_children, [r.get("status") for r in returns]):
+        credits = tuple(
+            child_tax_credit(k, r["tax"], r["magi"], r["earned_income"],
+                             r.get("status"), years_from_start)
+            for k, r in zip(alloc, returns))
+        score = (round(sum(credits), 6), alloc[0])
+        if best is None or score > best[0]:
+            best = (score, alloc, credits)
+    return best[1], best[2]
 
 
 def working_year_taxes(your_wages: float = 0.0, partner_wages: float = 0.0, *,
@@ -2572,7 +2801,9 @@ def working_year_taxes(your_wages: float = 0.0, partner_wages: float = 0.0, *,
                        partner=None, state=None, flat_rate=None,
                        years_from_start: float = 0.0, children_under_17=None,
                        your_deduction: float = 0.0,
-                       your_pension: float = 0.0, partner_pension: float = 0.0) -> dict:
+                       your_pension: float = 0.0, partner_pension: float = 0.0,
+                       your_ss_taxable: float = 0.0,
+                       partner_ss_taxable: float = 0.0) -> dict:
     """Income and payroll taxes on a working year's pay, and the take-home.
 
     The single source of the working-year tax: simulate_accumulation_year (via
@@ -2595,14 +2826,28 @@ def working_year_taxes(your_wages: float = 0.0, partner_wages: float = 0.0, *,
     retirement-income exclusion applied to it (by that person's age). The
     untaxed part of a pension is not income and is not passed here.
 
+    ``your_ss_taxable`` / ``partner_ss_taxable`` are the federally taxable
+    part of each person's Social Security (the provisional-income rule,
+    computed by the caller): ordinary income for federal tax and AGI, no
+    FICA, and state-taxed only where the state's Social Security rule
+    taxes it -- most states exempt it, as the retirement path already
+    applied. Passing it inside ``your_other`` (the old route) state-taxed
+    it everywhere.
+
     ``your_deduction`` is an above-the-line deduction on your return (the
     student loan interest deduction): it lowers your AGI, federal and state
     taxable income, but not FICA.
 
     ``children_under_17`` is the number of children the child tax credit counts
-    (None = this config's CHILDREN at ``years_from_start``); the credit lowers the
-    federal tax of the first return (yours), and may push it below zero (the
-    refundable part is paid out).
+    (None = this config's CHILDREN at ``years_from_start``). The children are
+    assigned to the return(s) where the federal credit plus the state
+    dependent credit is worth most (an unmarried couple may split them; a
+    joint return takes them all), and the credit may push a return's federal
+    tax below zero (the refundable part is paid out). Earned income for the
+    refundable part is Box-1 wages: pay minus pre-tax 401(k) and payroll HSA.
+    The result carries ``child_credit`` (total dollars) and
+    ``child_credit_allocation`` ({"you": n, "partner": n} children claimed
+    per return; on one return they are all under "you").
 
     Returns a married couple's joint return (or a single person's return) as
     one return; an unmarried couple (files_two_returns) as two, you on
@@ -2624,22 +2869,24 @@ def working_year_taxes(your_wages: float = 0.0, partner_wages: float = 0.0, *,
         partner_age = PARTNER_AGE
     two = files_two_returns(status, partner)
 
-    def _person(wages, other, k401, hsa, age, hsa_employer=0.0, pension=0.0):
+    def _person(wages, other, k401, hsa, age, hsa_employer=0.0, pension=0.0,
+                ss_taxable=0.0):
         wages = max(0.0, float(wages or 0.0))
         other = max(0.0, float(other or 0.0))
         pension = max(0.0, float(pension or 0.0))
+        ss_taxable = max(0.0, float(ss_taxable or 0.0))
         k401 = min(max(0.0, float(k401 or 0.0)), wages)
         hsa = min(max(0.0, float(hsa or 0.0)), wages - k401)
         return {"wages": wages, "other": other, "k401": k401, "hsa": hsa, "age": age,
-                "pension": pension,
+                "pension": pension, "ss_taxable": ss_taxable,
                 "hsa_employer": max(0.0, float(hsa_employer or 0.0)),
-                "agi": wages - k401 - hsa + other + pension,
+                "agi": wages - k401 - hsa + other + pension + ss_taxable,
                 "federal": 0.0, "state": 0.0, "state_payroll": 0.0, "fica": 0.0}
 
     you = _person(your_wages, your_other, your_401k, your_hsa, your_age, your_hsa_employer,
-                  pension=your_pension)
+                  pension=your_pension, ss_taxable=your_ss_taxable)
     them = _person(partner_wages, partner_other, partner_401k, partner_hsa, partner_age,
-                   pension=partner_pension)
+                   pension=partner_pension, ss_taxable=partner_ss_taxable)
     adj = min(max(0.0, float(your_deduction or 0.0)), max(0.0, you["agi"]))
     you["agi"] -= adj
     you["adj"] = adj
@@ -2652,19 +2899,18 @@ def working_year_taxes(your_wages: float = 0.0, partner_wages: float = 0.0, *,
 
     kids = (_count_children_under_17(years_from_start) if children_under_17 is None
             else int(children_under_17))
-    for ret_index, (ret_status, people, ages) in enumerate(returns):
-        # Federal income tax
+    # Each return's pre-credit figures first: the children go where the
+    # federal credit plus the state dependent credit is worth most, which
+    # needs every return's tax, MAGI and earned income before any is claimed.
+    infos = []
+    for ret_status, people, ages in returns:
         agi = sum(p["agi"] for p in people)
         fed_taxable = max(0.0, agi - standard_deduction_for_return(ret_status, ages, agi,
                                                                    years_from_start))
-        federal = progressive_tax(get_federal_brackets(ret_status), fed_taxable)
-        if ret_index == 0:      # the children are on your return
-            federal -= child_tax_credit(kids, federal, agi,
-                                        sum(p["wages"] for p in people),
-                                        ret_status, years_from_start)
-        # State income tax
         rules = state_tax_rules(state, ret_status, people=len(ages), flat_rate=flat_rate)
+        ss_state_exempt = state_exempts_social_security(rules, agi)
         state_income = {id(p): (p["wages"] + p["other"] + p["pension"]
+                                + (0.0 if ss_state_exempt else p["ss_taxable"])
                                 - min(p["pension"],
                                       state_retirement_exclusion(rules, p["age"]))
                                 - (0.0 if rules["pretax_401k_taxed"] else p["k401"])
@@ -2672,11 +2918,41 @@ def working_year_taxes(your_wages: float = 0.0, partner_wages: float = 0.0, *,
                                 + (p["hsa_employer"] if rules["hsa_taxed"] else 0.0)
                                 - p.get("adj", 0.0))
                         for p in people}
-        st_total = sum(state_income.values())
-        state_tax = state_income_tax(
-            rules, max(0.0, st_total - rules["deduction"]),
-            seniors=sum(1 for a in ages if a is not None and a >= 65),
-            dependents=kids if ret_index == 0 else 0, agi=agi)
+        infos.append({
+            "status": ret_status, "people": people, "ages": ages, "agi": agi,
+            "federal_gross": progressive_tax(get_federal_brackets(ret_status), fed_taxable),
+            # Box-1 wages: the Schedule 8812 earned-income worksheet starts
+            # from Form 1040 line 1z, so pre-tax deferrals do not count.
+            "earned_income": sum(p["wages"] - p["k401"] - p["hsa"] for p in people),
+            "rules": rules, "state_income": state_income,
+            "st_total": sum(state_income.values()),
+            "seniors": sum(1 for a in ages if a is not None and a >= 65),
+        })
+
+    def _state_tax(info, dependents):
+        return state_income_tax(
+            info["rules"], max(0.0, info["st_total"] - info["rules"]["deduction"]),
+            seniors=info["seniors"], dependents=dependents, agi=info["agi"])
+
+    best = None
+    for alloc in child_credit_allocations(kids, [i["status"] for i in infos]):
+        credits = [child_tax_credit(k, i["federal_gross"], i["agi"],
+                                    i["earned_income"], i["status"],
+                                    years_from_start)
+                   for k, i in zip(alloc, infos)]
+        state_taxes = [_state_tax(i, k) for k, i in zip(alloc, infos)]
+        # Maximize federal credit minus state tax; ties keep children on
+        # the first return (the historical assignment).
+        score = (round(sum(credits) - sum(state_taxes), 6), alloc[0])
+        if best is None or score > best[0]:
+            best = (score, alloc, credits, state_taxes)
+    _score, allocation, credits, state_taxes = best
+
+    for info, credit, state_tax in zip(infos, credits, state_taxes):
+        ret_status, people = info["status"], info["people"]
+        agi, rules = info["agi"], info["rules"]
+        state_income, st_total = info["state_income"], info["st_total"]
+        federal = info["federal_gross"] - credit
         # Additional Medicare Tax is a per-return amount on combined wages.
         med_wages = sum(p["wages"] - p["hsa"] for p in people)
         threshold = real_frozen_threshold(
@@ -2687,21 +2963,30 @@ def working_year_taxes(your_wages: float = 0.0, partner_wages: float = 0.0, *,
             p["fica"] = (SOCIAL_SECURITY_TAX_RATE * min(fica_wages, SS_WAGE_BASE)
                          + MEDICARE_TAX_RATE * fica_wages
                          + (extra_medicare * fica_wages / med_wages if med_wages > 0 else 0.0))
-            p["federal"] = federal * p["agi"] / agi if agi > 0 else 0.0
-            p["state"] = (state_tax * state_income[id(p)] / st_total) if st_total > 0 else 0.0
+            # Pro-rata to AGI; a refundable credit can make the return's tax
+            # negative at zero AGI, and that refund must still land on
+            # somebody (the first person on the return), not vanish.
+            p["federal"] = (federal * p["agi"] / agi if agi > 0
+                            else (federal if p is people[0] else 0.0))
+            p["state"] = (state_tax * state_income[id(p)] / st_total if st_total > 0
+                          else (state_tax if p is people[0] else 0.0))
             pay = rules.get("payroll")
             if pay:
                 cap = pay.get("wage_cap")
                 p["state_payroll"] = pay["rate"] * (p["wages"] if cap is None else min(p["wages"], cap))
 
-    out = {"two_returns": two}
+    out = {"two_returns": two, "child_credit": sum(credits),
+           "child_credit_allocation": {
+               "you": allocation[0],
+               "partner": allocation[1] if len(allocation) > 1 else 0}}
     for key, p in (("you", you), ("partner", them)):
         state_total = p["state"] + p["state_payroll"]
         total = p["federal"] + state_total + p["fica"]
-        gross = p["wages"] + p["other"] + p["pension"]
+        gross = p["wages"] + p["other"] + p["pension"] + p["ss_taxable"]
         out[key] = {
             "gross": gross, "wages": p["wages"], "other": p["other"],
-            "pension": p["pension"],
+            "earned_income": p["wages"] - p["k401"] - p["hsa"],
+            "pension": p["pension"], "ss_taxable": p["ss_taxable"],
             "deferrals": p["k401"] + p["hsa"], "agi": p["agi"],
             "federal": p["federal"], "state": state_total,
             "state_payroll": p["state_payroll"], "fica": p["fica"], "total": total,
@@ -2853,7 +3138,8 @@ PARTNER_IRMAA_PRIOR_MAGI_1Y_AGO = None
 # more recent year's MAGI instead of the two-year-old return. Relief is
 # never assumed: it applies only when IRMAA_SSA44_RELIEF is True AND
 # IRMAA_SSA44_EVENT_AGE (the primary's age in the event year) is set, and
-# then only to premium years whose lookback year predates the event, priced
+# then only to premium years whose lookback year is the event year or
+# earlier (the event year's return still holds pre-event income), priced
 # from the current year's MAGI as the estimate filed with SSA. A Roth
 # conversion or capital gain is not a qualifying event; do not switch this
 # on for one.
@@ -3257,7 +3543,8 @@ def _getter(source=None):
 
 def pre_medicare_health_quote(modified_agi: float, adult_ages, kid_ages=(),
                               inflation_factor: float = 1.0, price_scale: float = 1.0,
-                              source=None, years: int = 0) -> float:
+                              source=None, years: int = 0,
+                              two_returns: bool = False) -> float:
     """Marketplace cost of the pre-Medicare members in one retirement year: the
     marketplace branch of AccountPortfolio.quote_health_insurance_cost (premium
     after subsidy, plus out-of-pocket when MODEL_ACA_AGE_RATED), side-effect free.
@@ -3270,6 +3557,12 @@ def pre_medicare_health_quote(modified_agi: float, adult_ages, kid_ages=(),
     area is set). ``source`` is an optional mapping read before this module's
     globals, so a caller can price a plan after its overrides are gone. A working
     partner's employer plan (no marketplace premium) is the caller's to apply.
+    ``two_returns`` (an unmarried couple, age-rated model only) prices two tax
+    households like the engine -- children on the primary's return -- splitting
+    the proxy MAGI evenly, the explicit assumption for a caller that only knows
+    the total (pricing them as one household overstates the share: one FPL
+    household of two instead of two of one). The legacy flat band stays one
+    combined household, as in the engine.
     """
     get = _getter(source)
     if not get("ACA_ENABLED", True):
@@ -3284,8 +3577,20 @@ def pre_medicare_health_quote(modified_agi: float, adult_ages, kid_ages=(),
         if not members:
             return 0.0
         household = len(adult_ages) + len(kids)
-        premium = aca_marketplace_premium(magi, pre, kids, household, inflation_factor,
-                                          years, price_scale, get)
+        if two_returns and len(adult_ages) >= 2:
+            # Two tax households; a Medicare adult stays in their own
+            # household's FPL size but is not a marketplace member.
+            premium = 0.0
+            for i, age in enumerate(adult_ages[:2]):
+                hh_kids = kids if i == 0 else []
+                hh_pre = [age] if age < medicare_age else []
+                if hh_pre or hh_kids:
+                    premium += aca_marketplace_premium(
+                        magi / 2.0, hh_pre, hh_kids, 1 + len(hh_kids),
+                        inflation_factor, years, price_scale, get)
+        else:
+            premium = aca_marketplace_premium(magi, pre, kids, household, inflation_factor,
+                                              years, price_scale, get)
         oop = aca_oop_annual(len(members), len(members) / household, inflation_factor,
                              members, get)
         return premium + oop
@@ -3537,7 +3842,9 @@ def aca_household_prices_annual(adult_ages, kid_ages=(), get=None):
     By area: adults at their own age's price, the three oldest children under 21 at
     their child prices (45 CFR 147.102(c)), children 21 and over at adult prices. New
     York and Vermont price the household as a tier of one community rate. Without an
-    area: the two price inputs and the 3:1 curve, every member counted."""
+    area: the two price inputs and the 3:1 curve, with the same three-oldest-under-21
+    cap (it is a rating rule, not an area feature; out-of-pocket still counts every
+    member)."""
     get = get or globals().get
     adults = list(adult_ages)
     kids = list(kid_ages or ())
@@ -3556,7 +3863,9 @@ def aca_household_prices_annual(adult_ages, kid_ages=(), get=None):
             ages = adults + under21 + [k for k in kids if k >= 21]
             bench = 12.0 * sum(table[min(max(int(a), 0), 64)] for a in ages)
         return bench, bench * float(get("ACA_AREA_PLAN_RATIO") or 1.0)
-    bench = sum(aca_member_full_price_annual(a, get) for a in adults + kids)
+    under21 = sorted((k for k in kids if k < 21), reverse=True)[:3]
+    bench = sum(aca_member_full_price_annual(a, get)
+                for a in adults + under21 + [k for k in kids if k >= 21])
     return bench, bench
 
 

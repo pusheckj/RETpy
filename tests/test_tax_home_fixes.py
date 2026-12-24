@@ -184,8 +184,9 @@ class TestHomeEquityCollectedOnce:
 class TestSupplementalWithdrawalsNet:
     def _fund(self, monkeypatch, pf, **kwargs):
         true_premium = kwargs.pop("true_premium", 0.0)
-        monkeypatch.setattr(pf, "quote_health_insurance_cost",
-                            lambda *a, **k: true_premium)
+        # Age 70: the whole true premium is the Medicare part.
+        monkeypatch.setattr(pf, "quote_health_insurance_parts",
+                            lambda *a, **k: (true_premium, 0.0))
         args = dict(your_age=70, adjusted_expenses=0.0, health_insurance=0.0,
                     ltc_cost=0.0, car_cost=0.0, ss_income=0.0, ss_tax=0.0,
                     rmd_total=0.0, rmd_tax=0.0, college_529_withdrawn=0.0,

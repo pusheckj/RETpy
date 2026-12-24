@@ -137,10 +137,15 @@ def test_multiple_roth_iras_aggregate_for_one_owner_only(sandbox):
         _roth(balance=100_000, basis=0.0),
         _roth("partner_roth_ira", 100_000, owner="partner", basis=100_000),
     )
+    # Withdrawal ordering draws the partner's tax-free basis before your
+    # penalized earnings...
     _gross, cost2 = p2._withdraw_single_pass(50_000, your_age=50)
-    # Partner basis must not shelter your earnings draw.
-    assert p2.total_early_withdrawal_penalties == pytest.approx(5_000)
-    assert cost2 > 5_000  # income tax on earnings plus the penalty
+    assert cost2 == pytest.approx(0.0)
+    assert p2.accounts["partner_roth_ira"].balance == pytest.approx(50_000)
+    # ...but partner basis must not shelter YOUR earnings draw itself.
+    _tax, penalty = p2._roth_distribution_tax(
+        p2.accounts["your_roth_ira"], 50_000, 50)
+    assert penalty == pytest.approx(5_000)
 
 
 # ---------------------------------------------------------------------------

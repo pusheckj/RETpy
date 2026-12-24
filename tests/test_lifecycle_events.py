@@ -255,7 +255,9 @@ class TestLifecycleFeaturesDefaultOff:
         # REBASELINED 2026-12-23 for combined round 2: retirement-year
         # child tax credit + owner-aware withdrawal order (raises success)
         # and moment-matched clamped draw (noise-level). Measured combined.
-        assert results == {45: 0.201, 50: 0.686}   # combined round 2, measured
+        # REBASELINED 2026-12-24 for validation round (child credit per-return,
+        # withdrawals, healthcare, pension/SS): measured combined.
+        assert results == {45: 0.201, 50: 0.6685}   # validation combined, measured
         # REBASELINED 2026-12-21 for taxable cost basis / capital losses
         # (PR #5): signed average-cost realization, loss netting, the $3,000
         # deduction and per-return carryforward, effective capital income in

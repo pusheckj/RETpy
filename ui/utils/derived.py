@@ -26,6 +26,51 @@ def _pension_now(overrides: dict, prefix: str, age: int):
     return gross, gross * max(0.0, min(1.0, taxable_pct))
 
 
+def _ss_now(overrides: dict, your_age: int, partner_age: int, partner: bool,
+            status: str, your_wages: float, partner_wages: float):
+    """(your, partner) Social Security received this year from the sidebar
+    inputs, after the earnings test on each person's own wages: own
+    benefits at each person's FRA (birth year implied by age) and claim
+    age, plus the married spousal top-up once both have claimed, reduced
+    from the age it starts. The engine's rule
+    (cfg.social_security_components_by_person +
+    account_simulation.social_security_for_year) read from overrides
+    instead of config globals, which this module must not mutate. The
+    sidebar tax/income figures used to omit claimed benefits entirely,
+    unlike pensions."""
+    if not overrides.get("INCLUDE_SOCIAL_SECURITY", True):
+        return 0.0, 0.0
+    claim = cfg._clamp_claim_age(safe_int(overrides.get("SS_CLAIM_AGE", 67), 67))
+    partner_claim = cfg._clamp_claim_age(
+        safe_int(overrides.get("PARTNER_SS_CLAIM_AGE") or claim, int(claim)))
+    pia_you = max(0, safe_int(overrides.get("YOUR_SS_MONTHLY_FRA", 2_000), 2_000))
+    pia_partner = (max(0, safe_int(overrides.get("PARTNER_SS_MONTHLY_FRA", 1_800), 1_800))
+                   if partner else 0)
+    fra_you = cfg.ss_fra_for_birth_year(cfg.CURRENT_YEAR - your_age)
+    fra_partner = cfg.ss_fra_for_birth_year(cfg.CURRENT_YEAR - partner_age)
+    you = (pia_you * cfg.ss_claim_factor(claim, fra_you) * 12
+           if your_age >= claim else 0.0)
+    them = (pia_partner * cfg.ss_claim_factor(partner_claim, fra_partner) * 12
+            if partner and partner_age >= partner_claim else 0.0)
+    if (partner and status == cfg._FILING_MFJ
+            and overrides.get("MODEL_SPOUSAL_SS_BENEFIT", True)
+            and your_age >= claim and partner_age >= partner_claim):
+        gap = your_age - partner_age
+        them += 12 * max(0.0, 0.5 * pia_you - pia_partner) * cfg.ss_spousal_factor(
+            max(partner_claim, claim - gap), fra_partner)
+        you += 12 * max(0.0, 0.5 * pia_partner - pia_you) * cfg.ss_spousal_factor(
+            max(claim, partner_claim + gap), fra_you)
+    if cfg.CURRENT_YEAR >= safe_int(overrides.get("SS_PAYABLE_FROM_YEAR", 2033), 2033):
+        cut = max(0.0, min(1.0, as_fraction(
+            overrides.get("SS_PAYABLE_FRACTION", 1.0), 1.0)))
+        you, them = you * cut, them * cut
+    if overrides.get("SS_EARNINGS_TEST_ENABLED", True):
+        you -= cfg.ss_earnings_test_withholding(you, your_wages, your_age, fra=fra_you)
+        them -= cfg.ss_earnings_test_withholding(
+            them, partner_wages, partner_age, fra=fra_partner)
+    return you, them
+
+
 def compute_total_income(overrides: dict) -> int:
     """Return household gross annual income (today's $) from the income breakdown.
 
@@ -37,11 +82,23 @@ def compute_total_income(overrides: dict) -> int:
         "PARTNER_BASE_SALARY", "PARTNER_BONUS_AMOUNT", "PARTNER_RSU_AMOUNT", "PARTNER_OTHER_INCOME",
     ]
     total = sum(safe_int(overrides.get(k, 0), 0) for k in keys)
-    total += int(round(_pension_now(overrides, "YOUR",
-                                    safe_int(overrides.get("YOUR_AGE", 30), 30))[0]))
-    if safe_int(overrides.get("PARTNER_AGE", 0), 0) > 0:
-        total += int(round(_pension_now(
-            overrides, "PARTNER", safe_int(overrides.get("PARTNER_AGE", 0), 0))[0]))
+    your_age = safe_int(overrides.get("YOUR_AGE", 30), 30)
+    partner_age = safe_int(overrides.get("PARTNER_AGE", 0), 0)
+    total += int(round(_pension_now(overrides, "YOUR", your_age)[0]))
+    if partner_age > 0:
+        total += int(round(_pension_now(overrides, "PARTNER", partner_age)[0]))
+    # Social Security actually received this year (claimed, after the
+    # earnings test), like the pension above.
+    _wages = lambda prefix: sum(  # noqa: E731
+        max(0, safe_int(overrides.get(f"{prefix}_{k}", 0), 0))
+        for k in ("BASE_SALARY", "BONUS_AMOUNT", "RSU_AMOUNT"))
+    _status = cfg.normalize_filing_status(
+        "MFJ" if overrides.get("FILING_STATUS") is None
+        else overrides.get("FILING_STATUS"))
+    ss_you, ss_partner = _ss_now(overrides, your_age, partner_age,
+                                 partner_age > 0, _status,
+                                 _wages("YOUR"), _wages("PARTNER"))
+    total += int(round(ss_you + ss_partner))
     if total == 0:
         # Backwards-compat fallback
         total = safe_int(overrides.get("HOUSEHOLD_INCOME_QUICK", 0), 0)
@@ -95,6 +152,33 @@ def _working_tax_inputs(overrides: dict, pretax_savings: bool = True) -> dict:
         k401 -= cfg.roth_catchup_amount(k401, your_age, year, your_wages)
         p401 -= cfg.roth_catchup_amount(p401, partner_age, year, partner_wages)
 
+    # Taxable Social Security claimed this year, per return (the
+    # provisional-income rule against each return's other AGI, pensions
+    # included), as the engine's working-year cash flow computes it.
+    your_pension_taxable = _pension_now(overrides, "YOUR", your_age)[1]
+    partner_pension_taxable = (_pension_now(overrides, "PARTNER", partner_age)[1]
+                               if partner else 0.0)
+    ss_you, ss_partner = _ss_now(overrides, your_age, partner_age, partner,
+                                 status, your_wages, partner_wages)
+    if cfg.files_two_returns(status, partner):
+        ss_taxable_you = cfg.calculate_taxable_social_security(
+            ss_you, your_wages - k401 - hsa + your_other + your_pension_taxable,
+            status=cfg.return_status("you", status, partner))
+        ss_taxable_partner = cfg.calculate_taxable_social_security(
+            ss_partner,
+            partner_wages - p401 + partner_other + partner_pension_taxable,
+            status=cfg.return_status("partner", status, partner))
+    else:
+        joint_taxable = cfg.calculate_taxable_social_security(
+            ss_you + ss_partner,
+            your_wages + partner_wages - k401 - p401 - hsa
+            + your_other + partner_other
+            + your_pension_taxable + partner_pension_taxable,
+            status=status)
+        ss_total = ss_you + ss_partner
+        ss_taxable_you = joint_taxable * ss_you / ss_total if ss_total > 0 else 0.0
+        ss_taxable_partner = joint_taxable - ss_taxable_you
+
     # Student loan interest deduction, this year's interest on the plan's
     # student loans (the simulation's rule, cfg.student_loan_deduction_amount).
     deduction = 0.0
@@ -105,18 +189,19 @@ def _working_tax_inputs(overrides: dict, pretax_savings: bool = True) -> dict:
             overrides.get("DEBT_STRATEGY"))
         if by_year:
             two = cfg.files_two_returns(status, partner)
-            magi = your_wages + your_other - k401 - hsa
+            magi = your_wages + your_other - k401 - hsa + ss_taxable_you
             if not two:
-                magi += partner_wages + partner_other - p401
+                magi += partner_wages + partner_other - p401 + ss_taxable_partner
             deduction = cfg.student_loan_deduction_amount(
                 by_year[0], magi, cfg.return_status("you", status, partner) if two else status)
 
     return dict(
         your_wages=your_wages, partner_wages=partner_wages,
         your_other=your_other, partner_other=partner_other,
-        your_pension=_pension_now(overrides, "YOUR", your_age)[1],
-        partner_pension=(_pension_now(overrides, "PARTNER", partner_age)[1]
-                         if partner else 0.0),
+        your_pension=your_pension_taxable,
+        partner_pension=partner_pension_taxable,
+        your_ss_taxable=ss_taxable_you,
+        partner_ss_taxable=ss_taxable_partner,
         your_401k=k401, partner_401k=p401, your_hsa=hsa, your_deduction=deduction,
         your_hsa_employer=hsa_employer(overrides, your_age, partner or bool(cfg.children_in(overrides)))
         if pretax_savings else 0.0,

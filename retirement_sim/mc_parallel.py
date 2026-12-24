@@ -84,9 +84,21 @@ def run_cuts(spending_log) -> List[list]:
 def sim_task(args) -> Dict[str, Any]:
     """Run a batch of ``n_sims`` detailed simulations at ``age``.
 
-    ``args = (age, n_sims, detail_k, seed)``. Returns aggregate scalars for all
-    sims plus full per-path detail (trajectory + withdrawal_log as plain dicts)
-    for up to ``detail_k`` of them — everything picklable, no portfolio objects.
+    ``args = (age, n_sims, detail_k, seed[, collect_balances])``. Returns
+    aggregate scalars for all sims plus full per-path detail (trajectory +
+    withdrawal_log as plain dicts) for up to ``detail_k`` of them — everything
+    picklable, no portfolio objects.
+
+    With ``collect_balances`` the batch also returns ``balances_by_age``:
+    every sim's total balance at each age from ``cfg.YOUR_AGE`` to the plan
+    end, with a depleted path counting as $0 after its last recorded year.
+    Per-age balance percentiles must use this all-paths series, not the
+    ``detail_k`` trajectory sample: at the default 1,000 sims the sample is
+    300 paths (300 of 25,000 at the largest setting), so percentiles taken
+    over it were far noisier than the final-balance percentiles and the
+    success rate they were shown beside, despite captions saying "all
+    simulated paths". It is opt-in because it is one float per sim per age;
+    sweep batches that only need finals do not pay for it.
 
     Path ``i`` is seeded ``seed + i`` (``account_simulation.path_seed``), so
     a run split into batches -- each seeded with the base seed plus the index
@@ -111,7 +123,8 @@ def sim_task(args) -> Dict[str, Any]:
     raised) and ``first_error`` (repr of the first exception) so the caller can
     surface a warning instead of quietly reporting a biased rate.
     """
-    age, n_sims, detail_k, seed = args
+    age, n_sims, detail_k, seed = args[:4]
+    collect_balances = bool(args[4]) if len(args) > 4 else False
     # A bad batch definition (n < 1, seed out of range, return assumptions
     # that draw NaNs, allocations that do not sum to 1) raises here, once,
     # instead of failing every path and reporting a rate over zero survivors.
@@ -126,6 +139,7 @@ def sim_task(args) -> Dict[str, Any]:
     details: List[dict] = []
     spending_by_age: Dict[int, List[float]] = {}
     health_by_age: Dict[int, List[float]] = {}
+    balances_by_age: Dict[int, List[float]] = {}
     cuts_by_run: List[List[float]] = []
 
     aca_cliff_by_age: Dict[int, List[Any]] = {}
@@ -150,6 +164,15 @@ def sim_task(args) -> Dict[str, Any]:
                 aca_cliff_by_age.setdefault(int(row["age"]), []).append(
                     float(row["aca_lost"]) if row["aca_over"] else None)
         cuts_by_run.append(run_cuts(getattr(portfolio, "spending_log", None)))
+        if collect_balances:
+            # One entry per sim at every age on the plan axis, so the
+            # caller's per-age percentiles have the same denominator (the
+            # paths that ran) at every age. A path that ran out stops
+            # recording; it counts as $0 from the year after its last
+            # record, matching _percentile_trajectories' alignment.
+            by_age = {a: v for a, v in _trajectory_from_portfolio(portfolio)}
+            for a in range(int(cfg.YOUR_AGE), int(cfg.plan_end_age()) + 1):
+                balances_by_age.setdefault(a, []).append(float(by_age.get(a, 0.0)))
         if len(details) < detail_k:
             traj = _trajectory_from_portfolio(portfolio)
             if traj:
@@ -171,6 +194,7 @@ def sim_task(args) -> Dict[str, Any]:
             "paths_using_home_equity": sum(1 for v in home_equity_used if v > 0),
             "median_home_equity_used": float(median_home),
             "details": details, "spending_by_age": spending_by_age,
-            "health_by_age": health_by_age, "cuts_by_run": cuts_by_run,
+            "health_by_age": health_by_age, "balances_by_age": balances_by_age,
+            "cuts_by_run": cuts_by_run,
             "aca_cliff_by_age": aca_cliff_by_age,
             "errors": errors, "first_error": first_error}

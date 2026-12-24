@@ -1083,6 +1083,9 @@ def _health_params(age: int, core: float) -> dict:
         "age": age, "adult_ages": adults, "kid_ages": list(cfg.children_at_home_ages(age)),
         "factor": factor, "income": income, "conversion": conversion, "medicare": medicare,
         "employer": bool(working and getattr(cfg, "PARTNER_EMPLOYER_HEALTH_COVERAGE", False)),
+        # Unmarried couple: the marketplace quote prices two tax households
+        # (proxy MAGI split evenly), as the engine does per return.
+        "two_returns": bool(cfg.files_two_returns()),
         "source": {
             "ACA_ENABLED": bool(getattr(cfg, "ACA_ENABLED", True)),
             "MODEL_ACA_AGE_RATED": bool(getattr(cfg, "MODEL_ACA_AGE_RATED", False)),
@@ -1492,17 +1495,21 @@ def _split_count(total: int, parts: int) -> List[int]:
     return [base + (1 if i < rem else 0) for i in range(parts)]
 
 
-def _batch_calls(age: int, n: int, detail: int, patch: int = -1) -> List[list]:
+def _batch_calls(age: int, n: int, detail: int, patch: int = -1,
+                 balances: bool = False) -> List[list]:
     """``n`` simulations at ``age`` as "batch" calls of up to _PRIMARY_CHUNKS
     chunks. Path ``k`` of the run is seeded ``mc_jobs.PATH_SEED + k`` (a chunk's
     seed is the base plus the index of its first path), so the paths -- and the
     results -- are the same however the run is split, and the same as the
     success-by-age scan's at that age. The first ``detail`` paths keep their
-    trajectories and logs for the charts."""
+    trajectories and logs for the charts. ``balances`` asks each chunk for
+    every path's balance by age (``mc_parallel.sim_task``), so per-age
+    balance percentiles cover all ``n`` paths, not the detail sample."""
     calls, start = [], 0
     for size in _split_count(n, max(1, min(_PRIMARY_CHUNKS, n))):
         keep = max(0, min(size, detail - start))
-        calls.append(["batch", patch, [age, size, keep, mc_jobs.PATH_SEED + start]])
+        calls.append(["batch", patch,
+                      [age, size, keep, mc_jobs.PATH_SEED + start, bool(balances)]])
         start += size
     return calls
 
@@ -1965,11 +1972,12 @@ def _run_calls(job: Dict[str, Any], indices: List[int], progress_callback=None,
 
 
 # Withdrawal buckets that add up to a log row's ``total`` (traditional is split
-# into discretionary + spent-RMD so ``traditional == chosen + rmd_spent`` holds).
-_WD_BUCKETS = ("cash", "taxable", "traditional_chosen", "rmd_spent", "roth", "hsa")
+# into discretionary + spent mandatory draws so
+# ``traditional == chosen + rmd_spent + sepp_spent`` holds).
+_WD_BUCKETS = ("cash", "taxable", "traditional_chosen", "rmd_spent", "sepp_spent", "roth", "hsa")
 # Fields summarized by their own per-age median.
 _WD_MEDIAN_FIELDS = ("portfolio_value", "total_taxes", "ss_tax", "niit", "state_tax", "penalties",
-                     "rmd_gross", "roth_conversion", "roth_conversion_tax")
+                     "rmd_gross", "sepp_gross", "roth_conversion", "roth_conversion_tax")
 
 
 def _f(row: dict, key: str) -> float:
@@ -1981,9 +1989,11 @@ def _bucket_parts(row: dict) -> List[float]:
     traditional count it all as discretionary (as the drawdown chart does)."""
     if "traditional_chosen" in row:
         chosen, rmd = _f(row, "traditional_chosen"), _f(row, "rmd_spent")
+        sepp = _f(row, "sepp_spent")
     else:
-        chosen, rmd = _f(row, "traditional"), 0.0
-    return [_f(row, "cash"), _f(row, "taxable"), chosen, rmd, _f(row, "roth"), _f(row, "hsa")]
+        chosen, rmd, sepp = _f(row, "traditional"), 0.0, 0.0
+    return [_f(row, "cash"), _f(row, "taxable"), chosen, rmd, sepp,
+            _f(row, "roth"), _f(row, "hsa")]
 
 
 def _withdrawal_pool(n: int, successes) -> List[int]:
@@ -2009,7 +2019,7 @@ def _median_withdrawal_log_from_data(paths, logs, successes=None) -> List[dict]:
     equal weight, so a huge year in one run cannot dominate the split); taxes,
     portfolio value, RMD and Roth-conversion amounts are their own medians.
     Buckets add up to ``total`` and ``traditional == traditional_chosen +
-    rmd_spent``, like an engine row. The statistic is taken over the runs that
+    rmd_spent + sepp_spent``, like an engine row. The statistic is taken over the runs that
     last the plan (every run if none do).
 
     One representative run used to be shown instead: its one-off years (a
@@ -2037,10 +2047,12 @@ def _median_withdrawal_log_from_data(paths, logs, successes=None) -> List[dict]:
         mix = np.mean(shares, axis=0) if shares else np.zeros(len(_WD_BUCKETS))
         row = {"age": age}
         row.update({k: float(total * m) for k, m in zip(_WD_BUCKETS, mix)})
-        row["traditional"] = row["traditional_chosen"] + row["rmd_spent"]
+        row["traditional"] = (row["traditional_chosen"] + row["rmd_spent"]
+                              + row["sepp_spent"])
         row["total"] = total
         row.update({k: float(np.median([_f(r, k) for r in year])) for k in _WD_MEDIAN_FIELDS})
         row["rmd_gross"] = max(row["rmd_gross"], row["rmd_spent"])
+        row["sepp_gross"] = max(row["sepp_gross"], row["sepp_spent"])
         pv = row["portfolio_value"]
         row["withdrawal_pct"] = total / max(1.0, pv)
         # A negligible pre-withdrawal balance makes the fraction meaningless:
@@ -2152,8 +2164,12 @@ def _assemble_primary_from_chunks(retirement_age: int, chunks: List[dict]) -> di
 
     Aggregate stats (success rate / percentiles) use ALL sims across chunks; the
     trajectory + withdrawal-log detail uses the per-path samples the workers
-    kept. This runs the primary sims ONCE (no separate trajectory batch), so it
-    also removes the old redundant ~300-sim re-run.
+    kept. Per-age balance/spending/health percentiles also use all sims (the
+    chunks' ``balances_by_age`` / ``spending_by_age``), with a path that ran
+    out counting as $0 after its last year -- the same denominator at every
+    age as the success rate, not a survivor-conditional subset and not the
+    ~300-path detail sample. This runs the primary sims ONCE (no separate
+    trajectory batch), so it also removes the old redundant ~300-sim re-run.
     """
     finals: List[float] = []
     successes = 0
@@ -2161,6 +2177,7 @@ def _assemble_primary_from_chunks(retirement_age: int, chunks: List[dict]) -> di
     details: List[dict] = []
     spending_by_age: Dict[int, List[float]] = {}
     health_by_age: Dict[int, List[float]] = {}
+    balances_by_age: Dict[int, List[float]] = {}
     cuts_by_run: List[list] = []
     sim_errors, sim_first_error = _error_totals(chunks)
     for r in chunks:
@@ -2176,6 +2193,9 @@ def _assemble_primary_from_chunks(retirement_age: int, chunks: List[dict]) -> di
                 v for v in vals if v == v and abs(v) != float("inf"))
         for age, vals in (r.get("health_by_age") or {}).items():
             health_by_age.setdefault(int(age), []).extend(vals)
+        for age, vals in (r.get("balances_by_age") or {}).items():
+            balances_by_age.setdefault(int(age), []).extend(
+                v for v in vals if v == v and abs(v) != float("inf"))
     aca_cliff_by_year = health_cliff.compact(
         health_cliff.merge(r.get("aca_cliff_by_age") for r in chunks))
 
@@ -2205,7 +2225,19 @@ def _assemble_primary_from_chunks(retirement_age: int, chunks: List[dict]) -> di
         det_successes = [False]
         logs = [[]]
 
-    median_traj, p10_traj, p90_traj = _percentile_trajectories(paths)
+    # Per-age balance percentiles over ALL n paths when the chunks collected
+    # them (balances_by_age); older chunk payloads without it fall back to
+    # the detail-sample trajectories. The detail sample is capped at 300
+    # paths however large n is, so its p10/p90 were much noisier than the
+    # final-balance percentiles beside them.
+    if balances_by_age and max(len(v) for v in balances_by_age.values()) >= n:
+        networth_by_year = _percentiles_by_age(balances_by_age)
+        median_traj = [(r["age"], r["p50"]) for r in networth_by_year]
+        p10_traj = [(r["age"], r["p10"]) for r in networth_by_year]
+        p90_traj = [(r["age"], r["p90"]) for r in networth_by_year]
+    else:
+        networth_by_year = _networth_percentiles(paths)
+        median_traj, p10_traj, p90_traj = _percentile_trajectories(paths)
     sample_paths = paths[: min(20, len(paths))]
     allocation_by_year = _compute_allocation_by_year(median_traj, retirement_age)
     savings_contributions_by_year = _approximate_savings_contributions(retirement_age)
@@ -2213,7 +2245,16 @@ def _assemble_primary_from_chunks(retirement_age: int, chunks: List[dict]) -> di
     income_sources_by_year = _approximate_income_sources(withdrawals_by_year, retirement_age)
     taxes_by_year = _approximate_taxes(withdrawals_by_year, retirement_age)
     # Every run's spending (sim_task.spending_by_age), not just the detail
-    # sample, so the spending-range chart covers the same runs as the success rate.
+    # sample, so the spending-range chart covers the same runs as the success
+    # rate. A path that ran out stops logging spending; pad it as $0 funded
+    # spending after that year (as balances already count it as $0), rather
+    # than silently switching to a survivor-conditional distribution at
+    # older ages while the caption says "all simulated runs". Health is
+    # padded the same way so living + health stays one population.
+    for by_age in (spending_by_age, health_by_age):
+        for vals in by_age.values():
+            if len(vals) < n:
+                vals.extend([0.0] * (n - len(vals)))
     spending_by_year = _percentiles_by_age(spending_by_age)
     health_by_year = _median_by_age(health_by_age)
     bytype_logs = [d.get("bytype", []) for d in details if d.get("trajectory")]
@@ -2250,7 +2291,7 @@ def _assemble_primary_from_chunks(retirement_age: int, chunks: List[dict]) -> di
 
         # Per age: runs on the marketplace, runs over the 400% FPL cliff, median credit lost.
         "aca_cliff_by_year": aca_cliff_by_year,
-        "networth_by_year": _networth_percentiles(paths),
+        "networth_by_year": networth_by_year,
         "accessible_by_year": _accessible_percentiles(bytype_logs, logs, retirement_age),
     }
 
@@ -2287,7 +2328,8 @@ def plan_full_analysis(
         scan_ages = list(range(start, stop, scan_age_range[2]))
         target_success = float(getattr(cfg, "TARGET_SUCCESS_RATE", 0.80))
         detail_cap = min(300, max(50, n_simulations // 3))
-        calls = _batch_calls(target_retirement_age, n_simulations, detail_cap)
+        calls = _batch_calls(target_retirement_age, n_simulations, detail_cap,
+                             balances=True)
         n_primary = len(calls)
         # One seed for every age: the ages replay the same market paths (mc_jobs.scan_age).
         if cached_scans is None:

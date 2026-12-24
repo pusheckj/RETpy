@@ -26,7 +26,9 @@ def _run(monkeypatch, cash, brokerage=0.0, true_premium=8_000.0,
         p.add_account(Account("your_brokerage", AccountType.TAXABLE, brokerage, "you"))
     p.reset_yearly_income()
     p._current_year_withdrawals = {k: 0.0 for k in p._current_year_withdrawals}
-    monkeypatch.setattr(p, "quote_health_insurance_cost", lambda *a, **k: true_premium)
+    # Age 55: the whole true premium is the marketplace part.
+    monkeypatch.setattr(p, "quote_health_insurance_parts",
+                        lambda *a, **k: (0.0, true_premium))
     before = p.get_total_balance()
     taxes_before = p.total_taxes_paid
     ok, rmd, surplus = sim._fund_net_expenses(
