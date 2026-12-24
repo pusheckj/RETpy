@@ -191,6 +191,33 @@ def _submit(st, ov=SINGLE, n=60):
     return got, bc.pending(st, "fi")[0]
 
 
+def _tiny_plan():
+    """2 calls x 2 paths, for hand-off tests that assert protocol, not FI.
+
+    ``_submit``'s real FI plan runs 16 x 300 paths despite ``n=60`` (the
+    ``max(300, ...)`` floor), and the bad-reply / error tests execute it
+    two or three times each (browser reply serially, then server takeover).
+    The real FI hand-off stays covered by
+    ``test_result_is_taken_once_and_matches_the_server``.
+    """
+    # 2 calls < _PARALLEL_MIN_TASKS, so no real pool spins up for these.
+    calls = [["mc", -1, [55, 2, mc_jobs.PATH_SEED + 2 * i]] for i in range(2)]
+    original = sr._apply_overrides(sr.build_config_overrides(SINGLE))
+    try:
+        base = mc_jobs.snapshot()
+    finally:
+        sr._restore_overrides(original)
+    job = {"base": base, "patches": [], "calls": calls}
+    return sr.Plan("fi", ("tiny", "fi"), dict(SINGLE), job,
+                   finish=lambda results: {"rates": [r["success_rate"] for r in results]})
+
+
+def _submit_tiny(st):
+    got = {}
+    bc.submit(st, "fi", _tiny_plan(), lambda r: got.setdefault("result", r))
+    return got, bc.pending(st, "fi")[0]
+
+
 def test_result_is_taken_once_and_matches_the_server(fake_st):
     got, job = _submit(fake_st)
     msg = {"type": "result", "id": job["id"], "results": _browser_reply(job), "boot": "b1", "seq": 1}
@@ -202,30 +229,30 @@ def test_result_is_taken_once_and_matches_the_server(fake_st):
 
 
 def test_bad_reply_makes_the_server_do_it(fake_st):
-    got, job = _submit(fake_st)
+    got, job = _submit_tiny(fake_st)
     forged = json.loads(_browser_reply(job))
     forged[0] = json.dumps({"success_rate": 7.0})                 # impossible rate
     msg = {"type": "result", "id": job["id"], "results": "[" + ",".join(
         f if isinstance(f, str) else json.dumps(f) for f in forged) + "]", "boot": "b", "seq": 1}
     assert bc._receive(fake_st, msg) is True
-    assert 0.0 <= got["result"]["success_by_networth"][0]["success"] <= 1.0
-    got2, job2 = _submit(fake_st)
+    assert all(0.0 <= rate <= 1.0 for rate in got["result"]["rates"])
+    got2, job2 = _submit_tiny(fake_st)
     bc._receive(fake_st, {"type": "result", "id": job2["id"], "results": "not json", "boot": "b", "seq": 2})
     assert "result" in got2 and not bc.pending(fake_st)
 
 
 def test_error_and_unavailable_hand_work_back(fake_st, monkeypatch):
-    got, job = _submit(fake_st)
+    got, job = _submit_tiny(fake_st)
     bc._receive(fake_st, {"type": "error", "id": job["id"], "reason": "boom", "boot": "b", "seq": 1})
     assert "result" in got
-    got, job = _submit(fake_st)
+    got, job = _submit_tiny(fake_st)
     bc._receive(fake_st, {"type": "status", "state": "unavailable", "reason": "no wasm", "boot": "b", "seq": 2})
     assert not bc.usable(fake_st) and bc.overdue(fake_st) == [job]
     assert bc.take_over_one(fake_st) and "result" in got and not bc.pending(fake_st)
 
 
 def test_deadline_and_silent_component(fake_st, monkeypatch):
-    got, job = _submit(fake_st)
+    got, job = _submit_tiny(fake_st)
     assert bc.overdue(fake_st) == []
     job["submitted"] -= bc.DEADLINE_EXTRA_S + 1
     assert bc.overdue(fake_st) == [job]
@@ -255,7 +282,7 @@ def test_engine_bundle_is_the_engine_package():
 
 def test_a_job_submitted_after_drawing_asks_for_a_rerun(fake_st):
     assert not bc.unsent(fake_st)
-    _submit(fake_st)
+    _submit_tiny(fake_st)
     assert bc.unsent(fake_st)            # app.main reruns so the component gets the job
 
 

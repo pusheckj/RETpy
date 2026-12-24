@@ -92,7 +92,8 @@ QUESTIONS: list[tuple[str, str]] = [
         "survivor benefit, and your filing status and costs do not change if one of you "
         "dies. If you are already a widow or widower, choose \"Just me\" under About you "
         "and enter the benefit you receive now as your full-age Social Security amount. "
-        "Full retirement age is 67, which is right for anyone born in 1960 or later.",
+        "Full retirement age follows your birth year: 67 for anyone born in 1960 or later, "
+        "a little earlier before that.",
     ),
     (
         "What about healthcare costs?",

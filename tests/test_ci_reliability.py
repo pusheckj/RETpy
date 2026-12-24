@@ -155,3 +155,20 @@ def test_ci_annotation_starts_on_its_own_line(capfd):
     module._annotation("error", "pytest failures 1/1 (1 failing)", "FAILED x::y")
     out = capfd.readouterr().out
     assert out.startswith("\n::error title=pytest failures 1/1 (1 failing)::FAILED x::y\n")
+
+
+def test_slow_shards_partition_the_slow_files_without_overlap_or_gaps():
+    """The slow+integration tier is one 42-minute job (2026-12-21) that
+    collects every test file to run ~40 tests. ``--slow`` shards must cover
+    exactly the files with slow/integration markers, once each, balanced
+    enough that no shard re-creates the single-job critical path."""
+    module = _shard_module()
+    files = glob.glob(os.path.join(_ROOT, "tests", "test_*.py"))
+    slow = module.slow_files(files)
+    assert slow and len(slow) < len(files) // 4
+    shards = [module.shard_files(slow, i, 4, weight=module.slow_weight) for i in range(4)]
+    flat = [f for shard in shards for f in shard]
+    assert sorted(flat) == sorted(slow)
+    loads = [sum(module.slow_weight(f) for f in shard) for shard in shards]
+    assert max(loads) < 0.4 * sum(loads), loads
+    assert module.shard_files(slow, 0, 4, weight=module.slow_weight) == shards[0]

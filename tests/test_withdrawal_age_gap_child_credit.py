@@ -193,17 +193,22 @@ def test_retirement_child_credit_phases_out_and_ages_out():
 
 
 def test_retirement_year_claims_credit_only_when_nobody_works():
-    """simulate_retirement_year switches the credit on when no working-year
-    tax claimed it, and leaves it off while a partner still works (their
-    working-year tax already claimed it -- no double count)."""
+    """simulate_retirement_year always switches the credit on in the
+    portfolio tax: with nobody working it is the whole claim; with a
+    partner still working their wage tax claimed it first and the
+    marginal booking adds only the increment a draw unlocks past the
+    refundable cap (never twice, remainder not discarded -- see
+    test_child_credit_per_return.py)."""
     _ages(45, 45)
     cfg.CHILDREN = [{"years_until_birth": -5}]
     p = _portfolio([("cash", AccountType.CASH, "you", 500_000)], 45)
     assert simulate_retirement_year(p, 45, 10_000, 0.0, retirement_age=45)
     assert p.child_credit_in_portfolio_tax is True
+    assert p.child_credit_earned_income == {"you": 0.0, "partner": 0.0}
 
     p2 = _portfolio([("cash", AccountType.CASH, "you", 500_000)], 45)
     assert simulate_retirement_year(
         p2, 45, 10_000, 0.0, retirement_age=45,
         partner_income=50_000, partner_magi=60_000, partner_working=True)
-    assert p2.child_credit_in_portfolio_tax is False
+    assert p2.child_credit_in_portfolio_tax is True
+    assert p2.child_credit_earned_income["partner"] == 60_000

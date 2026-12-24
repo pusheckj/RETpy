@@ -311,7 +311,8 @@ def replay(age: int, start_years: List[int], seed: int) -> List[Dict[str, Any]]:
 
 
 CALLS: Dict[str, Callable[..., Any]] = {
-    "batch": lambda age, n, detail, seed: mc_parallel.sim_task((age, n, detail, seed)),
+    "batch": lambda age, n, detail, seed, balances=False: mc_parallel.sim_task(
+        (age, n, detail, seed, balances)),
     "scan": scan_age,
     "mc": mc_summary,
     "networth": networth,

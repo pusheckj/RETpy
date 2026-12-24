@@ -24,23 +24,28 @@ def render(st, results: dict, chart_key: str = "withdrawal_drawdown_main") -> No
 
     ages = [r["age"] for r in rows]
 
-    # Split the traditional bucket into DISCRETIONARY vs IRS-FORCED (RMD) draws.
-    # The engine reports `traditional == traditional_chosen + rmd_spent`, so
+    # Split the traditional bucket into DISCRETIONARY vs mandatory
+    # (RMD / 72(t) SEPP) draws. The engine reports
+    # `traditional == traditional_chosen + rmd_spent + sepp_spent`, so
     # stacking the two parts keeps the total identical to the old single bar.
     # Backward compatible: results produced before the engine exposed these
     # fields have no `traditional_chosen`, so fall back to the combined value
     # (chosen = traditional, rmd = 0) rather than silently under-counting.
     def _trad_split(r):
         if "traditional_chosen" in r:
-            return float(r.get("traditional_chosen", 0.0)), float(r.get("rmd_spent", 0.0))
-        return float(r.get("traditional", 0.0)), 0.0
+            return (float(r.get("traditional_chosen", 0.0)),
+                    float(r.get("rmd_spent", 0.0)),
+                    float(r.get("sepp_spent", 0.0)))
+        return float(r.get("traditional", 0.0)), 0.0, 0.0
 
     for r in rows:
-        chosen, rmd = _trad_split(r)
+        chosen, rmd, sepp = _trad_split(r)
         r["_trad_chosen"] = chosen
         r["_trad_rmd"] = rmd
+        r["_trad_sepp"] = sepp
 
     has_rmd = any(r["_trad_rmd"] > 0 for r in rows)
+    has_sepp = any(r["_trad_sepp"] > 0 for r in rows)
 
     # Stacked bars: withdrawal % from each source, pastel palette.
     sources = [
@@ -53,6 +58,8 @@ def render(st, results: dict, chart_key: str = "withdrawal_drawdown_main") -> No
         # conversion strategy running, traditional balances are often drained
         # before the RMD age and this is legitimately empty.
         sources.append(("RMD (IRS-forced)", "_trad_rmd"))
+    if has_sepp:
+        sources.append(("72(t) SEPP (scheduled)", "_trad_sepp"))
     sources += [
         ("Roth", "roth"),
         ("HSA", "hsa"),

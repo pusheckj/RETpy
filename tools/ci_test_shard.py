@@ -1,6 +1,13 @@
 """Split the test files into CI shards (one fresh pytest process per shard).
 
-Usage: python tools/ci_test_shard.py <shard-index> <shard-count>
+Usage: python tools/ci_test_shard.py [--slow] <shard-index> <shard-count>
+
+Without ``--slow``: the fast tier's files. With it: only the files that
+contain slow/integration-marked tests, balanced by SLOW_WEIGHTS, so the
+slow+integration tier can be sharded the same way instead of running as
+one job that also collects all ~160 test files to run ~40 tests. (The
+workflow still runs it as one job; adopting ``--slow`` there is a
+workflow change.)
 
 Prints the shard's test files, one per line. Files are assigned greedily by
 estimated duration (heaviest first, each to the currently lightest shard),
@@ -29,7 +36,7 @@ import sys
 # Measured fast-tier seconds per file (GitHub Actions, 2026-12-20).
 WEIGHTS = {
     "test_persist.py": 830,               # restore autorun 310-356s + owner tests back in fast tier (~450s)
-    "test_mc_jobs.py": 320,
+    "test_mc_jobs.py": 220,  # est. after tiny-plan hand-off tests (was 320); re-measure
     "test_results_tiles_wording.py": 210,  # two sweep tests measured ~97s + ~92s
     "test_fi_number.py": 110,
     "test_assumption_presets_ui.py": 60,  # planner AppTest is integration now
@@ -39,7 +46,7 @@ WEIGHTS = {
     "test_debts_ui.py": 120,
     "test_top_card_layout.py": 170,       # cold planner draw measured 168.8s total
     "test_freedom_milestones_section.py": 70,
-    "test_bg_extras.py": 40,              # most of the file is integration tier
+    "test_bg_extras.py": 20,              # lifecycle tests are tiny-plan unit tests now
     "test_welcome_routing.py": 20,        # welcome screen only, no simulation
     "test_theme_persistence.py": 80,  # dark-mode test measured 71.1s/79.2s in CI
     "test_guided_setup.py": 40,
@@ -54,6 +61,28 @@ WEIGHTS = {
     "test_ui_seam.py": 60,
 }
 
+# Estimated slow+integration seconds per file. Only files with a slow or
+# integration marker appear here. Anchored where a duration is recorded in
+# the test itself (autorun, assumption-presets UI); the rest are estimates
+# from simulation counts, to be replaced by the slowest-tests annotation
+# after the first sharded run. The tier as one job measured 42 minutes
+# (2026-12-21, near its 45-minute cap) while fast shards take ~23.
+SLOW_WEIGHTS = {
+    "test_bg_extras.py": 600,             # real FI/SWR equality + real pool + 3 planner AppTests
+    "test_autorun_once.py": 220,          # recorded ~200-225s in CI
+    "test_assumption_presets_ui.py": 170,  # recorded ~170s in CI
+    "test_ui_seam.py": 240,
+    "test_engine_control_wiring.py": 240,  # 4 slow full analyses
+    "test_lifecycle_events.py": 180,      # 2,000-simulation baseline
+    "test_assumption_presets.py": 120,
+    "test_derived_wiring.py": 90,
+    "test_session_wake_runtime.py": 90,
+    "test_sim_runner_stability.py": 90,
+    "test_rmd_attribution.py": 30,
+    "test_mortgage_paydown.py": 15,
+}
+
+_SLOW_MARKER = re.compile(r"mark\.(?:slow|integration)\b")
 _FULL_APP = re.compile(r"AppTest\.from_file\((?:APP|os\.path\.join\([^)]*app\.py)")
 
 
@@ -72,24 +101,50 @@ def file_weight(path):
             + 25 * source.count("AppTest.from_function"))
 
 
-def shard_files(files, index, count):
+def slow_weight(path):
+    """Estimated slow+integration seconds for one test file."""
+    return SLOW_WEIGHTS.get(os.path.basename(path), 60)
+
+
+def slow_files(files):
+    """The files containing at least one slow/integration-marked test."""
+    out = []
+    for path in files:
+        try:
+            with open(path, encoding="utf-8", errors="ignore") as fh:
+                if _SLOW_MARKER.search(fh.read()):
+                    out.append(path)
+        except OSError:
+            continue
+    return out
+
+
+def shard_files(files, index, count, weight=file_weight):
     """The files belonging to shard ``index`` of ``count`` (duration-balanced)."""
     shards = [[] for _ in range(count)]
     loads = [0.0] * count
-    for path in sorted(files, key=lambda p: (-file_weight(p), p)):
+    for path in sorted(files, key=lambda p: (-weight(p), p)):
         lightest = min(range(count), key=lambda i: (loads[i], i))
         shards[lightest].append(path)
-        loads[lightest] += file_weight(path)
+        loads[lightest] += weight(path)
     return sorted(shards[index])
 
 
 def main(argv):
-    index, count = int(argv[1]), int(argv[2])
+    args = [a for a in argv[1:] if a != "--slow"]
+    slow = "--slow" in argv[1:]
+    if len(args) != 2:
+        raise SystemExit("usage: ci_test_shard.py [--slow] <shard-index> <shard-count>")
+    index, count = int(args[0]), int(args[1])
     if not 0 <= index < count:
         raise SystemExit(f"shard index {index} out of range for {count} shards")
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     files = glob.glob(os.path.join(root, "tests", "test_*.py"))
-    for path in shard_files(files, index, count):
+    if slow:
+        files = shard_files(slow_files(files), index, count, weight=slow_weight)
+    else:
+        files = shard_files(files, index, count)
+    for path in files:
         print(os.path.relpath(path, root))
 
 

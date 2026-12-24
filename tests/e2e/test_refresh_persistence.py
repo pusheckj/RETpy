@@ -29,7 +29,19 @@ pytestmark = [
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 UI = os.path.join(ROOT, "ui")
-sync_api = pytest.importorskip("playwright.sync_api")
+if os.environ.get("RUN_E2E"):
+    # Asked for browser tests explicitly: a missing Playwright must fail
+    # loudly, not skip every e2e test and leave a green run that tested
+    # no browser at all. Install: pip install -e ".[e2e]" then
+    # `playwright install webkit`.
+    try:
+        from playwright import sync_api
+    except ImportError as exc:  # pragma: no cover - depends on the machine
+        raise RuntimeError(
+            "RUN_E2E=1 but playwright is not installed: "
+            'pip install -e ".[e2e]" && playwright install webkit') from exc
+else:
+    sync_api = pytest.importorskip("playwright.sync_api")
 
 # A cold first simulation can take minutes on a busy machine.
 PLANNER_TIMEOUT_MS = int(os.environ.get("E2E_PLANNER_TIMEOUT_S", "600")) * 1000

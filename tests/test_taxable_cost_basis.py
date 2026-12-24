@@ -196,8 +196,13 @@ class TestLosses:
             "loss": Account("loss", AccountType.TAXABLE, 80_000, "you", cost_basis=100_000),
         }
         booked = _ordinary(pf, 60_000)
-        booked += _sell(pf, 25_000)     # gain account first (insertion order)
-        pf.accounts = {"loss": pf.accounts["loss"]}  # sell only the loss account next
+        # Sell the gain account specifically (the waterfall itself now
+        # sells lowest-gain-ratio first, i.e. the loss account).
+        gain_acct = pf.accounts.pop("gain")
+        pf.accounts = {"gain": gain_acct}
+        booked += _sell(pf, 25_000)
+        pf.accounts = {"loss": Account("loss", AccountType.TAXABLE, 80_000,
+                                       "you", cost_basis=100_000)}
         booked += _sell(pf, 80_000)     # the full loss account: -20,000
         assert pf.year_investment_income == pytest.approx(5_000)
         assert booked == pytest.approx(5_020.0)

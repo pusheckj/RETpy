@@ -65,11 +65,14 @@ def _section_label(st, txt):
                 unsafe_allow_html=True)
 
 
-def _ss_factor(claim_age: int) -> float:
+def _ss_factor(claim_age: int, age: int = None) -> float:
     """Factor applied to FRA monthly benefit for early/delayed claiming (the
-    engine's own rule, cfg.ss_claim_factor)."""
+    engine's own rule, cfg.ss_claim_factor, at the FRA for the birth year
+    implied by ``age`` -- 67 when the age is unknown or born 1960+)."""
     if cfg is not None:
-        return float(cfg.ss_claim_factor(claim_age))
+        fra = (cfg.ss_fra_for_birth_year(cfg.CURRENT_YEAR - age)
+               if age else None)
+        return float(cfg.ss_claim_factor(claim_age, fra))
     if claim_age >= 70:  # pragma: no cover - engine not importable
         return 1.24
     if claim_age >= 67:  # pragma: no cover
@@ -314,8 +317,9 @@ def render_body(st) -> None:
                           62, 70, 1,
                           key="rg_ss_claim",
                           help="62 = earliest (about 30% less if your full retirement age is 67). "
-                               "67 = full retirement age. "
-                               "70 = delayed (+24% credit).")
+                               "Full retirement age is 67 if you were born in 1960 or later, "
+                               "a little earlier before that. "
+                               "70 = delayed (about +24% credit from 67).")
     set_override(st, "SS_CLAIM_AGE", safe_int(claim_age))
     partner_claim = claim_age
     if has_partner:
@@ -352,15 +356,28 @@ def render_body(st) -> None:
             set_override(st, "PARTNER_SS_MONTHLY_FRA", 0)
 
     # Live preview of household SS once each person has claimed
-    factor = _ss_factor(claim_age)
+    your_age_now = safe_int(get_override(st, "YOUR_AGE", 0), 0)
+    partner_age_now = safe_int(get_override(st, "PARTNER_AGE", 0), 0)
+    factor = _ss_factor(claim_age, your_age_now or None)
     your_fra = safe_int(get_override(st, "YOUR_SS_MONTHLY_FRA", 2_000), 2_000)
     partner_fra = safe_int(get_override(st, "PARTNER_SS_MONTHLY_FRA", 0), 0) if has_partner else 0
-    annual_ss = (your_fra * factor + partner_fra * _ss_factor(partner_claim)) * 12
+    annual_ss = (your_fra * factor
+                 + partner_fra * _ss_factor(partner_claim, partner_age_now or None)) * 12
     if has_partner and cfg is not None and str(get_override(st, "FILING_STATUS", "")) in (
             "Married filing jointly", "MFJ"):
-        # Spousal top-up once both have claimed (full rule: cfg.calculate_social_security).
-        annual_ss += 12 * (max(0, your_fra / 2 - partner_fra) * cfg.ss_spousal_factor(partner_claim)
-                           + max(0, partner_fra / 2 - your_fra) * cfg.ss_spousal_factor(claim_age))
+        # Spousal top-up once both have claimed (full rule:
+        # cfg.social_security_components_by_person). It starts when the
+        # SECOND of the two files, so its reduction is from the
+        # recipient's age then -- not from their own claim age, which
+        # understated the preview whenever the other spouse filed later.
+        age_gap = your_age_now - partner_age_now
+        your_fra_age = cfg.ss_fra_for_birth_year(cfg.CURRENT_YEAR - your_age_now)
+        partner_fra_age = cfg.ss_fra_for_birth_year(cfg.CURRENT_YEAR - partner_age_now)
+        annual_ss += 12 * (
+            max(0, your_fra / 2 - partner_fra) * cfg.ss_spousal_factor(
+                max(partner_claim, claim_age - age_gap), partner_fra_age)
+            + max(0, partner_fra / 2 - your_fra) * cfg.ss_spousal_factor(
+                max(claim_age, partner_claim + age_gap), your_fra_age))
     if include and annual_ss > 0:
         st.caption(
             (f"At age {claim_age} (**{factor:.0%}** of your full-age benefit): " if not has_partner else
@@ -382,11 +399,13 @@ def render_body(st) -> None:
             st.caption(f"From 2033: about {money_md(annual_ss * pay / 100, shorten=True)}/yr "
                        f"at {pay:.0f}% of promised benefits.")
         st.caption(
-            "Full retirement age is 67 for everyone, which is right if you were born in 1960 or later. "
+            "Full retirement age follows each person's birth year (67 if born in "
+            "1960 or later, a little earlier before that). "
             "The model does not pay a survivor benefit. It assumes both of you live to the end of the plan. "
             "If you are a widow or widower, enter the benefit you get now as your own full-age amount."
             if has_partner else
-            "Full retirement age is 67, which is right if you were born in 1960 or later. "
+            "Full retirement age follows your birth year (67 if born in 1960 or "
+            "later, a little earlier before that). "
             "If you are a widow or widower, enter the benefit you get now as your full-age amount. "
             "The model does not change it."
         )

@@ -252,7 +252,9 @@ def test_carveout_scales_the_locked_payment(strategy_flags):
         _ok, pf = run_detailed_simulation(50, verbose=False, random_seed=7)
         return pf.sepp_annual_amount
 
-    small, big = locked(250_000), locked(500_000)
+    # The schedule is the primary's only, so both carve-outs must fit
+    # inside the primary's traditional balance at 50 on this path.
+    small, big = locked(100_000), locked(200_000)
     assert small > 0 and big > 0
     assert abs(big - 2 * small) < 1.0, f"{big} should be ~2x {small}"
 
@@ -288,7 +290,7 @@ def test_carveout_bounds_lifetime_distributions(strategy_flags):
         _ok, pf = run_detailed_simulation(50, verbose=False, random_seed=7)
         return pf.total_sepp_distributions
 
-    assert lifetime(250_000) < lifetime(500_000) < lifetime(0)
+    assert lifetime(100_000) < lifetime(200_000) < lifetime(0)
 
 
 def test_carveout_ledger_grows_with_the_market(strategy_flags):

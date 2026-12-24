@@ -210,11 +210,11 @@ taxable_SS = 0                                              if PI ≤ t1
            = min(0.85 × SS, 0.85 × (PI − t2) + min(0.5 × (t2 − t1), 0.5 × SS))   otherwise
 ```
 
-The thresholds were set in 1983/1993 and are never indexed, so they decay in real terms. On two returns each person's own benefit and income are used. State treatment follows §4.
+The thresholds were set in 1983/1993 and are never indexed, so they decay in real terms. On two returns each person's own benefit and income are used, in working years as in retirement. State treatment follows §4 in both: taxable Social Security is its own income type in `working_year_taxes`, state-taxed only where the state's rule taxes it. Tax-exempt interest (an add-back in the IRS worksheet, and in ACA/IRMAA MAGI) is not an input anywhere, so it is $0 in every formula.
 
 ### 5.3 Earnings test
 
-Benefits claimed before full retirement age while still working are reduced before any of this: $1 for every $2 of wages above $24,480, $1 for every $3 above $65,160 in the year of full retirement age (2026 limits, flat in today's dollars). Withheld benefits are not income. From full retirement age the benefit is raised as if the claim had come later by the months withheld. See `METHODOLOGY.md` §12.4.
+Benefits claimed before full retirement age while still working are reduced before any of this: $1 for every $2 of wages above $24,480, $1 for every $3 above $65,160 in the year of full retirement age (2026 limits, flat in today's dollars). Withheld benefits are not income. From full retirement age each component (own benefit, spousal top-up) is raised as if it had started later by the months withheld from that component. Full retirement age follows each person's birth year. See `METHODOLOGY.md` §12.4.
 
 ### 5.4 Example (MFJ)
 
@@ -327,6 +327,11 @@ plan to an IRA forfeits it. The model implements only this much:
 draws when the switch is on, a separation age is known, that age is at
 least 55, and the draw is at/after separation. Separation age is simply the
 modeled retirement age (the partner's own retirement age for the partner).
+The waiver also covers a designated Roth 401(k) distribution from that
+plan: its earnings stay taxable until qualified, but no 10% additional
+tax applies to them (or to in-plan-rollover recapture). With the switch
+on, Roth conversions draw IRA money before the employer 401(k), so the
+conversion strategy does not roll away the penalty-free access.
 Assumed, not represented: the whole modeled 401(k) is the current
 employer's plan and stays there (no rollover to an IRA, no prior-employer
 balances mixed in), the plan permits the partial withdrawals the engine
@@ -353,13 +358,20 @@ balance as the notional sub-account the schedule acts on (0 = the whole
 balance); the payment is computed on that amount and capped by what remains
 in the notional ledger, which grows with returns. Limits to know:
 
-- The carve-out is a **ledger, not a segregated account**. Payments are
-  drawn pro-rata across both spouses' traditional 401(k) and IRA accounts,
-  and Roth conversions and discretionary withdrawals are not prevented from
-  consuming the designated money. In law, modifying the series — extra
-  draws from, or additions to, the designated account — busts it and
-  retroactively penalizes every distribution taken, with interest. No bust
-  or retroactive penalty is modeled, so the bridge income can be overstated.
+- The schedule is the **primary's only**: the start age and life
+  expectancy are theirs, payments are drawn pro-rata across the primary's
+  traditional 401(k)/IRA accounts, and a partner's own SEPP is not an
+  input. After-tax basis in those accounts is recovered pro-rata
+  tax-free, as for any traditional distribution (likewise for RMDs).
+- The carve-out is a **ledger, not a segregated account**. Roth
+  conversions are not funded from the designated amount, and a
+  discretionary draw or RMD that invades it shrinks the ledger to the
+  traditional money that remains, so later payments cannot draw the
+  same dollars twice. In law, modifying the series — extra draws from,
+  or additions to, the designated account — busts it and retroactively
+  penalizes every distribution taken, with interest. No bust or
+  retroactive penalty is modeled, so the bridge income can be
+  overstated after an invasion.
 - A start age before retirement consumes lock-in years before the first
   modeled payment, because collection happens only in retirement years but
   the five-year clock is measured from `SEPP_72T_START_AGE`.
@@ -515,7 +527,7 @@ The backdoor Roth pathway uses the IRA limit; no separate cap is enforced for th
 
 ### Child tax credit
 
-$2,200 per child under 17 (One Big Beautiful Bill Act, 2025; indexed later, so flat in the real frame), off the federal tax of the return you file. It phases out by $50 per $1,000 of MAGI over $200,000 (single / head of household) or $400,000 (joint); those thresholds are not indexed and decay in real terms. If the credit is more than the tax, the refundable part pays out the rest, up to $1,700 a child and 15% of earned income over $2,500, so federal tax can be negative. An unmarried couple's children go on your return. Retiring does not end the credit while a child is still under 17: in a retirement year where no working-year tax claimed it, the nonrefundable part offsets tax on withdrawals, Roth conversions and gains (the refundable part needs earned income, so it does not pay out then; NIIT is not offset). While a partner still works, their working-year tax claims the credit as before and the retirement calculation does not claim it again. Switch: `MODEL_CHILD_TAX_CREDIT`. The 2026 amounts ($2,200 / $1,700) are confirmed by Rev. Proc. 2025-32 §4.05.
+$2,200 per child under 17 (One Big Beautiful Bill Act, 2025; indexed later, so flat in the real frame), off the federal tax of the return that claims the child. It phases out by $50 per $1,000 (or part thereof) of MAGI over $200,000 (single / head of household) or $400,000 (joint); those thresholds are not indexed and decay in real terms. If the credit is more than the tax, the refundable part pays out the rest, up to $1,700 a child and 15% of earned income over $2,500, so federal tax can be negative. Earned income is Box-1 wages (pay minus pre-tax 401(k) and payroll HSA); pensions, Social Security, withdrawals and gains do not count. An unmarried couple's children are assigned to the return(s) where the credit (plus the state dependent credit) is worth most, splitting siblings between returns when that helps; a head-of-household return keeps at least one child, and filing statuses are not re-optimized. Married filing separately is not modeled and is rejected rather than treated as joint. Retiring does not end the credit while a child is still under 17: the nonrefundable part offsets tax on withdrawals, Roth conversions and gains on whichever return it is worth most (NIIT is not offset). In a year where someone still works, the wage tax claims the credit first and portfolio income then books only the incremental credit it unlocks past the refundable cap, at the whole-year MAGI (so portfolio income also phases the credit out) — never claimed twice, and the remainder is not discarded. Not modeled: the $500 credit for other dependents, the three-or-more-children payroll-tax alternative to the refundable formula (it is reduced by the earned income credit, which is also not modeled), and any SSN/eligibility tests beyond age. Switch: `MODEL_CHILD_TAX_CREDIT`. The 2026 amounts ($2,200 / $1,700) are confirmed by Rev. Proc. 2025-32 §4.05 and the 2026 Schedule 8812.
 
 ## 12. Source references
 
