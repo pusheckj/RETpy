@@ -684,7 +684,7 @@ def _resolve_mode():
     machine -- not hosted, with a personal profile -- goes straight to the
     planner, so the welcome screen is for everyone else."""
     mode = st.session_state.get("app_mode")
-    if mode in ("simple", "full"):
+    if mode in ("simple", "full", "education"):
         return mode
     try:
         from utils.hosting import is_hosted
@@ -847,7 +847,8 @@ def _privacy_controls(_st) -> None:
         st.rerun()
 
 
-MODES = {"simple": "Money check-up", "full": "Retirement planner"}
+MODES = {"simple": "Money check-up", "full": "Retirement planner",
+         "education": "Learn"}
 
 
 def _on_mode_switch(key: str) -> None:
@@ -855,7 +856,7 @@ def _on_mode_switch(key: str) -> None:
     mode = next((m for m, label in MODES.items() if label == picked), None)
     if mode is None:             # a late event from a switch that is no longer drawn
         return
-    if mode != st.session_state.get("app_mode"):
+    if mode != st.session_state.get("app_mode") and mode in ("simple", "full"):
         _share_debts(mode)
     st.session_state.app_mode = mode
 
@@ -1008,6 +1009,20 @@ def main() -> None:
         return
     if mode == "simple":
         _render_simple()
+        _save_to_device()
+        return
+    if mode == "education":
+        # Retirement Education Mode: lessons only, no simulation. Exercises
+        # are hypothetical and never touch the saved plan; progress rides
+        # the persisted le_ extras (education/progress.py).
+        _mode_switch("education")
+        try:
+            from education.dashboard import render_dashboard
+            render_dashboard()
+        except Exception:
+            import logging
+            logging.getLogger("retirement_ui").exception("Education Mode failed")
+            st.error("Lessons couldn't be displayed.")
         _save_to_device()
         return
 

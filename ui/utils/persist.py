@@ -257,13 +257,22 @@ def build_payload(state: Mapping) -> tuple:
     Remember me is on. No timestamps or counters, so equal inputs give equal hashes."""
     prefs = build_prefs(state)
     mode = state.get("app_mode")
-    if mode not in ("simple", "full"):
+    if mode not in ("simple", "full", "education"):
         return None, None, prefs
     remember = bool(state.get("remember_device"))
     payload: dict = {"remember": remember, "mode": mode}
     if isinstance(state.get("simple_inputs"), dict):
         payload["simple"] = _plain(state["simple_inputs"])
     overrides = state.get("user_overrides")
+    if mode == "education":
+        # Lessons only: carry the le_ extras (learning progress) and the
+        # full plan untouched, so switching back loses nothing.
+        if isinstance(overrides, dict):
+            payload["full"] = serialize_full(overrides)
+            payload["comp_customized"] = bool(state.get("si_comp_customized"))
+        extra = _extras(state)
+        if extra:
+            payload["extra"] = _plain(extra)
     if (mode == "full" or state.get("_full_touched")) and isinstance(overrides, dict):
         payload["full"] = serialize_full(overrides)
         payload["comp_customized"] = bool(state.get("si_comp_customized"))
@@ -337,7 +346,7 @@ def _apply_remember(st, data: dict, source: str) -> None:
 
 
 def _apply_mode(st, data: dict, source: str) -> None:
-    if data.get("mode") in ("simple", "full"):
+    if data.get("mode") in ("simple", "full", "education"):
         st.session_state["app_mode"] = data["mode"]
 
 

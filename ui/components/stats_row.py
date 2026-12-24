@@ -140,6 +140,12 @@ def render(st, results: dict) -> None:
             unsafe_allow_html=True,
         )
 
+    try:
+        from education.explain import render_explanation
+        render_explanation("success-rate")
+    except Exception:
+        pass
+
     if (median_final or 0) >= 10_000_000:
         st.caption("Final balances are before any federal or state estate tax, which the model "
                    "does not include.")

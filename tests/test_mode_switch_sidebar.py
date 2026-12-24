@@ -10,7 +10,7 @@ _ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 APP = os.path.join(_ROOT, "ui", "app.py")
 CSS = open(os.path.join(_ROOT, "ui", "styles", "theme.css"), encoding="utf-8").read()
 SIDEBAR_KEY, PAGE_KEY = "mode_switch_full_sidebar", "mode_switch_full"
-OPTIONS = ["Money check-up", "Retirement planner"]
+OPTIONS = ["Money check-up", "Retirement planner", "Learn"]
 
 
 @pytest.fixture(autouse=True)
