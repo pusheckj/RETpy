@@ -595,6 +595,7 @@ def _open_on_own_numbers(ss) -> None:
     try:
         if not ss.get("_full_touched"):
             from utils.hosting import is_hosted
+
             from components.profile_picker import load_personal_profile
             if is_hosted() or load_personal_profile() is None:
                 return

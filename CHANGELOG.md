@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file. Format: [Ke
 
 ## [Unreleased]
 
+### Fixed (quick CI ruff gate)
+- The quick tier linted whole touched files, so pre-existing ruff findings in legacy files failed the PR (530 findings, 4 introduced). It now gates changed lines only via `tools/ci_ruff_changed.py`; the 4 introduced findings were fixed.
+- Tests: `tests/test_ci_ruff_changed.py`.
+
 ### Added (developer test commands)
 - `make check` (<30s compile+lint+smoke), `make affected`, and feature tiers `test-education|ui|engine|tax|integration|full` via cross-platform `tools/dev.py`; selection guide in `docs/TEST_SELECTION.md`, agent rules in `AGENTS.md`.
 - Tests: `tests/test_dev_commands.py`.

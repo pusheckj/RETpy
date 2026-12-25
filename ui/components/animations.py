@@ -652,7 +652,8 @@ _ANIM_JS = """
             var y=oy - pth.amp*H*0.46*f - Math.sin(f*6+pth.wob+el*1.4)*(3+7*f); ctx.lineTo(ox+x,y); }
           ctx.strokeStyle=pth.col; ctx.globalAlpha=0.12+0.18*Math.abs(pth.amp); ctx.lineWidth=1.5; ctx.stroke(); }
         ctx.beginPath(); ctx.arc(ox,oy,3.5,0,6.29); ctx.fillStyle='#0d9488'; ctx.globalAlpha=1; ctx.fill();
-        ctx.fillStyle='#0b6e63'; ctx.font='600 13.5px Inter,system-ui,sans-serif'; ctx.textAlign='center';
+        ctx.fillStyle='#0b6e63'; ctx.textAlign='center';
+        ctx.font='600 13.5px Inter,system-ui,sans-serif';
         ctx.fillText('__MC_SIM_LABEL__', W/2, H-6);
         P.__mcFanReq=P.requestAnimationFrame(frame);
       }

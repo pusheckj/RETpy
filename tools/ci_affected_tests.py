@@ -37,10 +37,10 @@ PR is caught at merge time rather than never.
 """
 import argparse
 import ast
-import json
-import math
 import glob
 import importlib.util
+import json
+import math
 import os
 import re
 import subprocess
