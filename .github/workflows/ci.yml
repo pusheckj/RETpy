@@ -94,20 +94,19 @@ jobs:
       - name: Compile and lint changed files
         run: |
           python -m compileall -q retirement_sim ui tools tests
+          # Ruff gates changed LINES only: touched legacy files carry
+          # pre-existing findings, so whole-file lint fails every PR
+          # that edits one (PR #20: 530 findings, 4 introduced).
           if [ "${{ github.event_name }}" = "pull_request" ]; then
-            CHANGED=$(git diff --name-only --diff-filter=d \
-              "$BASE_SHA...$HEAD_SHA" -- '*.py')
+            python tools/ci_ruff_changed.py --base "$BASE_SHA" --head "$HEAD_SHA"
           elif [ "${{ github.event_name }}" = "push" ]; then
-            CHANGED=$(git diff --name-only --diff-filter=d \
-              HEAD~1...HEAD -- '*.py' 2>/dev/null || true)
+            if git rev-parse -q --verify 'HEAD~1' >/dev/null; then
+              python tools/ci_ruff_changed.py --diff-range 'HEAD~1...HEAD'
+            else
+              echo "No parent commit to diff; skipping ruff."
+            fi
           else
-            CHANGED=""
-          fi
-          if [ -n "$CHANGED" ]; then
-            echo "$CHANGED"
-            ruff check $CHANGED
-          else
-            echo "No changed Python files to lint."
+            echo "No diff for this event; skipping ruff."
           fi
 
   # Standard/full fast tier: everything except the slow full-Monte-Carlo
