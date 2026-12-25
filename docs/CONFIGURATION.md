@@ -98,7 +98,7 @@ HOME_EVENTS = [
 | Field | Default | Meaning |
 |---|---|---|
 | `age`, `action` | required | `buy`, `sell_buy` or `sell_rent`. Any purchase sells the home you own first. |
-| `price`, `down_pct` | — , `0.20` | Purchase price and down payment. `loan` may be given instead of `down_pct`. |
+| `price`, `down_pct` | —, `0.20` | Purchase price and down payment. `loan` may be given instead of `down_pct`. |
 | `rate`, `years` | `MORTGAGE_RATE_FOR_PAYOFF`, `30` | The new loan. |
 | `carrying_pct` | `HOME_CARRYING_COST_PCT` | That home's property tax + insurance a year, as a share of its price (e.g. a home in another state). Used for its escrow and for its cost after payoff. |
 | `monthly` | derived | All-in payment: level P&I + `price × carrying rate / 12`. |
@@ -167,7 +167,7 @@ Make sure the table covers every age from `YOUR_AGE` through the year you plan t
 | Parameter | Default | Description |
 |---|---|---|
 | `YOUR_401K_CONTRIBUTION` | `$24,500` | Your annual 401(k) deferral, in today's dollars. Capped by `get_401k_limit()` for your age that year and by your pay. An amount at or above today's limit means "the max" (Auto-allocate and Max out set it) and follows the limit as you age, so the 50+ and 60-63 catch-ups apply when they start. A smaller amount stays flat. The HSA, IRA and partner amounts work the same way. |
-| `YOUR_401K_MATCH_PCT` | `0.06` | Employer match: dollar for dollar on your deferral, up to this fraction of base salary. The match is `min(your 401(k) contribution, pct x base)`, so contributing less than the match % earns less match. Set in the Savings section. |
+| `YOUR_401K_MATCH_PCT` | `0.06` | Employer match: dollar for dollar on your deferral, up to this fraction of base salary. The match is `min(your 401(k) contribution, pct × base)`, so contributing less than the match % earns less match. Set in the Savings section. |
 | `YOUR_HSA_CONTRIBUTION` | `$7,550` | Your own HSA contribution, from take-home pay. It is capped at the IRS limit **less** `YOUR_HSA_MATCH` (the limit covers your amount and your employer's together) and at your pay. An amount at or above today's room (limit less employer) means "the max" and follows the limit as you age. |
 | `YOUR_HSA_MATCH` | `$750` | Your employer's HSA deposit each working year, in today's dollars. It goes into the HSA on top of your pay. It is not paid from take-home and is not federal income or FICA wages. A state that taxes HSA contributions (California, New Jersey) taxes it too. It is held to the IRS limit and is 0 in a year you do not work. The Investments section has an input for it. |
 | `YOUR_BACKDOOR_ROTH` | `$7,500` | Annual backdoor Roth IRA conversion. |
@@ -409,7 +409,7 @@ Legacy values still work: `"CA"`, `"No state tax"` (zero) and `"Other"` (flat ra
 
 | Parameter | Default | Description |
 |---|---|---|
-| `EARLY_WITHDRAWAL_AGE_401K_IRA` | `59.5` | Age for penalty-free traditional 401k/IRA access. |
+| `EARLY_WITHDRAWAL_AGE_401K_IRA` | `59.5` | Age for penalty-free traditional 401(k)/IRA access. |
 | `EARLY_WITHDRAWAL_PENALTY_401K_IRA` | `0.10` | 10% penalty before that age. |
 | `EARLY_WITHDRAWAL_AGE_HSA` | `65` | Age for penalty-free HSA non-medical withdrawals. |
 | `EARLY_WITHDRAWAL_PENALTY_HSA` | `0.20` | 20% penalty for HSA non-medical before 65. |
@@ -495,7 +495,7 @@ to be zero (converted before they accrue).
 | `ACA_AREA_SILVER_MONTHLY` | `None` | Healthcare by area (2027 plan year). Benchmark Silver price a month at each age 0-64. Set by the app from a ZIP code or state (`HEALTH_AREA`, a UI-only key like `AL:3`; the ZIP is never stored). `None` = the two price inputs above and the 3:1 curve, as before. |
 | `ACA_AREA_TIERS` | `None` | New York and Vermont: `{"single", "spk", "fam"}`, one community rate and its family-tier multiples, in place of the age table. |
 | `ACA_AREA_PLAN_RATIO` | `1.0` | Plan bought / Silver price: 1.0 for Benchmark Silver, the area's Bronze-to-Silver ratio for lowest-cost Bronze (`HEALTH_PLAN`). The credit always follows Silver. |
-| `ACA_AREA_OOP_ANNUAL` | `None` | Out-of-pocket a year at each age 0-64 (Bronze x1.30 included). `None` = `ACA_OOP_PER_PERSON_ANNUAL` per member. |
+| `ACA_AREA_OOP_ANNUAL` | `None` | Out-of-pocket a year at each age 0-64 (Bronze ×1.30 included). `None` = `ACA_OOP_PER_PERSON_ANNUAL` per member. |
 | `ACA_PREMIUM_GROWTH_NOMINAL` | `0.06` | Pre-65 marketplace premium growth, nominal, with or without an area (3.25%/yr above inflation, `METHODOLOGY.md` §11). The full price grows before the credit. `None` = premiums grow with healthcare (1.75%/yr above inflation). Medicare, care and out-of-pocket are not affected. |
 | (with an area) | | The app also sets `ACA_APPLICABLE_PCT_BANDS` (Rev. Proc. 2026-26) and `ACA_FPL_FIRST_PERSON` / `ACA_FPL_PER_ADDITIONAL_PERSON` (2026 HHS guidelines; Alaska and Hawaii differ), so the credit table and poverty line move to the 2027 plan year with the prices. |
 
