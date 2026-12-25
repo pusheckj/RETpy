@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file. Format: [Ke
 
 ## [Unreleased]
 
+### Fixed (loaded personal data reaches Money check-up)
+- Loading a profile (or restoring from the browser/device) now seeds the Money check-up with the loaded balances, income, spending and age, including on the hosted app; loading another profile re-seeds it. Previously only the owner's local profile seeded it, once per session, and age was never carried over. Check-up answers entered or restored by the visitor are never overwritten.
+- Tests: `tests/test_checkup_from_planner.py`.
+
 ### Fixed (planner results dashboard on phones)
 - Results-dashboard render at 390x844 (seeded completed profile): the mode switch was covered by the top card, only the active pill peeking out. The phone frame padding rule lost to the collapsed-sidebar rule's higher specificity, so it stayed 56px; it is now 104px `!important` and the card starts below the switch. Pad (820x1180) and desktop (1440x900) results renders were clean.
 - Tests: `tests/test_responsive_layout.py` phone header-band pin updated.

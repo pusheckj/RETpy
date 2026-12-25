@@ -239,6 +239,7 @@ def from_planner(overrides: Any) -> Dict[str, Any]:
     married = num("PARTNER_AGE") > 0 and cfg.normalize_filing_status(ov.get("FILING_STATUS")) == "MFJ"
     hsa = saved("YOUR_HSA_CONTRIBUTION")
     out: Dict[str, Any] = {
+        "age": int(num("YOUR_AGE")) if AGE_MIN <= num("YOUR_AGE") <= AGE_MAX else 0,
         "take_home_monthly": max(take_home, 0.0),
         "needs_monthly": max(spend - wants, 0.0) + minimums,
         "wants_monthly": wants,

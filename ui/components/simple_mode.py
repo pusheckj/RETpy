@@ -578,23 +578,33 @@ def _render_save_load(st, inputs: Dict[str, Any]) -> None:
 # Page
 # ---------------------------------------------------------------------------
 def _open_on_own_numbers(ss) -> None:
-    """On the owner's own machine the check-up opens on the numbers already in
-    their planner profile, once per session, unless they have entered or
-    restored check-up answers of their own. Hosted visitors always start from
-    the example numbers."""
-    if ss.get("_simple_planner_seeded"):
+    """The check-up opens on the loaded planner numbers (balances, income,
+    spending, age) whenever personal data was loaded: a profile file, a
+    browser/device restore (both set ``_full_touched``), or the owner's own
+    profile on their machine. Hosted visitors who loaded nothing keep the
+    example numbers. Re-seeds when a different profile is loaded after an
+    earlier visit, but never overwrites check-up answers the visitor entered
+    or restored themselves (a restored ``simple`` section counts as used)."""
+    overrides = ss.get("user_overrides")
+    if not overrides:
         return
-    ss["_simple_planner_seeded"] = True
-    if simple_to_full.used(ss.get(STATE_KEY)) or not ss.get("user_overrides"):
-        return
+    current = ss.get(STATE_KEY)
+    seeded = ss.get("_simple_planner_seeded_value")
+    if simple_to_full.used(current) and current != seeded:
+        return                      # their own check-up answers win
     try:
-        from utils.hosting import is_hosted
-        from components.profile_picker import load_personal_profile
-        if is_hosted() or load_personal_profile() is None:
-            return
-        ss[STATE_KEY] = simple_to_full.from_planner(ss["user_overrides"])
+        if not ss.get("_full_touched"):
+            from utils.hosting import is_hosted
+            from components.profile_picker import load_personal_profile
+            if is_hosted() or load_personal_profile() is None:
+                return
+        fresh = simple_to_full.from_planner(overrides)
     except Exception:
-        pass            # keep the example numbers rather than break the page
+        return                      # keep the example numbers rather than break the page
+    if fresh != current:
+        ss[STATE_KEY] = fresh
+        ss[_SYNC_KEY] = None        # widgets reseed from the loaded numbers
+    ss["_simple_planner_seeded_value"] = copy.deepcopy(fresh)
 
 
 def render(st) -> None:
