@@ -621,11 +621,14 @@ _ANIM_JS = """
     var running = simRunning();
     var fan = D.getElementById('mc-fan');
     if(running && !fan && !reduce){
-      var W=520, H=150;
+      // Contained on phones: the fixed 520px card was wider than the screen,
+      // so it rendered as a full-width white band clipping the paths.
+      var W=Math.max(240, Math.min(520, (P.innerWidth||520)-56)), H=Math.round(W*150/520);
       fan = D.createElement('div'); fan.id='mc-fan';
       fan.style.cssText='position:fixed;top:44%;left:50%;transform:translate(-50%,-50%);z-index:2147482000;'
         +'pointer-events:none;background:rgba(255,255,255,.95);border-radius:18px;'
-        +'box-shadow:0 16px 44px rgba(120,96,52,.20);padding:10px 16px 6px;';
+        +'box-shadow:0 16px 44px rgba(120,96,52,.20);padding:10px 16px 6px;'
+        +'max-width:calc(100vw - 24px);box-sizing:border-box;';
       var cv=D.createElement('canvas'); cv.width=W*2; cv.height=H*2;
       cv.style.width=W+'px'; cv.style.height=H+'px'; cv.style.display='block';
       fan.appendChild(cv); D.body.appendChild(fan);

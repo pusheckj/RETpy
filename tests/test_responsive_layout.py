@@ -189,3 +189,23 @@ def test_tooltip_animation_never_touches_the_popper_positioned_element():
     from components import animations
     src = open(animations.__file__).read()
     assert '[data-baseweb="tooltip"], [data-testid="stTooltipContent"]' not in src
+
+
+def test_phone_mode_switch_sits_below_cloud_toolbar():
+    """Streamlit Cloud's Share/star/edit/GitHub toolbar owns the top-right
+    header band; the planner switch overlapped it and clipped "Learn".
+    On phones it sits below that band, full width, with matching padding."""
+    phone = _media("(max-width: 640px)")
+    assert re.search(
+        r'stLayoutWrapper"\]:has\(> \.st-key-mc-mode-switch-gutter\) \{\s*'
+        r"top: 54px; left: 12px; right: 12px;", phone)
+    assert re.search(
+        r'stApp:has\(\.st-key-mc-mode-switch-gutter\) '
+        r'\[data-testid="stMainBlockContainer"\] \{\s*padding-top: 112px;', phone)
+
+
+def test_simulation_fan_fits_phone_width():
+    """The paths-fan overlay was a fixed 520px card: wider than a phone, it
+    rendered as a full-width white band. Its width follows the viewport."""
+    assert "Math.min(520, (P.innerWidth||520)-56)" in ANIM
+    assert "max-width:calc(100vw - 24px)" in ANIM

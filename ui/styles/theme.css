@@ -4155,3 +4155,29 @@ section[data-testid="stMain"] [class*="st-key-mc-goal-row-"][class*="st-key-mc-g
     .st-key-mc-topbar .st-key-mc-topbar-head > [data-testid="stLayoutWrapper"] { flex-basis: 48px; width: 48px; }
 }
 /* -- end Top card layout -- */
+
+/* ==========================================================================
+   Phone header band (hotfix): Streamlit Cloud draws its own toolbar
+   (Share / star / edit / GitHub) across the top-right of the header. The
+   planner's mode switch used to sit in that same band (absolute, top 6px),
+   so on a phone the two overlapped and "Learn" was clipped under the
+   toolbar. Below 640px the switch moves under the header band, full width
+   between the 12px gutters, and the page frame gains the matching top
+   padding so content starts below it. The header band keeps only the
+   sidebar reopen (») on the left and Cloud's toolbar on the right.
+   ========================================================================== */
+@media (max-width: 640px) {
+    [data-testid="stLayoutWrapper"]:has(> .st-key-mc-mode-switch-gutter) {
+        top: 54px; left: 12px; right: 12px; width: auto;
+    }
+    .stApp:has(.st-key-mc-mode-switch-gutter) [data-testid="stMainBlockContainer"] {
+        padding-top: 112px;
+    }
+    /* Segments share the full width; labels may shrink instead of clipping. */
+    .st-key-mc-mode-switch-gutter [role="radiogroup"][role="radiogroup"] label {
+        flex: 1 1 0; min-width: 0;
+    }
+    .st-key-mc-mode-switch-gutter [role="radiogroup"] p {
+        overflow: hidden; text-overflow: ellipsis;
+    }
+}
