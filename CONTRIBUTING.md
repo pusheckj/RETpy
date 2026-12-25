@@ -104,7 +104,7 @@ the approach before you invest time.
   in parallel (`.github/workflows/ci.yml`):
 
   ```bash
-  # fast tier: everything else, sharded by test file across 4 jobs
+  # fast tier: everything else, sharded by test file across 6 jobs
   # (tools/ci_test_shard.py balances by measured duration; update its
   # WEIGHTS when a file's CI duration changes materially)
   pytest tests/ -m "not slow and not integration and not e2e"
