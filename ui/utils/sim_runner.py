@@ -1738,7 +1738,11 @@ def submit_plan_bg(plan: Plan, generation: int = 0, executor=None,
     old way."""
     ex = executor if executor is not None else _bg_executor()
     n_calls = len(plan.job["calls"])
-    n_chunks = max(1, min(n_calls, getattr(ex, "_max_workers", None) or _available_cpus()))
+    # Two chunks per worker: call costs vary widely, so one chunk per
+    # worker leaves a worker holding the slow calls while the others idle.
+    # More chunks than that only adds per-chunk job setup and on_done pokes
+    # (bg extras have no progress bar to feed, unlike the main run).
+    n_chunks = max(1, min(n_calls, 2 * (getattr(ex, "_max_workers", None) or _available_cpus())))
     chunks = [list(range(k, n_calls, n_chunks)) for k in range(n_chunks)]
     # The pool pickles the job later, on its own thread. The config snapshot shares its lists
     # and dicts with the live config, which the next edit changes: send a copy.
@@ -1930,7 +1934,14 @@ def _run_calls(job: Dict[str, Any], indices: List[int], progress_callback=None,
             if ex is None:
                 ex = _sync_executor()
             # Interleaved chunks, so slow and quick calls spread over workers.
-            n_chunks = max(1, min(total, 2 * (getattr(ex, "_max_workers", None) or _available_cpus())))
+            # Many small chunks (not 2 per worker): progress only fires when a
+            # chunk finishes, and at 2 chunks/worker on a hosted 2-worker box
+            # the first update took ~a quarter of the whole run -- the page sat
+            # on "starting simulations" for a minute-plus and looked stuck.
+            # Pickling the job per chunk is ~16KB, so granularity is cheap;
+            # it also balances load when call costs vary (scan ages run
+            # 50-200 sims each).
+            n_chunks = max(1, min(total, 16 * (getattr(ex, "_max_workers", None) or _available_cpus())))
             chunks = [indices[k::n_chunks] for k in range(n_chunks)]
             chunks = [c for c in chunks if c]
             # The pool pickles the job on its own thread; the snapshot shares
@@ -1954,7 +1965,12 @@ def _run_calls(job: Dict[str, Any], indices: List[int], progress_callback=None,
             for fut in list(locals().get("futs", {})):
                 fut.cancel()
             if executor is None and ex is not None:
-                if isinstance(e, OSError) and len(_sync_methods) > 1 and not _retried:
+                # TimeoutError is an OSError subclass, but a pool that merely
+                # ran past _POOL_TIMEOUT_S is not a forkserver socket failure:
+                # retrying it as spawn re-runs every call, then the serial
+                # fallback runs them a third time.
+                if (isinstance(e, OSError) and not isinstance(e, TimeoutError)
+                        and len(_sync_methods) > 1 and not _retried):
                     # No local socket for forkserver (some sandboxes): spawn.
                     logger.warning("worker pool: %s unavailable (%s); trying %s",
                                    _sync_methods[0], e, _sync_methods[1])
@@ -2308,21 +2324,36 @@ def plan_full_analysis(
     "scan" per retirement age for the success-by-age curve. Each scan stops early
     once its age is plainly far from the target (mc_jobs.scan_age), so the
     earliest age keeps full precision at a fraction of the cost."""
-    key = (_hashable(user_overrides), n_simulations, target_retirement_age, tuple(scan_age_range))
+    # The success-by-age scan is most of a run's cost: 51 ages at a 50-sim
+    # floor is 2,550+ sims before the primary batch's 500 -- on a hosted
+    # 2-worker container that alone is minutes, and the page looks stuck.
+    # Hosted, plainly-hopeless/safe ages stop at 25 sims (the 99% Wilson
+    # interval still has to clear the target by the margin, so only ages
+    # far from the crossing stop there; ages near it run to the cap) and
+    # the cap is 100. Local runs keep full precision.
+    from utils.hosting import is_hosted
+    if is_hosted():
+        scan_sims_cap, scan_min_n = 100, 25
+    else:
+        scan_sims_cap, scan_min_n = 200, 50
+    key = (_hashable(user_overrides), n_simulations, target_retirement_age,
+           tuple(scan_age_range), scan_sims_cap, scan_min_n)
     hit = _CACHE.lookup(key)
     if hit is not None:
         return Plan("full", key, user_overrides, result=hit)
     # The scans do not depend on the target age, so they are cached on their own
     # key: moving only the target reruns just the primary batch.
     scan_overrides = {k: v for k, v in user_overrides.items() if k != "TARGET_RETIREMENT_AGE"}
-    scan_key = (_hashable(scan_overrides), n_simulations, tuple(scan_age_range))
+    scan_key = (_hashable(scan_overrides), n_simulations, tuple(scan_age_range),
+                scan_sims_cap, scan_min_n)
     cached_scans = _small_cache_lookup(_SCAN_CACHE, "scan", scan_key)
     original = _apply_overrides(build_config_overrides(user_overrides))
     try:
         your_age = int(getattr(cfg, "YOUR_AGE", 25))
         if target_retirement_age < your_age:
             target_retirement_age = your_age  # silently clamp; UI slider should prevent this
-        scan_sims = max(200, n_simulations // 4)
+        scan_sims = max(scan_sims_cap, n_simulations // 4) if not is_hosted() \
+            else min(scan_sims_cap, max(scan_min_n, n_simulations // 4))
         start = max(scan_age_range[0], your_age)
         stop = max(scan_age_range[1], your_age + 5)
         scan_ages = list(range(start, stop, scan_age_range[2]))
@@ -2333,7 +2364,8 @@ def plan_full_analysis(
         n_primary = len(calls)
         # One seed for every age: the ages replay the same market paths (mc_jobs.scan_age).
         if cached_scans is None:
-            calls += [["scan", -1, [age, scan_sims, mc_jobs.PATH_SEED, target_success]]
+            calls += [["scan", -1, [age, scan_sims, mc_jobs.PATH_SEED, target_success,
+                                    scan_min_n, scan_min_n]]
                       for age in scan_ages]
         job = {"base": mc_jobs.snapshot(), "patches": [], "calls": calls}
         # Record the count ACTUALLY run (the UI's n_simulations), not cfg's

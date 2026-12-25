@@ -264,8 +264,14 @@ def test_real_pool_matches_the_server():
     sr.clear_cache(include_disk=False)
     woke = threading.Event()
     handle = sr.submit_plan_bg(_fi(), generation=1, on_done=woke.set)
+    # on_done fires per chunk, not when the plan is done: with several
+    # chunks per worker the first poke lands long before the last chunk,
+    # so wait for the handle itself, not a fixed grace period after it.
     assert woke.wait(180), "the pool never finished"
-    deadline = time.time() + 30
+    deadline = time.time() + 180
+    while not handle.ready() and time.time() < deadline:
+        time.sleep(0.05)
+    assert handle.ready(), "the pool never finished"
     result = None
     while result is None and time.time() < deadline:
         result = sr.collect_bg(handle)

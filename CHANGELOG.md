@@ -4,6 +4,13 @@ All notable changes to this project will be documented in this file. Format: [Ke
 
 ## [Unreleased]
 
+### Added (Retirement Education Mode, Modules 1-5)
+- A new **Learn** version beside the money check-up and retirement planner: five modules (Understanding Your Money; How Retirement Income Works; Understanding Investments; Inflation and Purchasing Power; Withdrawing Money in Retirement), 21 short lessons in plain English, each with an example, a described visualization, a hypothetical exercise, knowledge checks with explanations, a summary, glossary terms, and cited authoritative sources (tax structure described for tax year 2026).
+- Exercises reuse the existing engines (withdrawal-rate comparison, income statement and gap, inflation purchasing power, allocation history replay, sequence risk, account categorization) and run in an isolated sandbox: they never modify the saved plan. Lessons without a mapped engine exercise show hypothetical sandbox inputs only.
+- Learning progress (viewed/completed lessons, check results) persists in the visitor's own browser copy and downloaded profile like other `le_` extras; it contains no financial inputs. Free navigation, large type and controls, progress stated in words.
+- The planner's success-rate card gains a "What does this percentage mean?" explanation linking to the sequence-risk lesson. Modules 6-10 are not placeholders; they arrive in later phases. See `docs/EDUCATION_MODE.md`.
+- Tests: `tests/test_education_foundation.py`, `tests/test_education_content.py`, `tests/test_education_exercises.py`, `tests/test_education_ux.py`, `tests/test_education_integration.py`.
+
 ### Fixed (per-age Monte Carlo percentiles now cover every path)
 - The net-worth-by-age percentiles and the median/10th/90th trajectory bands were taken over the trajectory detail sample, capped at 300 paths however many simulations were run (300 of 25,000 at the largest setting), while the success rate and final-balance percentiles used every path. The primary batch now also returns every path's balance by age (`balances_by_age`, depleted paths as $0 after they run out) and those percentiles use all paths, so choosing more simulations now sharpens every chart, not just the headline rate. Sample trajectories, withdrawal medians, and accessible-balance medians still use the detail sample, as before.
 - Spending-range and health-premium percentiles no longer switch to survivors only at older ages: a path that ran out counts as $0 funded spending after that year, matching how balances already counted it, so every age has the same denominator as the success rate. Late-age lower percentiles can therefore fall to $0 on plans where many paths deplete; the median is unchanged unless more than half of paths have run out.

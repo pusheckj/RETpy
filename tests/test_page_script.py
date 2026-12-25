@@ -138,7 +138,10 @@ def planner():
     mp = pytest.MonkeyPatch()
     mp.setenv("RETIREMENT_SIM_HOSTED", "1")
     try:
-        at = AppTest.from_file(APP_PATH, default_timeout=300).run()
+        # 600 s, like the persist restore runs: skipping guided setup pays the
+        # full cold autorun (500 hosted sims, bg extras synchronous in tests),
+        # which measured past the 300 s AppTest limit on slow runners.
+        at = AppTest.from_file(APP_PATH, default_timeout=600).run()
         at.button(key="device_skip").click().run()
         next(b for b in at.button if b.label == "Open the retirement planner").click().run()
         at.button(key="gs_skip").click().run()
