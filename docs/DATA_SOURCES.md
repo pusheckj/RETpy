@@ -12,7 +12,7 @@ Tax year 2026. Primary sources (IRS, SSA, CMS, FTB), each with its quote, are li
 
 `retirement_sim/state_tax_data.py` holds the brackets and standard deductions of every state and DC for
 2026. They come from the **BiggerPockets Money Income Tax Projection Calculator** (v1.11.2, captured
-2026-11-25, https://biggerpocketsmoney.com/tax-projection/). Thank you to BiggerPockets Money for
+2026-11-25, <https://biggerpocketsmoney.com/tax-projection/>). Thank you to BiggerPockets Money for
 publishing the tool and its tables. The calculator says its state figures follow the Tax Foundation 2026
 tables, updated through October 2026 for new laws and agency guidance. It names these agencies for
 single states:
@@ -93,11 +93,11 @@ Pinned results are in `tests/test_state_tax_2026.py`. They need no Node.
 
 ## Local childcare and spending benchmark (`ui/data/budget/`)
 
-Two features show typical costs for households like yours: the childcare suggestion in the Family section and "Your spending vs similar households" in the Spending tab (plus one line in the Money check-up). How they work: `docs/METHODOLOGY.md`, section 15.4.
+Two features show typical costs for households like yours: the childcare suggestion in the Family section and "Your spending vs similar households" in the Spending tab (plus one line in the Money check-up). How they work: [`docs/METHODOLOGY.md`](METHODOLOGY.md), Section 15.4.
 
 ### Where the data comes from
 
-The data files are copied unchanged from **BiggerPockets Money's Household Spending Comparison v2.4.0**, a free tool at https://biggerpocketsmoney.com/budget/ (captured 2026-11-25). Its numbers come from US government sources:
+The data files are copied unchanged from **BiggerPockets Money's Household Spending Comparison v2.4.0**, a free tool at <https://biggerpocketsmoney.com/budget/> (captured 2026-11-25). Its numbers come from US government sources:
 
 | File | Content | Agency and source |
 |---|---|---|
