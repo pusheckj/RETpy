@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file. Format: [Ke
 
 ## [Unreleased]
 
+### Fixed (stale sim_runner after deploy crashed runs)
+- Streamlit Cloud can rerun the new `app.py` against modules imported before the deploy, so `plan_primary_analysis` was missing and every run failed until reboot. The app now reloads `sim_runner` when the new functions are absent, and falls back to the full plan if they still are.
+- Tests: `tests/test_stale_sim_runner.py`.
+
 ### Added (Retirement Education Mode, Modules 6-10; profile-aware lessons; practice panel)
 - Learn now carries all ten modules (42 lessons): Market Risk and Simulations, Taxes in Retirement, Social Security and Pensions, Medicare and Healthcare Costs, and Planning for the Unexpected join Modules 1-5, same eight-step format, knowledge checks, glossary (76 terms), and cited sources. Success-rate wording is explicit: a percentage is the share of modeled scenarios that worked, not a guarantee; unsupported modeling (pension survivor step-down, estate outcomes) is stated in the lessons.
 - Lessons' "connect" steps now show the visitor's own plan numbers (balances by tax type, spending, income gap, allocation) read-only, with a generic fallback when no profile is present; hide-amounts emits only masked values. The practice sandbox panel (save/load/delete/reset/compare named scenarios) is surfaced on the Learn dashboard and seeds from the profile unless hide-amounts is on; it never modifies the saved plan.
