@@ -22,13 +22,13 @@ jobs:
   # integration tests (real process pools, real Streamlit Runtime), split
   # into file shards that run in parallel, each in a fresh process.
   fast:
-    name: fast (shard ${{ matrix.shard }}/4)
+    name: fast (shard ${{ matrix.shard }}/6)
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        shard: [0, 1, 2, 3]
+        shard: [0, 1, 2, 3, 4, 5]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -40,7 +40,7 @@ jobs:
         run: pip install -r ui/requirements.txt pytest==8.3.4 pytest-timeout==2.3.1
       - name: Run tests
         run: >-
-          pytest $(python tools/ci_test_shard.py ${{ matrix.shard }} 4)
+          pytest $(python tools/ci_test_shard.py ${{ matrix.shard }} 6)
           -q -ra --durations=50 --timeout=900
           -m "not slow and not integration and not e2e"
           --junitxml=junit-fast-${{ matrix.shard }}.xml
