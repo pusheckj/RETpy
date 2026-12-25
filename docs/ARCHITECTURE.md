@@ -22,7 +22,7 @@ The repository has two layers:
   can `import retirement_sim` alongside its own local `components/` (render
   functions) and `utils/` (logic) packages.
 
-The engine has no knowledge of the UI. All coupling runs one direction: `ui/`
+The engine has no knowledge of the UI. All coupling runs in one direction: `ui/`
 imports and drives `retirement_sim/`.
 
 ## CRITICAL coupling: `sim_runner.py` monkeypatches `retirement_sim.config`
@@ -74,7 +74,7 @@ profile, a Manual or Keep-my-amounts plan) they are kept. `tests/test_preset_def
 checks that every preset, run directly, reaches the engine as it does after the side
 panel drew it.
 
-Where a default existed in two places they now agree in one: the glide path starts at
+Where a default existed in two places, they now agree in one: the glide path starts at
 `cfg.GLIDE_PATH_START_STOCK_PCT` (80%, the accumulation mix) in the side panel as well
 as in the config.
 
@@ -171,8 +171,8 @@ Every heavy analysis in `utils/sim_runner.py` (`plan_full_analysis`,
   it merges with a visitor's pending edit and never drops it. It waits while the
   visitor's own run is going. The rerun's first step, `app._drain_extras`, stores
   finished plans through `drain_bg`. The waker reaches Streamlit's session object,
-  which has no public handle; when it cannot (another Streamlit version) the
-  analyses run as in the next sentence. `_begin_run` and a profile switch cancel
+  which has no public handle; when it cannot (for example, on another Streamlit version), the
+  analyses run on the script thread via `app._server_extras_step` (see below). `_begin_run` and a profile switch cancel
   pending chunks, and `_begin_run` bumps `_extras_gen`, so a late result from old
   inputs is dropped. With `RETIREMENT_SIM_BG_EXTRAS=0`, or if the pool cannot
   start, they run on the script thread through `app._server_extras_step` (one per
@@ -210,7 +210,7 @@ table cells and dollar columns are masked. Other sessions on the same server are
 - **Write money with a "$".** The mask finds amounts by their "$" (also `\$` and `&#36;`). A raw
   number with no "$" (a config value, a bare `:,.0f`) gets through. `tests/test_privacy.py` scans
   the whole planner and check-up for leaks; put new money through `utils.formatting.money`.
-- **Number boxes** count as money unless the label has a "%" or a word like age, years or rate,
+- **Number boxes** count as money unless the label has a "%" or a word like age, years, or rate,
   or the box tops out at 150 or less (`privacy.is_money_box`).
 - **Selectbox options are not masked.** Their text is the widget's value.
 - **A masked Plotly chart gets a new element id.** The browser keeps a figure by id and ignores
@@ -218,8 +218,7 @@ table cells and dollar columns are masked. Other sessions on the same server are
 
 ## Two-copy situation: `retirement_sim/` (here) vs. the `retirement_model/` sandbox
 
-This packaged directory is
-one of **two independent copies** of the simulator that exist side by side in
+This packaged directory is one of **two independent copies** of the simulator that exist side by side in
 the parent repository:
 
 | Copy | Role | Import style |
