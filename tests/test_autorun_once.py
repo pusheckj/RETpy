@@ -141,7 +141,7 @@ def test_a_stopped_first_run_starts_again_on_the_next_rerun(monkeypatch):
     monkeypatch.setattr(et.ButtonGroup, "indices", property(indices))
     monkeypatch.setenv("RETIREMENT_SIM_PROFILE", "/nonexistent/retirement-sim-test-profile.json")
     monkeypatch.delenv("RETIREMENT_SIM_HOSTED", raising=False)
-    real = sr.plan_full_analysis
+    real = sr.plan_primary_analysis
     calls = {"n": 0}
 
     def stopped_once(*a, **k):
@@ -155,7 +155,7 @@ def test_a_stopped_first_run_starts_again_on_the_next_rerun(monkeypatch):
     at = AppTest.from_file(os.path.join(_UI, "app.py"), default_timeout=600).run()
     at.button(key="device_skip").click().run()
     next(b for b in at.button if b.label == "Open the retirement planner").click().run()
-    monkeypatch.setattr(sr, "plan_full_analysis", stopped_once)
+    monkeypatch.setattr(sr, "plan_primary_analysis", stopped_once)
     at.button(key="gs_skip").click().run()
     assert calls["n"] >= 1
     if at.session_state["results"] is None:                 # the stopped run left nothing

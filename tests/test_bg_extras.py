@@ -592,7 +592,7 @@ def test_a_run_queues_the_follow_ups_in_the_pool_and_a_rerun_shows_them(monkeypa
     assert not at.exception, at.exception
     ss = at.session_state
     kinds = [k for k, _h, _s in ss["_extras_bg"]]
-    assert kinds[:1] == ["levers"] and {"fi", "swr"} <= set(kinds)
+    assert kinds[:1] == ["agescan"] and "levers" in kinds and {"fi", "swr"} <= set(kinds)
     assert ss["results"] is not None and not ss["_extras_pending"]
     assert "fi_result" not in ss and "swr_result" not in ss          # nothing ran on this thread
     assert len(waker.watched) == len(kinds)

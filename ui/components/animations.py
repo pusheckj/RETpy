@@ -607,8 +607,18 @@ _ANIM_JS = """
   // Shown while a run progress bar is present (Python computes server-side, so
   // the browser is free to animate). Self-removes when the run finishes. The
   // caption's simulation count is injected from the real n_simulations setting.
+  function simRunning(){
+    // A progress bar inside Learn/check-up/welcome/setup is not a simulation
+    // (Learn's lesson-progress bar once triggered this fan forever).
+    var bars = D.querySelectorAll('.stProgress');
+    for(var i=0;i<bars.length;i++){
+      if(!bars[i].closest('.st-key-mc-education-root,.st-key-mc-simple-root,'
+          +'.st-key-mc-welcome,.st-key-mc-setup-root')) return true;
+    }
+    return false;
+  }
   function runFan(){
-    var running = !!D.querySelector('.stProgress');
+    var running = simRunning();
     var fan = D.getElementById('mc-fan');
     if(running && !fan && !reduce){
       var W=520, H=150;
@@ -624,7 +634,7 @@ _ANIM_JS = """
       for(var i=0;i<N;i++){ paths.push({ amp:(i/N-0.5), wob:Math.random()*6, col:cols[i%cols.length] }); }
       var t0=null;
       function frame(ts){
-        if(D.getElementById('mc-fan')!==fan || !D.querySelector('.stProgress')){
+        if(D.getElementById('mc-fan')!==fan || !simRunning()){
           if(P.__mcFanReq){ P.cancelAnimationFrame(P.__mcFanReq); P.__mcFanReq=null; } if(fan.parentNode) fan.remove(); return; }
         if(t0===null) t0=ts; var el=(ts-t0)/1000; ctx.clearRect(0,0,W,H);
         var prog=(el%2.6)/2.6, ox=24, oy=H*0.52, reach=(W-48)*prog;

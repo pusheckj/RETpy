@@ -112,6 +112,12 @@ def _at(monkeypatch, store, profile_env=None, hosted=True):
         values = [self.value] if isinstance(self.value, str) else self.value
         return [self.options.index(self.format_func(v)) for v in values]
     monkeypatch.setattr(et.ButtonGroup, "indices", property(indices))
+    # The deferred success-by-age scan drains inline in AppTest (bg pool off)
+    # and is most of a run's sims; these tests assert restore/tile state, not
+    # the curve (test_deferred_scan covers it). Stub it as already done.
+    from utils import sim_runner as _sr
+    monkeypatch.setattr(_sr, "plan_age_scan",
+                        lambda *a, **k: _sr.Plan("agescan", (), {}, result={}))
     if hosted:
         monkeypatch.setenv("RETIREMENT_SIM_HOSTED", "1")
     else:

@@ -31,7 +31,10 @@ def render(st, results: dict, chart_key: str = "success_by_age_main") -> None:
         return
     by_age = results.get("success_rate_by_age", {}) or {}
     if not by_age:
-        st.info("No results by age yet. Run the simulation first.")
+        if results.get("scan_pending"):
+            st.info("Computing success at each retirement age…")
+        else:
+            st.info("No results by age yet. Run the simulation first.")
         return
 
     ages = sorted(by_age.keys())

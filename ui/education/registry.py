@@ -230,22 +230,37 @@ class Registry:
 
 
 def _load_content() -> Any | None:
-    for name in ("education.content_mvp", "ui.education.content_mvp",
-                 "content_mvp"):
-        try:
-            __import__(name)
-        except ImportError:
-            continue
-        import sys
-        return sys.modules[name]
-    return None
+    """Merged curriculum namespace: Modules 1-5 (content_mvp) + 6-10
+    (content_mvp2), whose glossary/source lists are new-only by contract."""
+    import sys
+    from types import SimpleNamespace
+
+    parts = []
+    for stem in ("content_mvp", "content_mvp2"):
+        for name in (f"education.{stem}", f"ui.education.{stem}", stem):
+            try:
+                __import__(name)
+            except ImportError:
+                continue
+            parts.append(sys.modules[name])
+            break
+    if not parts:
+        return None
+    first = parts[0]
+    return SimpleNamespace(
+        MODULES=[m for p in parts for m in getattr(p, "MODULES", ())],
+        GLOSSARY=[g for p in parts for g in getattr(p, "GLOSSARY", ())],
+        SOURCES=[s for p in parts for s in getattr(p, "SOURCES", ())],
+        STEP_ORDER=getattr(first, "STEP_ORDER", DEFAULT_STEP_ORDER),
+        CONTENT_VERSION=str(getattr(first, "CONTENT_VERSION", "")),
+    )
 
 
 _cached: Registry | None = None
 
 
 def get_registry(reload: bool = False) -> Registry:
-    """The app-wide registry, built once from content_mvp when present."""
+    """The app-wide registry, built once from both content files when present."""
     global _cached
     if _cached is None or reload:
         content = _load_content()
