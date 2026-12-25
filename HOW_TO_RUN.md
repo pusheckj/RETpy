@@ -24,13 +24,13 @@ Click the Start menu, type `cmd`, and press Enter. A plain black window will pop
 Type `cd ` (with a space after it), then drag the unzipped folder from your Desktop into the black window, and press Enter.
 
 ### Step 5 — Install the app's ingredients (one-time)
-Copy and paste each line below, pressing Enter after each, and wait for it to finish before the next:
-```
+Copy and paste the line below, press Enter, and wait for it to finish:
+```bat
 pip install -r ui\requirements.txt
 ```
 
 ### Step 6 — Run it
-```
+```bat
 ui\run.bat
 ```
 Your web browser should open on its own with the app in it. If it doesn't, open your browser and go to `http://localhost:8501`.
@@ -55,12 +55,12 @@ Press `Cmd+Space`, type `Terminal`, press Enter. A window with text will open �
 Type `cd ` (with a space), drag the unzipped folder into the Terminal window, and press Enter.
 
 ### Step 5 — Install the app's ingredients (one-time)
-```
+```bash
 pip3 install -r ui/requirements.txt
 ```
 
 ### Step 6 — Run it
-```
+```bash
 bash ui/run.sh
 ```
 Your browser will open automatically with the app. If it doesn't, open your browser and go to `http://localhost:8501`.
