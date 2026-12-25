@@ -116,7 +116,7 @@ def _shard_module():
 def test_ci_shards_partition_the_suite_without_overlap_or_gaps():
     module = _shard_module()
     files = glob.glob(os.path.join(_ROOT, "tests", "test_*.py"))
-    shards = [module.shard_files(files, i, 4) for i in range(4)]
+    shards = [module.shard_files(files, i, 6) for i in range(6)]
     flat = [f for shard in shards for f in shard]
     assert sorted(flat) == sorted(files)        # every file exactly once
 
@@ -127,20 +127,27 @@ def test_ci_shards_balance_estimated_duration_not_file_size():
     minutes (2026-12-20 CI). Shards must balance by estimated duration."""
     module = _shard_module()
     files = glob.glob(os.path.join(_ROOT, "tests", "test_*.py"))
-    shards = [module.shard_files(files, i, 4) for i in range(4)]
+    shards = [module.shard_files(files, i, 6) for i in range(6)]
     loads = [sum(module.file_weight(f) for f in shard) for shard in shards]
     assert max(loads) < 1.15 * (sum(loads) / len(loads)), loads
+    # 4 shards at an estimated 25.7m still hit the 30m cap on PR #18;
+    # keep the estimate under 20m/shard so slow runners have margin.
+    assert max(loads) < 1200, loads
     # The measured heavy files must not pile into one shard again.
-    heavy = {"test_persist_apptest.py", "test_persist_tiles.py", "test_mc_jobs.py",
+    heavy = {"test_persist_apptest.py", "test_persist_apptest_b.py",
+             "test_persist_apptest_c.py", "test_persist_income_tile.py",
+             "test_mc_jobs.py",
              "test_collapsible_tiles.py", "test_mode_switch_sidebar.py",
              "test_top_card_layout.py"}
     for shard in shards:
         names = {os.path.basename(f) for f in shard}
         assert len(names & heavy) <= 2, names & heavy
-        # The two halves of the old test_persist.py must not recombine.
-        assert not {"test_persist_apptest.py", "test_persist_tiles.py"} <= names
+        # The split-out persist AppTests must not recombine.
+        assert len(names & {"test_persist_apptest.py", "test_persist_apptest_b.py",
+                            "test_persist_apptest_c.py",
+                            "test_persist_income_tile.py"}) <= 1
     # Deterministic: same checkout, same split.
-    assert module.shard_files(files, 0, 4) == shards[0]
+    assert module.shard_files(files, 0, 6) == shards[0]
 
 
 # ------------------------------------------------------- failure annotations

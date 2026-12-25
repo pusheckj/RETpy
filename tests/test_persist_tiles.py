@@ -220,6 +220,8 @@ import sys
 sys.path[:0] = [{ui!r}, {root!r}]
 import streamlit as st
 from utils import persist
+from utils.widget_guard import install as _install_widget_guard
+_install_widget_guard(st)  # as ui/app.py does; without it mounts_as_held depends on shard order
 st.session_state.setdefault("n", 0)
 st.session_state.n += 1
 if st.session_state.n == 1:
@@ -291,18 +293,6 @@ def _draw_lazy_tile(at, flag, found):
     return []
 
 
-def test_the_income_tile_radio_shows_future_dollars_after_a_restore(monkeypatch):
-    """The real app: the restore run does not draw the income tile; the radio draws on a later
-    run, and the browser must be told its restored value."""
-    tab = _ready_planner_tab(view={"income_over_time_main_dollars_mode": "Future $"})
-    at = _at(monkeypatch, _ready_store(tab=tab))
-    at.run()
-    assert not at.exception
-    radios = _draw_lazy_tile(at, "_lz_income",
-                             lambda a: [r for r in a.radio if r.key == "income_over_time_main_dollars_mode"])
-    assert radios, "the income tile did not draw its radio"
-    assert radios[0].value == shown(radios[0]) == "Future $"
-    assert mounts_as_held(radios[0])
 
 
 def test_the_life_expectancy_tile_inputs_show_the_restored_values(monkeypatch):

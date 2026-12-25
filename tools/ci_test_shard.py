@@ -36,11 +36,14 @@ import sys
 # Measured fast-tier seconds per file (GitHub Actions, 2026-12-20).
 WEIGHTS = {
     "test_persist.py": 120,               # unit/fake-session only since the AppTest split below
-    "test_persist_apptest.py": 700,       # restore autorun AppTests; split out 2026-12-24 after
-    "test_persist_tiles.py": 450,         # view/tile AppTests; shard 0 (all of test_persist.py)
-                                          # timed out at 30m twice on PR #18 while other shards
-                                          # passed -- validation round slowed sims ~25%, so the
-                                          # old single 830s weight understated it by ~400s+
+    # Restore autorun AppTests, split three ways 2026-12-24: at 4 shards the
+    # estimated 25.7m/shard still timed shard 0 out twice on PR #18 (weights
+    # understated post-validation sim cost), so CI now runs 6 fast shards.
+    "test_persist_apptest.py": 380,
+    "test_persist_apptest_b.py": 380,
+    "test_persist_apptest_c.py": 380,
+    "test_persist_tiles.py": 180,         # view/tile tests; income-tile AppTest split out below
+    "test_persist_income_tile.py": 420,   # one full-app restore+autorun run (309s on a slow VM)
     "test_education_ux.py": 60,           # dashboard/lesson AppTests (no simulation)
     "test_education_integration.py": 60,  # Learn-mode AppTests (no simulation)
     "test_mc_jobs.py": 220,  # est. after tiny-plan hand-off tests (was 320); re-measure
