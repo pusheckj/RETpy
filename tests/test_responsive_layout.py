@@ -207,5 +207,70 @@ def test_phone_mode_switch_sits_below_cloud_toolbar():
 def test_simulation_fan_fits_phone_width():
     """The paths-fan overlay was a fixed 520px card: wider than a phone, it
     rendered as a full-width white band. Its width follows the viewport."""
-    assert "Math.min(520, (P.innerWidth||520)-56)" in ANIM
+    assert "Math.min(520, paneW-56)" in ANIM  # paneW = viewport minus open sidebar
     assert "max-width:calc(100vw - 24px)" in ANIM
+
+
+def test_sidebar_mode_switch_labels_do_not_overlap():
+    """Three mode labels in a 260-328px sidebar overlapped on iPad
+    (820x1180, 1024x768): segments share the width, labels ellipsize."""
+    assert re.search(
+        r"\.st-key-mc-mode-switch-sidebar \[role=\"radiogroup\"\] label \{\s*"
+        r"flex: 1 1 0; min-width: 0;", CSS)
+    assert re.search(
+        r"\.st-key-mc-mode-switch-sidebar \[role=\"radiogroup\"\] p \{[^}]*"
+        r"text-overflow: ellipsis;", CSS)
+
+
+def test_tablet_main_gutters_narrower():
+    tablet = _media("(min-width: 641px) and (max-width: 1100px)")
+    assert "padding-left: 24px; padding-right: 24px" in tablet
+
+
+def test_simulation_fan_centres_on_main_pane():
+    """With the sidebar open the viewport-centred fan sat half over it."""
+    assert "stSidebar\"][aria-expanded=\"true\"]" in ANIM
+    assert "sbW+paneW/2" in ANIM
+    assert "Math.min(520, paneW-56)" in ANIM
+
+
+def test_phone_mode_switch_labels_fit_one_row():
+    """390/360px renders: "Retirement planner" spilled over its pill and
+    overlapped both neighbours at 360px. Segments share the width equally
+    and labels shrink/wrap instead of overflowing."""
+    phone = _media("(max-width: 640px)")
+    assert re.search(
+        r'st-key-mc-mode-switch"\] \[role="radiogroup"\] label \{\s*'
+        r"flex: 1 1 0; min-width: 0;", phone)
+    assert re.search(
+        r'st-key-mc-mode-switch"\] \[role="radiogroup"\] label p \{\s*'
+        r"font-size: 13px !important;", phone)
+    narrow = _media("(max-width: 380px)")
+    assert re.search(
+        r'st-key-mc-mode-switch"\] \[role="radiogroup"\] label p \{\s*'
+        r"font-size: 12px !important;", narrow)
+
+
+def test_learn_does_not_start_under_a_blank_band_on_phones():
+    """Learn's switch rendered ~136px down (frame padding + hidden persist
+    gap) while check-up starts at the top."""
+    phone = _media("(max-width: 640px)")
+    assert re.search(
+        r"stApp:has\(\.st-key-mc-education-root\) "
+        r'\[data-testid="stMainBlockContainer"\] \{\s*padding-top: 64px;', phone)
+    assert ".st-key-mc-education-root { margin-top: -72px; }" in phone
+
+
+def test_welcome_offers_learn():
+    """New visitors could not reach Learn: the welcome screen had only the
+    check-up and planner cards."""
+    from components import welcome
+    assert [p[0] for p in welcome.PATHS] == ["simple", "full", "education"]
+
+
+def test_learn_page_has_readable_desktop_width():
+    """Desktop UI test (1440/1920): Learn was full-bleed — 1800px text lines
+    at 1920 — while the check-up sits in a centered column. Learn now caps
+    at 980px; the welcome screen widens for its three path cards."""
+    assert ".st-key-mc-education-root { width: 100%; max-width: 980px; margin: 0 auto; }" in CSS
+    assert ".st-key-mc-welcome { width: 100%; max-width: 1120px; margin: 0 auto; }" in CSS

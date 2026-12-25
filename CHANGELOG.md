@@ -4,6 +4,16 @@ All notable changes to this project will be documented in this file. Format: [Ke
 
 ## [Unreleased]
 
+### Fixed (phone UI pass at 390/360px)
+- Mode-switch labels fit one row on phones ("Retirement planner" overflowed its pill and overlapped neighbours at 360px); Learn no longer starts under a tall blank band; the welcome screen now offers Learn beside the check-up and planner (new visitors could not reach it).
+- Tests: `tests/test_responsive_layout.py` phone cases.
+
+### Fixed (tablet UI)
+- iPad widths (820x1180, 1024x768): the sidebar mode switch's three labels overlapped; segments now share the sidebar width with ellipsized labels. The simulation overlay centres on the main pane instead of sitting half over the open sidebar, and main-pane gutters narrow to 24px at tablet widths.
+
+### Fixed (desktop UI: Learn width, welcome Learn card)
+- Desktop rendering at 1440x900 and 1920x1080: Learn stretched full-bleed (very long text lines) while the check-up uses a centered column; Learn now caps at 980px centered. The welcome screen offered only the check-up and planner; it now has a third card for Learn.
+
 ### Fixed (stale sim_runner after deploy crashed runs)
 - Streamlit Cloud can rerun the new `app.py` against modules imported before the deploy, so `plan_primary_analysis` was missing and every run failed until reboot. The app now reloads `sim_runner` when the new functions are absent, and falls back to the full plan if they still are.
 - Tests: `tests/test_stale_sim_runner.py`.

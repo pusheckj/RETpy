@@ -28,7 +28,7 @@ def test_hosted_visitor_sees_the_welcome_screen_then_the_simple_page(monkeypatch
     assert at.radio(key="mode_switch_simple").options == ["Money check-up", "Retirement planner", "Learn"]
 
 
-def test_welcome_paths_cover_both_versions():
+def test_welcome_paths_cover_all_versions():
     sys.path[:0] = [os.path.join(_ROOT, "ui"), _ROOT]
     from components import welcome
-    assert [m for m, *_ in welcome.PATHS] == ["simple", "full"]
+    assert [m for m, *_ in welcome.PATHS] == ["simple", "full", "education"]

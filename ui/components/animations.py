@@ -623,11 +623,17 @@ _ANIM_JS = """
     if(running && !fan && !reduce){
       // Contained on phones: the fixed 520px card was wider than the screen,
       // so it rendered as a full-width white band clipping the paths.
-      var W=Math.max(240, Math.min(520, (P.innerWidth||520)-56)), H=Math.round(W*150/520);
+      // Centre on the main pane, not the viewport: with the planner
+      // sidebar open on a tablet the viewport-centred card sat half over
+      // the sidebar. Width follows the pane, caption gets room below.
+      var sb=D.querySelector('section[data-testid="stSidebar"][aria-expanded="true"]');
+      var sbW=sb?sb.getBoundingClientRect().width:0;
+      var paneW=Math.max(240,(P.innerWidth||520)-sbW);
+      var W=Math.max(240, Math.min(520, paneW-56)), H=Math.round(W*150/520);
       fan = D.createElement('div'); fan.id='mc-fan';
-      fan.style.cssText='position:fixed;top:44%;left:50%;transform:translate(-50%,-50%);z-index:2147482000;'
+      fan.style.cssText='position:fixed;top:44%;left:'+(sbW+paneW/2)+'px;transform:translate(-50%,-50%);z-index:2147482000;'
         +'pointer-events:none;background:rgba(255,255,255,.95);border-radius:18px;'
-        +'box-shadow:0 16px 44px rgba(120,96,52,.20);padding:10px 16px 6px;'
+        +'box-shadow:0 16px 44px rgba(120,96,52,.20);padding:10px 16px 12px;'
         +'max-width:calc(100vw - 24px);box-sizing:border-box;';
       var cv=D.createElement('canvas'); cv.width=W*2; cv.height=H*2;
       cv.style.width=W+'px'; cv.style.height=H+'px'; cv.style.display='block';
@@ -647,7 +653,7 @@ _ANIM_JS = """
           ctx.strokeStyle=pth.col; ctx.globalAlpha=0.12+0.18*Math.abs(pth.amp); ctx.lineWidth=1.5; ctx.stroke(); }
         ctx.beginPath(); ctx.arc(ox,oy,3.5,0,6.29); ctx.fillStyle='#0d9488'; ctx.globalAlpha=1; ctx.fill();
         ctx.fillStyle='#0d9488'; ctx.font='600 13.5px Inter,system-ui,sans-serif'; ctx.textAlign='center';
-        ctx.fillText('__MC_SIM_LABEL__', W/2, H-2);
+        ctx.fillText('__MC_SIM_LABEL__', W/2, H-6);
         P.__mcFanReq=P.requestAnimationFrame(frame);
       }
       P.__mcFanReq=P.requestAnimationFrame(frame);
