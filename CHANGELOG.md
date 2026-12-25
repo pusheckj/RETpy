@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file. Format: [Ke
 
 ## [Unreleased]
 
+### Changed (CI: affected tests on PRs, full suite on main)
+- Pull requests now run only the tests mapped from the diff (`tools/ci_affected_tests.py`: import graph, filename topics, UI smoke set), sharded as before; docs-only PRs run no tests. Core/shared code (engine, config, app entry, persistence, dependencies, CI itself), unrecognised paths, and unreadable diffs fall back to the full suite, and every push to main still runs everything, so a mapping gap is caught at merge. Duplicate push+PR runs were also removed: PR branches run once via `pull_request`, pushes run only on `main`.
+- Tests: `tests/test_ci_affected_tests.py`.
+
 ### Fixed (loaded personal data reaches Money check-up)
 - Loading a profile (or restoring from the browser/device) now seeds the Money check-up with the loaded balances, income, spending and age, including on the hosted app; loading another profile re-seeds it. Previously only the owner's local profile seeded it, once per session, and age was never carried over. Check-up answers entered or restored by the visitor are never overwritten.
 - Tests: `tests/test_checkup_from_planner.py`.
