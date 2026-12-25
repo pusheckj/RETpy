@@ -2,6 +2,7 @@ name: CI
 
 on:
   push:
+    branches: [main]  # PR branches run via pull_request only (no duplicates)
   pull_request:
 
 # A new push to a PR supersedes the old run; pushes to main always finish.
