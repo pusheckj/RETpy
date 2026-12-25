@@ -1,0 +1,73 @@
+name: Agent task
+description: A unit of work an agent (or human) can claim and execute. See AGENTS.md and docs/AGENT_WORKFLOW.md.
+title: "[task] "
+labels: ["agent-task"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Before starting: read `AGENTS.md`. Claim by commenting
+        `claiming — <agent/session name>`. Branch from current `main`;
+        never commit to `main` directly.
+  - type: textarea
+    id: goal
+    attributes:
+      label: Goal
+      description: Plain-English outcome, user-visible result first.
+      placeholder: "Learn mode lessons use the user's own profile numbers (read-only)."
+    validations:
+      required: true
+  - type: textarea
+    id: scope
+    attributes:
+      label: Scope / out of scope
+      description: What is included, and explicitly what is not to be touched.
+    validations:
+      required: true
+  - type: textarea
+    id: claimed-files
+    attributes:
+      label: Claimed files
+      description: >
+        The disjoint file set this task may modify. Parallel tasks must not
+        overlap claims; coordinate in comments before touching another
+        task's files.
+      placeholder: |
+        - ui/education/profile_context.py
+        - tests/test_education_profile_context.py
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance criteria
+      description: Observable checks, including tests to add and how correctness is verified independently.
+      placeholder: |
+        - [ ] Behavior X works for case Y
+        - [ ] Regression test with independent expected value
+        - [ ] Targeted tests pass; CI green
+    validations:
+      required: true
+  - type: textarea
+    id: constraints
+    attributes:
+      label: Constraints
+      description: >
+        Privacy, authoritative sources + tax year for financial rules,
+        performance/accessibility budgets, no workflow-file changes, etc.
+        Defaults are in AGENTS.md; note only additions or exceptions.
+  - type: textarea
+    id: dependencies
+    attributes:
+      label: Dependencies / merge order
+      description: Other issues/PRs this depends on or must merge before/after, with ETAs if known.
+  - type: checkboxes
+    id: checklist
+    attributes:
+      label: Execution checklist
+      options:
+        - label: Claimed in a comment with agent/session name
+        - label: Branched from current main in own clone/worktree
+        - label: Stayed inside claimed files (or coordinated first)
+        - label: Tests added/run; not-run items stated plainly
+        - label: PR uses the AGENTS.md handoff format and links this issue
