@@ -27,7 +27,7 @@ Key features:
 - Glide-path asset allocation that shifts toward bonds over time
 - Long-term care cost modeling
 - Category-specific inflation (general, healthcare, housing, childcare)
-- Children: any number, each with their own monthly cost, leave-home age and optional 529 college savings
+- Children: any number, each with their own monthly cost, leave-home age, and optional 529 college savings
 - Stock/bond return correlation modeling
 
 ## Why Another Retirement Calculator?
@@ -80,7 +80,7 @@ print(result["earliest_retirement_age"], result["primary_result"]["success_rate"
 
 ## Try the interactive UI
 
-A polished Streamlit UI ships with the package: a welcome screen (Money check-up or Retirement planner), a short guided setup, a linear sidebar of input sections (About you, Family, Income, Taxes, House, Expenses, Debts, Accounts, Investments, Retirement, Assumptions), and a results page that updates as you edit. It includes Plotly charts for Monte Carlo fan projections, success-by-age curves, allocation glide paths and tax flow, a **Freedom milestones** section (net worth rungs, Coast FIRE and FIRE in places you can edit, and other markers of freedom, each with a *Confirm with simulation* button), a **Debt payoff** section (debt-free date, avalanche vs snowball, a pay-more what-if and plain-language *Things to know*), plus a What-if section for scenario comparisons.
+A polished Streamlit UI ships with the package: a welcome screen (Money check-up or Retirement planner), a short guided setup, a linear sidebar of input sections (About you, Family, Income, Taxes, House, Expenses, Debts, Accounts, Investments, Retirement, Assumptions), and a results page that updates as you edit. It includes Plotly charts for Monte Carlo fan projections, success-by-age curves, allocation glide paths, and tax flow, a **Freedom milestones** section (net worth rungs, Coast FIRE and FIRE in places you can edit, and other markers of freedom, each with a *Confirm with simulation* button), a **Debt payoff** section (debt-free date, avalanche vs. snowball, a pay-more what-if and plain-language *Things to know*), plus a What-if section for scenario comparisons.
 
 ```bash
 pip install -r ui/requirements.txt
@@ -136,7 +136,7 @@ At minimum, users typically edit:
 
 ### Taxes
 
-- Federal income tax brackets (2026 tables, held flat in today's dollars; married filing jointly, single and head of household)
+- Federal income tax brackets (2026 tables, held flat in today's dollars; married filing jointly, single, and head of household)
 - State income tax for all 50 states and DC (some approximate)
 - FICA (Social Security and Medicare) per earner
 - Long-term capital gains rates with 0% / 15% / 20% thresholds
@@ -200,7 +200,7 @@ Users who need any of these should treat this tool as a starting point and layer
 ## Project Layout
 
 ```text
-retirement-monte-carlo/
+RETpy/
 ├── retirement_sim/          # Core simulation package
 ├── ui/                      # Streamlit UI (Personal Capital–style dashboard)
 │   ├── app.py
