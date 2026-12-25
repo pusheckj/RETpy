@@ -131,12 +131,14 @@ def test_ci_shards_balance_estimated_duration_not_file_size():
     loads = [sum(module.file_weight(f) for f in shard) for shard in shards]
     assert max(loads) < 1.15 * (sum(loads) / len(loads)), loads
     # The measured heavy files must not pile into one shard again.
-    heavy = {"test_persist.py", "test_mc_jobs.py", "test_collapsible_tiles.py",
-             "test_mode_switch_sidebar.py", "test_debts_ui.py",
+    heavy = {"test_persist_apptest.py", "test_persist_tiles.py", "test_mc_jobs.py",
+             "test_collapsible_tiles.py", "test_mode_switch_sidebar.py",
              "test_top_card_layout.py"}
     for shard in shards:
         names = {os.path.basename(f) for f in shard}
         assert len(names & heavy) <= 2, names & heavy
+        # The two halves of the old test_persist.py must not recombine.
+        assert not {"test_persist_apptest.py", "test_persist_tiles.py"} <= names
     # Deterministic: same checkout, same split.
     assert module.shard_files(files, 0, 4) == shards[0]
 
