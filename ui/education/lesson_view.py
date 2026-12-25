@@ -148,6 +148,12 @@ def render_lesson(lesson: dict, *, progress=None, on_complete=None, on_check=Non
         st.subheader(title)
         if key == "visualization":
             _render_visualization(st, body)
+        elif key == "connect":
+            try:
+                from education.profile_context import render_connect
+                render_connect(st, lesson)
+            except Exception:
+                _render_body(st, body)
         elif key == "experiment":
             _render_experiment(st, lesson, body)
         elif key == "knowledge_checks":

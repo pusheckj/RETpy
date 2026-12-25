@@ -4,6 +4,21 @@ All notable changes to this project will be documented in this file. Format: [Ke
 
 ## [Unreleased]
 
+### Added (Retirement Education Mode, Modules 6-10; profile-aware lessons; practice panel)
+- Learn now carries all ten modules (42 lessons): Market Risk and Simulations, Taxes in Retirement, Social Security and Pensions, Medicare and Healthcare Costs, and Planning for the Unexpected join Modules 1-5, same eight-step format, knowledge checks, glossary (76 terms), and cited sources. Success-rate wording is explicit: a percentage is the share of modeled scenarios that worked, not a guarantee; unsupported modeling (pension survivor step-down, estate outcomes) is stated in the lessons.
+- Lessons' "connect" steps now show the visitor's own plan numbers (balances by tax type, spending, income gap, allocation) read-only, with a generic fallback when no profile is present; hide-amounts emits only masked values. The practice sandbox panel (save/load/delete/reset/compare named scenarios) is surfaced on the Learn dashboard and seeds from the profile unless hide-amounts is on; it never modifies the saved plan.
+- Tests: `tests/test_education_content2.py`, `tests/test_education_profile_context.py`, `tests/test_education_sandbox_panel.py`.
+
+### Changed (results render before the success-by-age scan)
+- A run now shows the primary result as soon as the target-age simulations finish; the success-by-age scan (most of a run's simulations) continues as a background extra and fills in the earliest retirement age and by-age curve when it lands, with a computing state meanwhile. Same scan calls, seeds, and cache keys as before, so the numbers are unchanged; a scanless primary result is cached separately and never served as complete.
+- Tests: `tests/test_deferred_scan.py`.
+
+### Fixed (Learn mode showed a stuck "Simulating futures" overlay)
+- The lesson-progress bar used `st.progress`, which the animation layer reads as a running simulation, so the paths-fan overlay sat over the lessons forever. Learn now draws its own progress bar, the animation layer ignores progress bars inside Learn/check-up/welcome/setup, and entering Learn cancels pending planner work.
+
+### Fixed (CI shard 2 timeout)
+- Fast shard 2/6 cancelled at the 30-minute cap (2026-12-25) despite an 18.8-minute estimate: its heavy AppTest files were underweighted. Weights re-anchored, the deferred age scan is stubbed in restore/tile/page-script AppTests that do not assert the curve (it otherwise drains inline with the background pool off), and estimated loads are ~20.5 minutes per shard.
+
 ### Added (Retirement Education Mode, Modules 1-5)
 - A new **Learn** version beside the money check-up and retirement planner: five modules (Understanding Your Money; How Retirement Income Works; Understanding Investments; Inflation and Purchasing Power; Withdrawing Money in Retirement), 21 short lessons in plain English, each with an example, a described visualization, a hypothetical exercise, knowledge checks with explanations, a summary, glossary terms, and cited authoritative sources (tax structure described for tax year 2026).
 - Exercises reuse the existing engines (withdrawal-rate comparison, income statement and gap, inflation purchasing power, allocation history replay, sequence risk, account categorization) and run in an isolated sandbox: they never modify the saved plan. Lessons without a mapped engine exercise show hypothetical sandbox inputs only.

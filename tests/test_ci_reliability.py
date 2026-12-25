@@ -130,9 +130,12 @@ def test_ci_shards_balance_estimated_duration_not_file_size():
     shards = [module.shard_files(files, i, 6) for i in range(6)]
     loads = [sum(module.file_weight(f) for f in shard) for shard in shards]
     assert max(loads) < 1.15 * (sum(loads) / len(loads)), loads
-    # 4 shards at an estimated 25.7m still hit the 30m cap on PR #18;
-    # keep the estimate under 20m/shard so slow runners have margin.
-    assert max(loads) < 1200, loads
+    # 4 shards at an estimated 25.7m still hit the 30m cap on PR #18, and
+    # shard 2/6 (est. 18.8m) cancelled at 30m on 2026-12-25 because its
+    # heavy files were underweighted; after reweighting those files the
+    # honest estimate is ~20.5m/shard. Keep it under 21.7m so slow
+    # runners keep ~8m of margin under the cap.
+    assert max(loads) < 1300, loads
     # The measured heavy files must not pile into one shard again.
     heavy = {"test_persist_apptest.py", "test_persist_apptest_b.py",
              "test_persist_apptest_c.py", "test_persist_income_tile.py",

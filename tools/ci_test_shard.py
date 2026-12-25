@@ -40,15 +40,19 @@ WEIGHTS = {
     # estimated 25.7m/shard still timed shard 0 out twice on PR #18 (weights
     # understated post-validation sim cost), so CI now runs 6 fast shards.
     "test_persist_apptest.py": 380,
-    "test_persist_apptest_b.py": 380,
+    "test_persist_apptest_b.py": 520,   # shard 2 cancelled at 30m 2026-12-25; was 380
     "test_persist_apptest_c.py": 380,
-    "test_persist_tiles.py": 180,         # view/tile tests; income-tile AppTest split out below
+    "test_persist_tiles.py": 300,       # same shard-2 timeout; was 180         # view/tile tests; income-tile AppTest split out below
     "test_persist_income_tile.py": 420,   # one full-app restore+autorun run (309s on a slow VM)
     "test_education_ux.py": 60,           # dashboard/lesson AppTests (no simulation)
     "test_education_integration.py": 60,  # Learn-mode AppTests (no simulation)
+    "test_education_sandbox_panel.py": 60,  # dashboard/panel AppTests (no simulation)
+    "test_education_profile_context.py": 20,
+    "test_education_content2.py": 20,
+    "test_deferred_scan.py": 60,
     "test_mc_jobs.py": 220,  # est. after tiny-plan hand-off tests (was 320); re-measure
     "test_results_tiles_wording.py": 210,  # two sweep tests measured ~97s + ~92s
-    "test_fi_number.py": 110,
+    "test_fi_number.py": 170,           # was 110
     "test_assumption_presets_ui.py": 60,  # planner AppTest is integration now
     "test_autorun_once.py": 30,           # stopped-run AppTest is integration now
     "test_mode_switch_sidebar.py": 220,  # planner-radios test measured 212s
@@ -64,7 +68,7 @@ WEIGHTS = {
     "test_privacy.py": 150,
     "test_widget_default_race.py": 150,
     "test_stable_slots.py": 120,
-    "test_page_script.py": 60,
+    "test_page_script.py": 180,         # cold planner AppTest; was 60
     "test_profile_selectbox_echo.py": 60,
     "test_investments_section.py": 150,   # planner sidebar test measured 200.6s total in CI (slow runner)
     "test_consistent_numbers.py": 80,

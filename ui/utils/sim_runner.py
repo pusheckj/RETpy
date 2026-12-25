@@ -624,6 +624,10 @@ _SMALL_CACHES: List[Dict[str, Any]] = [_NW_CACHE, _SWR_CACHE, _PLACE_CACHE]
 # retirement age (see plan_full_analysis).
 _SCAN_CACHE: Dict[str, Any] = {}
 _SMALL_CACHES.append(_SCAN_CACHE)
+# Primary-only results (scan deferred to a background extra): keyed like the
+# full analysis, but never served as a complete result.
+_PRIMARY_CACHE: Dict[str, Any] = {}
+_SMALL_CACHES.append(_PRIMARY_CACHE)
 _SMALL_CACHE_MAX = 24
 
 
@@ -2312,6 +2316,59 @@ def _assemble_primary_from_chunks(retirement_age: int, chunks: List[dict]) -> di
     }
 
 
+def _full_setup(user_overrides, n_simulations, target_retirement_age, scan_age_range):
+    """Shared keys/calls for the full analysis and its deferred halves, so the
+    primary-only and scan-only plans hit exactly the caches the combined plan
+    would (a deferred scan is the same scan, just later)."""
+    from utils.hosting import is_hosted
+    if is_hosted():
+        scan_sims_cap, scan_min_n = 100, 25
+    else:
+        scan_sims_cap, scan_min_n = 200, 50
+    key = (_hashable(user_overrides), n_simulations, target_retirement_age,
+           tuple(scan_age_range), scan_sims_cap, scan_min_n)
+    scan_overrides = {k: v for k, v in user_overrides.items() if k != "TARGET_RETIREMENT_AGE"}
+    scan_key = (_hashable(scan_overrides), n_simulations, tuple(scan_age_range),
+                scan_sims_cap, scan_min_n)
+    original = _apply_overrides(build_config_overrides(user_overrides))
+    try:
+        your_age = int(getattr(cfg, "YOUR_AGE", 25))
+        target = max(target_retirement_age, your_age)
+        scan_sims = max(scan_sims_cap, n_simulations // 4) if not is_hosted() \
+            else min(scan_sims_cap, max(scan_min_n, n_simulations // 4))
+        start = max(scan_age_range[0], your_age)
+        stop = max(scan_age_range[1], your_age + 5)
+        scan_ages = list(range(start, stop, scan_age_range[2]))
+        target_success = float(getattr(cfg, "TARGET_SUCCESS_RATE", 0.80))
+        detail_cap = min(300, max(50, n_simulations // 3))
+        primary_calls = _batch_calls(target, n_simulations, detail_cap, balances=True)
+        scan_calls = [["scan", -1, [age, scan_sims, mc_jobs.PATH_SEED, target_success,
+                                    scan_min_n, scan_min_n]] for age in scan_ages]
+        base = mc_jobs.snapshot()
+        snap = _snapshot_config()
+        snap["NUM_SIMULATIONS"] = int(n_simulations)
+    finally:
+        _restore_overrides(original)
+    return {"key": key, "scan_key": scan_key, "target": target,
+            "target_success": target_success, "primary_calls": primary_calls,
+            "scan_calls": scan_calls, "base": base, "snap": snap}
+
+
+def _scan_finish(setup, scans, primary_success_rate):
+    success_by_age = {int(r["age"]): (r["successes"] / r["n"]) if r["n"] else 0.0
+                      for r in scans}
+    if setup["target"] in success_by_age and primary_success_rate is not None:
+        success_by_age[setup["target"]] = float(primary_success_rate)
+    earliest = next((age for age in sorted(success_by_age)
+                     if success_by_age[age] >= setup["target_success"]), None)
+    scan_errors, scan_first_error = _error_totals(scans)
+    return {"earliest_retirement_age": earliest,
+            "success_rate_by_age": success_by_age,
+            "scan_sim_errors": scan_errors,
+            "scan_sim_first_error": scan_first_error,
+            "scan_pending": False}
+
+
 def plan_full_analysis(
     user_overrides: dict,
     n_simulations: int = 1000,
@@ -2324,84 +2381,25 @@ def plan_full_analysis(
     "scan" per retirement age for the success-by-age curve. Each scan stops early
     once its age is plainly far from the target (mc_jobs.scan_age), so the
     earliest age keeps full precision at a fraction of the cost."""
-    # The success-by-age scan is most of a run's cost: 51 ages at a 50-sim
-    # floor is 2,550+ sims before the primary batch's 500 -- on a hosted
-    # 2-worker container that alone is minutes, and the page looks stuck.
-    # Hosted, plainly-hopeless/safe ages stop at 25 sims (the 99% Wilson
-    # interval still has to clear the target by the margin, so only ages
-    # far from the crossing stop there; ages near it run to the cap) and
-    # the cap is 100. Local runs keep full precision.
-    from utils.hosting import is_hosted
-    if is_hosted():
-        scan_sims_cap, scan_min_n = 100, 25
-    else:
-        scan_sims_cap, scan_min_n = 200, 50
-    key = (_hashable(user_overrides), n_simulations, target_retirement_age,
-           tuple(scan_age_range), scan_sims_cap, scan_min_n)
+    setup = _full_setup(user_overrides, n_simulations, target_retirement_age, scan_age_range)
+    key, scan_key = setup["key"], setup["scan_key"]
     hit = _CACHE.lookup(key)
     if hit is not None:
         return Plan("full", key, user_overrides, result=hit)
-    # The scans do not depend on the target age, so they are cached on their own
-    # key: moving only the target reruns just the primary batch.
-    scan_overrides = {k: v for k, v in user_overrides.items() if k != "TARGET_RETIREMENT_AGE"}
-    scan_key = (_hashable(scan_overrides), n_simulations, tuple(scan_age_range),
-                scan_sims_cap, scan_min_n)
     cached_scans = _small_cache_lookup(_SCAN_CACHE, "scan", scan_key)
-    original = _apply_overrides(build_config_overrides(user_overrides))
-    try:
-        your_age = int(getattr(cfg, "YOUR_AGE", 25))
-        if target_retirement_age < your_age:
-            target_retirement_age = your_age  # silently clamp; UI slider should prevent this
-        scan_sims = max(scan_sims_cap, n_simulations // 4) if not is_hosted() \
-            else min(scan_sims_cap, max(scan_min_n, n_simulations // 4))
-        start = max(scan_age_range[0], your_age)
-        stop = max(scan_age_range[1], your_age + 5)
-        scan_ages = list(range(start, stop, scan_age_range[2]))
-        target_success = float(getattr(cfg, "TARGET_SUCCESS_RATE", 0.80))
-        detail_cap = min(300, max(50, n_simulations // 3))
-        calls = _batch_calls(target_retirement_age, n_simulations, detail_cap,
-                             balances=True)
-        n_primary = len(calls)
-        # One seed for every age: the ages replay the same market paths (mc_jobs.scan_age).
-        if cached_scans is None:
-            calls += [["scan", -1, [age, scan_sims, mc_jobs.PATH_SEED, target_success,
-                                    scan_min_n, scan_min_n]]
-                      for age in scan_ages]
-        job = {"base": mc_jobs.snapshot(), "patches": [], "calls": calls}
-        # Record the count ACTUALLY run (the UI's n_simulations), not cfg's
-        # NUM_SIMULATIONS default -- otherwise "out of N simulations" in the UI
-        # would show the config default (10,000) regardless of the real run.
-        snap = _snapshot_config()
-        snap["NUM_SIMULATIONS"] = int(n_simulations)
-    finally:
-        _restore_overrides(original)
-
+    calls = list(setup["primary_calls"])
+    n_primary = len(calls)
+    if cached_scans is None:
+        calls += setup["scan_calls"]
+    job = {"base": setup["base"], "patches": [], "calls": calls}
     fresh_scans: List[Any] = []
 
     def finish(results: List[Any]) -> Dict[str, Any]:
-        primary = _assemble_primary_from_chunks(target_retirement_age, results[:n_primary])
+        primary = _assemble_primary_from_chunks(setup["target"], results[:n_primary])
         scans = cached_scans if cached_scans is not None else results[n_primary:]
         fresh_scans[:] = [] if cached_scans is not None else scans
-        success_by_age = {int(r["age"]): (r["successes"] / r["n"]) if r["n"] else 0.0
-                          for r in scans}
-        # At the target age the main run is the better estimate (more runs), and
-        # the page shows it as THE success rate: use it on the curve too, so the
-        # earliest age can never contradict it (e.g. "earliest age 40" next to
-        # "78% at 40" when the target is 80%).
-        if target_retirement_age in success_by_age:
-            success_by_age[target_retirement_age] = float(primary["success_rate"])
-        earliest = next((age for age in sorted(success_by_age)
-                         if success_by_age[age] >= target_success), None)
-        scan_errors, scan_first_error = _error_totals(scans)
-        return {
-            "earliest_retirement_age": earliest,
-            "success_rate_by_age": success_by_age,
-            # Engine errors across the scan (each age's rate is over the paths that ran).
-            "scan_sim_errors": scan_errors,
-            "scan_sim_first_error": scan_first_error,
-            "primary_result": primary,
-            "config_snapshot": snap,
-        }
+        return {**_scan_finish(setup, scans, primary["success_rate"]),
+                "primary_result": primary, "config_snapshot": setup["snap"]}
 
     def store(result: Dict[str, Any]) -> None:
         _CACHE.store(key, result)
@@ -2410,6 +2408,64 @@ def plan_full_analysis(
 
     return Plan("full", key, user_overrides, job, finish, local=tuple(range(n_primary)),
                 store=store)
+
+
+def plan_primary_analysis(user_overrides: dict, n_simulations: int = 1000,
+                          target_retirement_age: int = 55,
+                          scan_age_range: tuple = (25, 76, 1)) -> "Plan":
+    """Primary result only; the success-by-age scan is deferred to
+    ``plan_age_scan`` as a background extra, so the page renders after the
+    target-age run instead of waiting for ~51 scan ages. The result carries
+    ``scan_pending=True`` and empty by-age fields. Cached separately from the
+    full analysis: a scanless result is never served as complete."""
+    setup = _full_setup(user_overrides, n_simulations, target_retirement_age, scan_age_range)
+    key = setup["key"]
+    hit = _CACHE.lookup(key)
+    if hit is not None:
+        return Plan("full", key, user_overrides, result=hit)
+    cached = _small_cache_lookup(_PRIMARY_CACHE, "primary", key)
+    if cached is not None:
+        return Plan("primary", key, user_overrides, result=cached)
+    calls = list(setup["primary_calls"])
+    job = {"base": setup["base"], "patches": [], "calls": calls}
+
+    def finish(results: List[Any]) -> Dict[str, Any]:
+        primary = _assemble_primary_from_chunks(setup["target"], results)
+        return {"earliest_retirement_age": None, "success_rate_by_age": {},
+                "scan_sim_errors": 0, "scan_sim_first_error": None,
+                "scan_pending": True,
+                "primary_result": primary, "config_snapshot": setup["snap"]}
+
+    return Plan("primary", key, user_overrides, job, finish,
+                local=tuple(range(len(calls))),
+                store=_small_cache_writer(_PRIMARY_CACHE, "primary", key))
+
+
+def plan_age_scan(user_overrides: dict, n_simulations: int = 1000,
+                  target_retirement_age: int = 55, primary_success_rate=None,
+                  scan_age_range: tuple = (25, 76, 1)) -> "Plan":
+    """The deferred success-by-age scan. Same calls/cache key as the combined
+    plan's scan half; finish returns just the by-age fields to merge into the
+    primary result. ``primary_success_rate`` pins the target age on the curve
+    to the main run's rate, as the combined plan does."""
+    setup = _full_setup(user_overrides, n_simulations, target_retirement_age, scan_age_range)
+    scan_key = setup["scan_key"]
+    cached_scans = _small_cache_lookup(_SCAN_CACHE, "scan", scan_key)
+    if cached_scans is not None:
+        return Plan("agescan", scan_key, user_overrides,
+                    result=_scan_finish(setup, cached_scans, primary_success_rate))
+    job = {"base": setup["base"], "patches": [], "calls": list(setup["scan_calls"])}
+    fresh: List[Any] = []
+
+    def finish(results: List[Any]) -> Dict[str, Any]:
+        fresh[:] = results
+        return _scan_finish(setup, results, primary_success_rate)
+
+    def store(_result: Dict[str, Any]) -> None:
+        if fresh:
+            _small_cache_writer(_SCAN_CACHE, "scan", scan_key)(list(fresh))
+
+    return Plan("agescan", scan_key, user_overrides, job, finish, store=store)
 
 
 def _run_primary_at_age(retirement_age: int, n_simulations: int) -> dict:

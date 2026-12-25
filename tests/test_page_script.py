@@ -137,6 +137,13 @@ def planner():
     from streamlit.testing.v1 import AppTest
     mp = pytest.MonkeyPatch()
     mp.setenv("RETIREMENT_SIM_HOSTED", "1")
+    # Deferred age scan would drain inline (bg pool off); page-script tests
+    # do not assert the curve. Stub as already done (see test_deferred_scan).
+    import sys
+    sys.path.insert(0, os.path.join(_ROOT, "ui"))
+    from utils import sim_runner as _sr
+    mp.setattr(_sr, "plan_age_scan",
+               lambda *a, **k: _sr.Plan("agescan", (), {}, result={}))
     try:
         # 600 s, like the persist restore runs: skipping guided setup pays the
         # full cold autorun (500 hosted sims, bg extras synchronous in tests),

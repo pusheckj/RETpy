@@ -422,7 +422,8 @@ def _skip_extras(mp):
     from utils import goal_levers
     from utils import sim_runner as sr
     empty = lambda *a, **k: sr.Plan("extra", (), {}, result={})  # noqa: E731
-    for name in ("plan_networth_analysis", "plan_swr_analysis", "plan_mortgage_paydown"):
+    for name in ("plan_networth_analysis", "plan_swr_analysis", "plan_mortgage_paydown",
+                 "plan_age_scan"):
         mp.setattr(sr, name, empty)
     mp.setattr(goal_levers, "plan_goal_levers", empty)
     mp.setattr(sr, "active_lifecycle_toggles", lambda overrides: [])

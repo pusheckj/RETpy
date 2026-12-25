@@ -285,7 +285,7 @@ def _begin_run(overrides: dict, n_sims: int, target_age: int, progress_callback=
     st.session_state["_extras_gen"] = st.session_state.get("_extras_gen", 0) + 1
     st.session_state.pop("_main_pending", None)
     overrides = dict(overrides)
-    plan = sr.plan_full_analysis(overrides, int(n_sims), int(target_age))
+    plan = sr.plan_primary_analysis(overrides, int(n_sims), int(target_age))
     done = functools.partial(_finish_main, overrides, int(n_sims), int(target_age))
     if plan.result is not None:
         done(plan.result)
@@ -340,6 +340,18 @@ def _queue_extras(overrides: dict, n_sims: int, target_age: int, main_result: di
         st.session_state.whatif_results = sr.whatif_from(overrides, main_result, baseline)
 
     plans = []
+    # The success-by-age scan first: the page already shows the primary
+    # result; this fills in earliest age + the by-age curve when it lands.
+    if main_result.get("scan_pending"):
+        def merge_scan(res):
+            cur = st.session_state.get("results")
+            if isinstance(cur, dict) and st.session_state.get("last_run_inputs_hash") == stamp:
+                st.session_state.results = {**cur, **res}
+        primary = main_result.get("primary_result") or {}
+        plans.append(("agescan",
+                      sr.plan_age_scan(overrides, n_sims, target_age,
+                                       primary_success_rate=primary.get("success_rate")),
+                      merge_scan))
     # Ways to reach your goal (the card under the hero number) first: it sits at
     # the top of the page. Stamped so the card shows only levers for this run.
     try:
@@ -1014,15 +1026,27 @@ def main() -> None:
     if mode == "education":
         # Retirement Education Mode: lessons only, no simulation. Exercises
         # are hypothetical and never touch the saved plan; progress rides
-        # the persisted le_ extras (education/progress.py).
-        _mode_switch("education")
+        # the persisted le_ extras (education/progress.py). Cancel any
+        # pending planner work so no run/overlay follows the visitor here.
         try:
-            from education.dashboard import render_dashboard
-            render_dashboard()
+            from utils import browser_compute as _bc
+            from utils import sim_runner as _sr
+            _bc.cancel(st)
+            _sr.cancel_entries(st.session_state.pop("_extras_bg", None))
         except Exception:
-            import logging
-            logging.getLogger("retirement_ui").exception("Education Mode failed")
-            st.error("Lessons couldn't be displayed.")
+            pass
+        st.session_state.pop("_extras_pending", None)
+        st.session_state.pop("_main_pending", None)
+        st.session_state["_extras_gen"] = st.session_state.get("_extras_gen", 0) + 1
+        with st.container(key="mc-education-root"):
+            _mode_switch("education")
+            try:
+                from education.dashboard import render_dashboard
+                render_dashboard()
+            except Exception:
+                import logging
+                logging.getLogger("retirement_ui").exception("Education Mode failed")
+                st.error("Lessons couldn't be displayed.")
         _save_to_device()
         return
 

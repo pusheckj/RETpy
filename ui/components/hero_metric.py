@@ -34,7 +34,13 @@ def render(st, results: dict) -> None:
         green, green_cls = "#d97706", "mc-warn"
     else:
         green, green_cls = "#dc2626", "mc-bad"
-    if earliest is None:
+    if earliest is None and results.get("scan_pending"):
+        big_num = "…"
+        big_color, big_cls = "#64748b", ""
+        subtitle = (f"Checking every retirement age against your {pct(target_success_rate)} "
+                    f"success target. At your target age of {target_age}, the chance of "
+                    f"success is {pct(success_rate)}.")
+    elif earliest is None:
         big_num = "Not achieved"
         big_color, big_cls = "#64748b", ""  # muted; dark theme lightens it
         subtitle = "None of the retirement ages checked reach your success target. Try saving more, spending less, or changing the return scenario."

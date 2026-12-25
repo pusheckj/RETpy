@@ -25,25 +25,27 @@ ACCESSIBILITY_CSS = """
 """
 
 
+def _content_parts(attr: str) -> list[dict]:
+    """Concatenate ``attr`` from both curriculum files (Modules 1-5 + 6-10)."""
+    out: list[dict] = []
+    for stem in ("content_mvp", "content_mvp2"):
+        for path in (f"education.{stem}", stem):
+            try:
+                module = __import__(path, fromlist=[attr])
+            except Exception:
+                continue
+            out.extend(getattr(module, attr, []) or [])
+            break
+    return out
+
+
 def load_modules() -> list[dict]:
-    """Curriculum modules if the content group is present, else []."""
-    for path in ("education.content_mvp", "content_mvp"):
-        try:
-            module = __import__(path, fromlist=["MODULES"])
-            return list(getattr(module, "MODULES", []) or [])
-        except Exception:
-            continue
-    return []
+    """All curriculum modules (1-10) in number order, else []."""
+    return sorted(_content_parts("MODULES"), key=lambda m: m.get("number", 0))
 
 
 def load_glossary() -> list[dict]:
-    for path in ("education.content_mvp", "content_mvp"):
-        try:
-            module = __import__(path, fromlist=["GLOSSARY"])
-            return list(getattr(module, "GLOSSARY", []) or [])
-        except Exception:
-            continue
-    return []
+    return _content_parts("GLOSSARY")
 
 
 def empty_progress() -> dict:
@@ -138,10 +140,22 @@ def render_dashboard(modules=None) -> None:
     st.markdown(f"**Your progress:** {progress_sentence(modules, progress)}")
     done, total, frac = overall_progress(modules, progress)
     if total:
-        st.progress(frac, text=f"{done} of {total} lessons complete")
+        # NOT st.progress: the animation layer treats any .stProgress as a
+        # running simulation and overlays "Simulating N futures…" forever.
+        pct = round(frac * 100)
+        st.markdown(
+            f'<div role="progressbar" aria-valuenow="{pct}" aria-valuemin="0" '
+            f'aria-valuemax="100" aria-label="{done} of {total} lessons complete" '
+            f'style="height:0.6rem;border-radius:0.3rem;background:rgba(120,120,120,.25);'
+            f'overflow:hidden"><div style="height:100%;width:{pct}%;'
+            f'background:#0d9488"></div></div>'
+            f'<div>{done} of {total} lessons complete</div>',
+            unsafe_allow_html=True)
 
     if not modules:
         st.info("Lessons are being prepared. Please check back shortly.")
+        _render_sandbox_panel(st, stored)
+        render_disclaimer()
         return
 
     nxt = next_lesson(modules, progress)
@@ -193,6 +207,7 @@ def render_dashboard(modules=None) -> None:
             on_check=_check,
         )
 
+    _render_sandbox_panel(st, stored)
     render_disclaimer()
     glossary = load_glossary()
     if glossary:
@@ -200,6 +215,31 @@ def render_dashboard(modules=None) -> None:
         query = st.text_input("Search a word or phrase", key="education-glossary")
         for entry in search_glossary(glossary, query):
             st.markdown(f"**{entry['term']}** — {entry['definition']}")
+
+
+def _render_sandbox_panel(st, stored) -> None:
+    """Practice area (save/reset/compare), isolated from the saved plan."""
+    from education.progress import save_progress
+    from education.sandbox_panel import render_sandbox_panel
+
+    def _saved(name):
+        stored.remember_scenario(name)
+        save_progress(st.session_state, stored)
+
+    def _deleted(name):
+        stored.forget_scenario(name)
+        save_progress(st.session_state, stored)
+
+    st.subheader("Practice with scenarios")
+    with st.expander("Open the practice area"):
+        profile = None
+        try:
+            from education.profile_context import sandbox_seed
+            profile = sandbox_seed(st.session_state)
+        except Exception:
+            profile = None
+        render_sandbox_panel(profile=profile, on_scenario_saved=_saved,
+                             on_scenario_deleted=_deleted)
 
 
 def render_disclaimer() -> None:
