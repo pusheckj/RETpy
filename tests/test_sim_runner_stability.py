@@ -125,6 +125,37 @@ def test_hung_pool_worker_is_cut_off_at_the_deadline(monkeypatch):
     assert ex.futures and all(f.cancelled() for f in ex.futures)
 
 
+def test_pool_timeout_is_not_retried_as_a_forkserver_failure(monkeypatch):
+    """A pool that runs past the deadline must go straight to the serial
+    fallback. TimeoutError is an OSError subclass, so the forkserver-socket
+    retry used to catch it: every call ran again under spawn, timed out
+    again, and then ran a third time serially."""
+    import concurrent.futures as cf
+
+    class HungExecutor:
+        _max_workers = 2
+
+        def submit(self, fn, *args):
+            return cf.Future()                                # never completes
+
+        def shutdown(self, **kw):
+            pass
+
+    monkeypatch.setattr(mc_jobs, "run_call", lambda call, patches: call[2][0])
+    monkeypatch.setattr(sr, "_POOL_TIMEOUT_S", 1)
+    monkeypatch.setattr(sr, "_sync_executor", lambda: HungExecutor())
+    monkeypatch.setattr(sr, "_sync_methods", ["forkserver", "spawn"])
+    monkeypatch.setattr(sr, "_available_cpus", lambda: 4)
+    monkeypatch.setattr(sr, "_max_workers", lambda: 2)
+    job = {"base": {}, "calls": [["x", 0, [i]] for i in range(4)], "patches": []}
+    t0 = time.time()
+    out = sr._run_calls(job, [0, 1, 2, 3])                    # the real-pool path
+    elapsed = time.time() - t0
+    assert out == [0, 1, 2, 3]
+    assert 1 <= elapsed < 10                                  # one deadline, not two
+    assert sr._sync_methods == ["forkserver", "spawn"]        # forkserver not blamed
+
+
 @pytest.mark.integration
 def test_worker_pool_results_match_the_serial_results(monkeypatch):
     """The real forkserver/spawn pool (config snapshot per chunk, nothing

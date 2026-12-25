@@ -234,9 +234,27 @@ def _draw_lazy_tile(at, flag, found):
     return []
 
 
+def _skip_extras(mp):
+    """Stub the follow-up analyses (goal levers, what-if, FI, SWR, mortgage) as
+    already done with no result. With the background pool off, AppTest drains
+    them inline inside the one at.run() -- measured 2026-12-24 on this
+    household: main analysis 136s, FI sweep alone 177s, so the run blows the
+    300s AppTest timeout before the tile ever draws. The main analysis (which
+    feeds the income tile) still runs for real; the extras have their own
+    tests (test_bg_extras, test_fi_number, ...)."""
+    from utils import goal_levers
+    from utils import sim_runner as sr
+    empty = lambda *a, **k: sr.Plan("extra", (), {}, result={})  # noqa: E731
+    for name in ("plan_networth_analysis", "plan_swr_analysis", "plan_mortgage_paydown"):
+        mp.setattr(sr, name, empty)
+    mp.setattr(goal_levers, "plan_goal_levers", empty)
+    mp.setattr(sr, "active_lifecycle_toggles", lambda overrides: [])
+
+
 def test_the_income_tile_radio_shows_future_dollars_after_a_restore(monkeypatch):
     """The real app: the restore run does not draw the income tile; the radio draws on a later
     run, and the browser must be told its restored value."""
+    _skip_extras(monkeypatch)
     tab = _ready_planner_tab(view={"income_over_time_main_dollars_mode": "Future $"})
     at = _at(monkeypatch, _ready_store(tab=tab))
     at.run()

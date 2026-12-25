@@ -123,6 +123,12 @@ def _at(monkeypatch, store, profile_env=None, hosted=True):
     return at
 
 
+def _owner_file(tmp_path, age=47):
+    profile = tmp_path / "owner.json"
+    profile.write_text(serialize_overrides(dict(load_sample_household(), TARGET_RETIREMENT_AGE=age)))
+    return profile
+
+
 def test_tab_copy_in_simple_mode_beats_the_forced_full_mode_for_the_owner(monkeypatch, tmp_path, picker):
     profile = _owner_file(tmp_path)
     picker(monkeypatch, profile)

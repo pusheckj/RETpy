@@ -1965,7 +1965,12 @@ def _run_calls(job: Dict[str, Any], indices: List[int], progress_callback=None,
             for fut in list(locals().get("futs", {})):
                 fut.cancel()
             if executor is None and ex is not None:
-                if isinstance(e, OSError) and len(_sync_methods) > 1 and not _retried:
+                # TimeoutError is an OSError subclass, but a pool that merely
+                # ran past _POOL_TIMEOUT_S is not a forkserver socket failure:
+                # retrying it as spawn re-runs every call, then the serial
+                # fallback runs them a third time.
+                if (isinstance(e, OSError) and not isinstance(e, TimeoutError)
+                        and len(_sync_methods) > 1 and not _retried):
                     # No local socket for forkserver (some sandboxes): spawn.
                     logger.warning("worker pool: %s unavailable (%s); trying %s",
                                    _sync_methods[0], e, _sync_methods[1])

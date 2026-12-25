@@ -411,6 +411,23 @@ def _planner_can_rerun(mp):
     mp.setattr(et.ButtonGroup, "indices", property(indices))
 
 
+def _skip_extras(mp):
+    """Stub the follow-up analyses (goal levers, what-if, FI, SWR, mortgage) as
+    already done with no result. With the background pool off, AppTest drains
+    them inline inside the one run -- the FI sweep alone measured 177s
+    (2026-12-24), so the gs_skip run blows the 300s AppTest timeout. The main
+    analysis still runs for real, so the page the leak scan sees carries real
+    amounts; the extras' own sections render their not-computed state, which
+    is also what a visitor sees while they compute in the background."""
+    from utils import goal_levers
+    from utils import sim_runner as sr
+    empty = lambda *a, **k: sr.Plan("extra", (), {}, result={})  # noqa: E731
+    for name in ("plan_networth_analysis", "plan_swr_analysis", "plan_mortgage_paydown"):
+        mp.setattr(sr, name, empty)
+    mp.setattr(goal_levers, "plan_goal_levers", empty)
+    mp.setattr(sr, "active_lifecycle_toggles", lambda overrides: [])
+
+
 @pytest.fixture(scope="module")
 def planner():
     """The hosted planner with every lazy section loaded."""
@@ -418,10 +435,11 @@ def planner():
     mp = pytest.MonkeyPatch()
     mp.setenv("RETIREMENT_SIM_HOSTED", "1")
     _planner_can_rerun(mp)
+    _skip_extras(mp)
     try:
-        # 300s like the other full-planner fixtures: a run here also drains the
-        # queued follow-up sweeps inline, and 180s was measured exceeded in CI
-        # (main and the fast shard, 2026-12-21) on slower runners.
+        # 300s like the other full-planner fixtures: the main analysis alone
+        # is minutes on a slow runner (180s was measured exceeded in CI,
+        # 2026-12-21); the follow-up sweeps are stubbed out above.
         at = AppTest.from_file(APP_PATH, default_timeout=300).run()
         at.button(key="device_skip").click().run()
         next(b for b in at.button if b.label == "Open the retirement planner").click().run()

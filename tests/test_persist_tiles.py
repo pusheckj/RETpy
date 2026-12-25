@@ -301,7 +301,10 @@ def test_the_life_expectancy_tile_inputs_show_the_restored_values(monkeypatch):
     cond = next(iter(CONDITIONS))
     tab["extra"]["le_conditions"] = [cond]
     at = _at(monkeypatch, _ready_store(tab=tab))
-    at.run()
+    # 600 s for the restore run, like test_persist_apptest.py: it pays the
+    # full cold autorun at 500 hosted sims and measured past the 300 s
+    # AppTest limit on slow runners; later tile runs are cache-warm.
+    at.run(timeout=600)
     assert not at.exception
     _draw_lazy_tile(at, "_lz_lifespan", lambda a: [w for w in a.selectbox if w.key == "le_sex"])
     sex = [w for w in at.selectbox if w.key == "le_sex"]
