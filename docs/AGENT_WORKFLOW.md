@@ -45,13 +45,16 @@ sensible defaults and record them in the issue.
 3. Implement inside the claimed files. Need a file outside the claim?
    Comment on the issue first; if another task claims it, coordinate or
    sequence — don't just edit and hope.
-4. Tests: targeted tests for the change, regression test for every bug,
-   independent expected values for financial math. UI work verified at
-   phone/tablet/desktop widths.
+4. Tests: narrowest tier first (`make check`, then `make affected` or a
+   feature tier — see `docs/TEST_SELECTION.md`), regression test for
+   every bug, independent expected values for financial math. UI work
+   verified at phone/tablet/desktop widths.
 5. Push, open PR with the handoff format from `AGENTS.md`, link the issue.
-6. CI: 6 fast shards + slow/integration, roughly an hour per cycle.
-   While checks run, prepare the next task locally — don't idle, and
-   don't stack pushes onto a PR whose checks you haven't read.
+6. CI: PRs run quick + affected tests only (full suite on core/shared
+   changes); full regression runs on `main`, nightly, manual dispatch,
+   and `full-regression`-labelled PRs (`docs/CI_WORKFLOW.md`). While
+   checks run, prepare the next task locally — don't idle, and don't
+   stack pushes onto a PR whose checks you haven't read.
 7. Owner reviews/merges. Agents merge only on explicit owner instruction
    for that specific PR. Merging deploys to the hosted app.
 

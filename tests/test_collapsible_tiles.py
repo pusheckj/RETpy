@@ -41,6 +41,8 @@ def planner():
     """The hosted planner after its first (automatic) run."""
     from streamlit.testing.v1 import AppTest
     mp = pytest.MonkeyPatch()
+    from tests.conftest import cap_app_simulations
+    cap_app_simulations(mp)  # tiles/layout only; numbers not asserted
     mp.setenv("RETIREMENT_SIM_HOSTED", "1")
     try:
         at = AppTest.from_file(APP_PATH, default_timeout=300).run()  # measured >120s in CI

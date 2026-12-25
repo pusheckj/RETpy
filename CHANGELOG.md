@@ -4,6 +4,14 @@ All notable changes to this project will be documented in this file. Format: [Ke
 
 ## [Unreleased]
 
+### Added (developer test commands)
+- `make check` (<30s compile+lint+smoke), `make affected`, and feature tiers `test-education|ui|engine|tax|integration|full` via cross-platform `tools/dev.py`; selection guide in `docs/TEST_SELECTION.md`, agent rules in `AGENTS.md`.
+- Tests: `tests/test_dev_commands.py`.
+
+### Changed (CI tiers: quick / standard / full, nightly regression)
+- CI now runs in three tiers (see `docs/CI_WORKFLOW.md`): a dependency-free quick job (compile + ruff on changed Python files) on every run; standard PR validation running only the diff-mapped tests in 1-6 shards sized by a plan job (docs-only PRs run no test jobs); and full regression on pushes to main, nightly, manual dispatch, and PRs labelled `full-regression`. No tests were removed; core/shared or unmappable PR changes still fall back to the full suite.
+- Tests: `tests/test_ci_affected_tests.py` plan cases.
+
 ### Changed (CI: affected tests on PRs, full suite on main)
 - Pull requests now run only the tests mapped from the diff (`tools/ci_affected_tests.py`: import graph, filename topics, UI smoke set), sharded as before; docs-only PRs run no tests. Core/shared code (engine, config, app entry, persistence, dependencies, CI itself), unrecognised paths, and unreadable diffs fall back to the full suite, and every push to main still runs everything, so a mapping gap is caught at merge. Duplicate push+PR runs were also removed: PR branches run once via `pull_request`, pushes run only on `main`.
 - Tests: `tests/test_ci_affected_tests.py`.

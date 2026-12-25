@@ -114,6 +114,8 @@ def test_planner_sidebar_shows_the_sections_in_order(monkeypatch):
         values = [self.value] if isinstance(self.value, str) else self.value
         return [self.options.index(self.format_func(v)) for v in values]
     monkeypatch.setattr(et.ButtonGroup, "indices", property(indices))
+    from tests.conftest import cap_app_simulations
+    cap_app_simulations(monkeypatch)  # section order only; numbers not asserted
     monkeypatch.setenv("RETIREMENT_SIM_HOSTED", "1")
     # 300 s, like the peer full-planner fixtures: with a cold result cache
     # the first draw runs the whole simulation (89 s on main already, so

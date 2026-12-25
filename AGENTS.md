@@ -1,7 +1,9 @@
 # AGENTS.md — RETpy agent coordination
 
 Read this before starting any task in this repo. It is the shared contract for
-human and AI agents working in parallel. Longer detail: `docs/AGENT_WORKFLOW.md`.
+human and AI agents working in parallel. Longer detail:
+`docs/AGENT_WORKFLOW.md` (coordination), `docs/TEST_SELECTION.md` (which tests
+to run), `docs/CI_WORKFLOW.md` (CI tiers).
 
 ## What this repo is
 
@@ -21,9 +23,11 @@ Hosted on Streamlit Community Cloud from `main`; merging to `main` deploys.
 | `ui/utils/` | Persistence, sim runner, privacy (hide-amounts), helpers |
 | `ui/styles/` | Theme CSS (single source; responsive + accessibility rules live here) |
 | `tests/` | Pytest suite; `conftest.py` isolates tests from real user profiles |
+| `Makefile`, `tools/dev.py` | Developer commands: `make check`, `make affected`, feature tiers, `make test-full` |
+| `tools/ci_affected_tests.py` | Maps a PR diff to the tests it must run (fails safe to full) |
 | `tools/ci_test_shard.py` | Fast-tier shard assignment + per-file weights |
-| `docs/` | Architecture, methodology, tax model, education mode, agent workflow |
-| `.github/workflows/ci.yml` | CI: 6 fast shards + slow/integration (see Testing) |
+| `docs/` | Architecture, methodology, tax model, education mode, agent workflow, test selection, CI workflow |
+| `.github/workflows/ci.yml` | CI tiers: quick + affected on PRs, full on main/nightly/manual (see Testing) |
 
 Key docs before changing behavior: `docs/ARCHITECTURE.md`,
 `docs/METHODOLOGY.md`, `docs/TAX_MODEL.md`, `docs/EDUCATION_MODE.md`.
@@ -61,8 +65,10 @@ Key docs before changing behavior: `docs/ARCHITECTURE.md`,
 2. **Branch from current `main`** in your own clone/worktree. Never share a
    working tree between agents.
 3. **Combine deliberately:** several small groups that can land together go
-   in one PR (each CI cycle is ~1 hour); keep a per-group file list in the
-   PR description so a group can be split back out if checks fail.
+   in one PR (one review, one CI cycle, one merge); keep a per-group file
+   list in the PR description so a group can be split back out if checks
+   fail. Don't combine unrelated work just to save a cycle — affected-test
+   CI makes small PRs cheap.
 4. **Rebase/refresh** if `main` moves under you; recompute your diff
    against the new base before pushing. A snapshot whose parent is an old
    base can pass checks and still conflict.
@@ -73,23 +79,45 @@ Key docs before changing behavior: `docs/ARCHITECTURE.md`,
 
 ## Testing
 
+Pick the narrowest tier that covers your change; go broader for shared
+infrastructure or financial logic. Full guide: `docs/TEST_SELECTION.md`;
+CI tiers: `docs/CI_WORKFLOW.md`. Windows without Make:
+`python tools/dev.py <target>`.
+
+| Tier | Command | When |
+|---|---|---|
+| Quick | `make check` | After every edit (<30s: compile, ruff, smoke tests) |
+| Affected | `make affected` | Before opening a PR (same selector CI runs) |
+| Feature | `make test-education` / `test-ui` / `test-engine` / `test-tax` | Changes in that area (tax benchmarks must stay exact) |
+| Integration | `make test-integration` | Monte Carlo engine, process-pool, full-app flows |
+| Full | `make test-full` | Major refactor, core/shared changes, integration lead asks |
+
 - Setup (locked set, same as CI): `pip install -r ui/requirements.txt
-  pytest==8.3.4 pytest-timeout==2.3.1`, Python 3.12.
-- Fast tier: `pytest tests/ -m "not slow and not integration and not e2e"`.
-  CI splits it into 6 shards via `tools/ci_test_shard.py`, 30-min cap each,
-  plus a slow+integration job (45-min cap).
-- Run targeted tests for your change, plus any shard your files land in if
-  feasible. Heavy AppTests may not finish on a small VM — say so plainly;
-  CI is the arbiter, don't claim a full local pass you didn't run.
+  pytest==8.3.4 pytest-timeout==2.3.1 ruff==0.6.9`, Python 3.12.
+- CI mirrors the tiers: PRs run quick + affected tests (docs-only PRs run
+  no test jobs); core/shared, unrecognised, or unmappable diffs fail safe
+  to the full suite. Full regression (6 fast shards + slow/integration)
+  runs on every `main` push, nightly, manual dispatch, and PRs labelled
+  `full-regression` — a test leaving routine PR CI is never untested.
+- Agents do not trigger full regression after every small edit; the
+  integration lead coordinates broader runs. Report which tests ran,
+  which did not, and why. Never claim full regression passed unless it
+  actually ran. Heavy AppTests may not finish on a small VM — say so
+  plainly; CI is the arbiter, don't claim a local pass you didn't run.
 - New behavior needs a regression test. Split/moved test files must pass
   **standalone in a fresh process**, not only inside their shard (order
-  dependence has bitten before).
+  dependence has bitten before). When a group renames/splits a function,
+  search tests for mocks of the old name.
+- Never mock financial calculations in tests that validate them, weaken
+  assertions, or skip tests silently to save time. UI tests should inject
+  deterministic results instead of running full simulations; dedicated
+  tests keep validating real simulation output.
 - Shard weights go stale when code slows down. Leave wide margin under
-  the 30-min cap; if you add heavy tests, weight them in
+  the 30-min shard cap; if you add heavy tests, weight them in
   `tools/ci_test_shard.py` and keep `tests/test_ci_reliability.py` green.
-- A cancelled/timed-out check with a passing duplicate on the same head is
-  a slow runner until proven otherwise — check duplicates before
-  "fixing" code.
+- A cancelled/timed-out check is not automatically a code failure —
+  reproduce the shard locally with the exact CI command before "fixing"
+  code or weights.
 - UI changes: verify at phone (~390px), tablet (~820px), and desktop
   (~1440px) widths; no overlap/clipping/horizontal overflow. Accessibility:
   WCAG AA contrast, visible keyboard focus, ≥44px touch targets,

@@ -5,6 +5,7 @@ unrecognised changes select the full suite, and ordinary source changes
 select a strict subset that includes the obviously-related tests.
 """
 import importlib.util
+import json
 import os
 
 _ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -115,3 +116,24 @@ def test_cli_full_shards_partition_and_slow_tier(capsys):
 
     assert module.main(["README.md"]) == 0
     assert capsys.readouterr().out == ""
+
+
+def test_cli_plan_shapes_the_workflow(capsys):
+    module = _selector_module()
+
+    # Docs-only: zero shards, no slow tier -- workflow skips test jobs.
+    assert module.main(["--plan", "README.md"]) == 0
+    plan = json.loads(capsys.readouterr().out)
+    assert plan["mode"] == "none" and plan["shard_count"] == 0
+    assert plan["shards"] == [] and plan["slow"] is False
+
+    # Small change: one shard, not six near-empty jobs.
+    assert module.main(["--plan", "ui/components/welcome.py"]) == 0
+    plan = json.loads(capsys.readouterr().out)
+    assert plan["mode"] == "selected" and plan["shard_count"] == 1
+
+    # Full regression: the usual six shards plus the slow tier.
+    assert module.main(["--plan", "--full"]) == 0
+    plan = json.loads(capsys.readouterr().out)
+    assert plan["mode"] == "full" and plan["shard_count"] == 6
+    assert plan["shards"] == [0, 1, 2, 3, 4, 5] and plan["slow"] is True

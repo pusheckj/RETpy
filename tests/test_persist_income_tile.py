@@ -103,6 +103,8 @@ def mounts_as_held(widget):
 
 def _at(monkeypatch, store, profile_env=None, hosted=True):
     from streamlit.testing.v1 import AppTest, element_tree as et
+    from tests.conftest import cap_app_simulations
+    cap_app_simulations(monkeypatch)  # restore state only; numbers not asserted
     def indices(self):      # AppTest cannot rerun a page that holds a segmented control; teach it
         values = [self.value] if isinstance(self.value, str) else self.value
         return [self.options.index(self.format_func(v)) for v in values]

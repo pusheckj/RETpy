@@ -17,6 +17,8 @@ def _is_dark(at) -> bool:
 
 def _app(monkeypatch):
     from streamlit.testing.v1 import AppTest
+    from tests.conftest import cap_app_simulations
+    cap_app_simulations(monkeypatch)  # theme only; numbers not asserted
     monkeypatch.setenv("RETIREMENT_SIM_HOSTED", "1")
     # 300s like the other full-app fixtures: this test chains several full-app
     # runs (welcome, setup, check-up, planner) and measured 71.1s/79.2s total

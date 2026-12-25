@@ -29,6 +29,8 @@ def _planner_can_rerun(monkeypatch):
 
 def _planner(monkeypatch):
     from streamlit.testing.v1 import AppTest
+    from tests.conftest import cap_app_simulations
+    cap_app_simulations(monkeypatch)  # layout only; numbers not asserted
     monkeypatch.setenv("RETIREMENT_SIM_HOSTED", "1")
     # 300s like the peer full-planner fixtures: the cold-cache first draw runs
     # the full simulation and measured 168.8s total in one CI run, past the

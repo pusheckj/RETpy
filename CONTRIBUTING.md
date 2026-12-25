@@ -100,11 +100,14 @@ the approach before you invest time.
   every test.
 - Keep tests fast. If a test needs a full Monte Carlo run, mark it with
   `@pytest.mark.slow`; if it needs a real process pool or a real Streamlit
-  Runtime, mark it `@pytest.mark.integration`. CI runs the suite in tiers,
+  Runtime, mark it `@pytest.mark.integration`. CI runs the suite in tiers
+  (quick / standard affected-tests on PRs / full on main, nightly,
+  manual dispatch, or the `full-regression` label; see
+  `docs/CI_WORKFLOW.md`),
   in parallel (`.github/workflows/ci.yml`):
 
   ```bash
-  # fast tier: everything else, sharded by test file across 4 jobs
+  # fast tier: everything else, sharded by test file across up to 6 jobs
   # (tools/ci_test_shard.py balances by measured duration; update its
   # WEIGHTS when a file's CI duration changes materially)
   pytest tests/ -m "not slow and not integration and not e2e"

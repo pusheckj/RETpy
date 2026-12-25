@@ -37,6 +37,8 @@ PR is caught at merge time rather than never.
 """
 import argparse
 import ast
+import json
+import math
 import glob
 import importlib.util
 import os
@@ -332,6 +334,10 @@ def main(argv=None):
                         help="print only shard I of N (duration-balanced)")
     parser.add_argument("--tier", choices=("fast", "slow"), default="fast",
                         help="slow: only files with slow/integration tests")
+    parser.add_argument("--plan", action="store_true",
+                        help="print a JSON CI plan (mode, shard count, "
+                             "whether the slow tier is needed) instead "
+                             "of test files; used by the workflow plan job")
     parser.add_argument("--explain", action="store_true",
                         help="print mode and reasons to stderr")
     args = parser.parse_args(argv)
@@ -348,6 +354,32 @@ def main(argv=None):
             mode, files, reasons = selector.select(changed)
     else:
         mode, files, reasons = selector.select(args.paths)
+
+    if args.plan:
+        # CI plan: how many fast shards this selection warrants (target
+        # ~7 min of weighted test time per shard, capped at the usual 6;
+        # a one-file change gets one shard instead of six near-empty jobs
+        # each paying checkout + dependency install), and whether any
+        # selected file carries slow/integration tests. Docs-only plans
+        # zero shards, so the workflow skips the test jobs entirely.
+        shard_mod = _shard_module()
+        abs_files = [os.path.join(ROOT, f) for f in files]
+        weight = sum(shard_mod.file_weight(f) for f in abs_files)
+        shards = 0 if not files else min(6, max(1, math.ceil(weight / 420)))
+        print(json.dumps({
+            "mode": mode,
+            "files": len(files),
+            "weight_seconds": round(weight),
+            "shards": list(range(shards)),
+            "shard_count": shards,
+            "slow": bool(shard_mod.slow_files(abs_files)),
+        }))
+        if args.explain:
+            print(f"mode={mode} files={len(files)} shards={shards}",
+                  file=sys.stderr)
+            for path, why in sorted(reasons.items()):
+                print(f"  {path}: {why}", file=sys.stderr)
+        return 0
 
     if args.tier == "slow" and files:
         slow = set(_shard_module().slow_files(

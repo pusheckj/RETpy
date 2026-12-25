@@ -136,12 +136,12 @@ def test_ci_shards_balance_estimated_duration_not_file_size():
     # honest estimate is ~20.5m/shard. Keep it under 21.7m so slow
     # runners keep ~8m of margin under the cap.
     assert max(loads) < 1300, loads
-    # The measured heavy files must not pile into one shard again.
-    heavy = {"test_persist_apptest.py", "test_persist_apptest_b.py",
-             "test_persist_apptest_c.py", "test_persist_income_tile.py",
-             "test_mc_jobs.py",
-             "test_collapsible_tiles.py", "test_mode_switch_sidebar.py",
-             "test_top_card_layout.py"}
+    # The measured heavy files must not pile into one shard again. (The
+    # persist/mode-switch/top-card/collapsible AppTests left this set
+    # 2026-12-25: cap_app_simulations cut them to layout-only sim counts.)
+    heavy = {"test_mc_jobs.py", "test_results_tiles_wording.py",
+             "test_fi_number.py", "test_page_script.py",
+             "test_privacy.py", "test_widget_default_race.py"}
     for shard in shards:
         names = {os.path.basename(f) for f in shard}
         assert len(names & heavy) <= 2, names & heavy
