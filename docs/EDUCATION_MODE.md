@@ -2,15 +2,15 @@
 
 A dedicated educational experience for people who are already retired:
 understand how retirement money works, practice with hypothetical scenarios,
-and connect each concept to your own RETpy profile. Education before
-calculation, empowerment over prescription, progressive complexity,
+and connect each concept to your own RETpy profile. Core principles: education before
+calculation, empowerment over prescription, progressive complexity, and
 transparency about assumptions. Lessons follow an eight-step structure
 (concept, why it matters, example, visualization, experiment, connect to
 your finances, knowledge check, summary) and take roughly 5–10 minutes.
 
 ## Architecture
 
-The educational layer lives in `ui/education/` and follows existing repo
+The educational layer lives in `ui/education/` and follows existing repository
 conventions (Streamlit UI in `ui/`, engine in `retirement_sim/`, pure
 helpers unit-testable without Streamlit). It contains **no duplicate
 financial calculations**: exercises call the existing engines
@@ -34,7 +34,7 @@ Interfaces:
 - Content is data-only plain dicts: `MODULES`, `GLOSSARY`, `SOURCES`,
   `STEP_ORDER`, `CONTENT_VERSION`. `registry.Registry.from_content()`
   validates it (eight steps present, knowledge-check answers in range,
-  every module topic covered by a lesson, unique ids) and raises
+  every module topic covered by a lesson, unique IDs) and raises
   `ContentError` on defects, so bad content fails at load, not mid-lesson.
 - `Registry` offers `modules`, `lessons`, `module(id)`, `lesson(id)`,
   `next_lesson(id)`, `search(query)`, `source(id)`. Navigation is free;
@@ -89,7 +89,7 @@ integration, then remaining curriculum) per the brief.
 
 Cite authoritative sources (IRS, SSA, CMS/Medicare, SEC, FINRA, Treasury)
 with applicable tax years; label simplified calculations; distinguish
-historical observations from forecasts; rules of thumb (e.g. the 4% rule)
+historical observations from forecasts; rules of thumb (e.g., the 4% rule)
 are never presented as guarantees. The mode teaches financial reasoning;
 it does not provide individualized professional advice.
 
@@ -98,20 +98,20 @@ it does not provide individualized professional advice.
 - Entry point: **Learn** in the version switch (`ui/app.py` `MODES`),
   beside Money check-up and Retirement planner. Education mode renders
   only the dashboard; no simulation runs and the saved plan is untouched.
-- Dashboard progress reads/writes `education/progress.py`
+- Dashboard progress reads/writes `ui/education/progress.py`
   (`le_education_progress`); `ui/utils/persist.py` carries the `le_`
   extras and the untouched full plan while in education mode, so progress
   and plan both survive refresh and mode switches. Viewing a lesson,
   answering a check, and marking a lesson complete all record progress.
-- Lesson experiments map to `education/exercises.py` where an engine
+- Lesson experiments map to `ui/education/exercises.py` where an engine
   exercise exists (account categorization, income statement, allocation
   history, inflation, withdrawal rate, sequence risk — see
-  `LESSON_EXERCISES` in `lesson_view.py`); other lessons render their
+  `LESSON_EXERCISES` in `ui/education/lesson_view.py`); other lessons render their
   hypothetical sandbox inputs with the observe prompt and invent no math.
 - Contextual explanation: the planner success-rate card
   (`ui/components/stats_row.py`) carries the "What does this percentage
-  mean?" expander from `education/explain.py`.
+  mean?" expander from `ui/education/explain.py`.
 - Known gaps: connect-to-your-finances steps show the generic prompt and
   fallback (profile values are not yet injected); sandbox scenario
-  save/reset controls exist in `education/sandbox.py` but are not yet
-  surfaced in the dashboard; modules 6–10 await later phases.
+  save/reset controls exist in `ui/education/sandbox.py` but are not yet
+  surfaced in the dashboard; Modules 6–10 await later phases.
