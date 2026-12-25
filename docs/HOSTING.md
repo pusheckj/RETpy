@@ -19,9 +19,9 @@ the first time; after that, every `git push` redeploys the app.
   they're back after a reload or an app update; *Settings → Save* downloads
   them to their computer.
 - *Settings → Hide dollar amounts* shows every dollar amount as $••• (ages,
-  percents and chart shapes stay), for sharing a screenshot or a screen. The
+  percentages, and chart shapes stay), for sharing a screenshot or a screen. The
   server replaces the amounts before the page is sent, per visitor.
-- A Spending tab that analyses statements **they upload** (CSV, PDF, optional
+- A Spending tab that analyzes statements **they upload** (CSV, PDF, optional
   rules JSON). Files are parsed in memory for that session only and never
   saved. The hosted app never reads the server's folders. *Use my actual
   spending* copies those averages into the plan's monthly expenses.
@@ -89,7 +89,7 @@ your statements folder.
 | `RETIREMENT_SIM_MAX_WORKERS` | 8 locally, 2 hosted | Cap on parallel simulation processes (`1` = never fork) |
 | `RETIREMENT_SIM_BROWSER_COMPUTE` | on when hosted, off locally | `0`/`1`: run simulation batches in visitors' browsers |
 | `RETIREMENT_SIM_BG_EXTRAS` | on | `0`: run the follow-up analyses on the script thread, one per run, instead of in a background process pool (`RETIREMENT_SIM_MAX_WORKERS=1` also turns the pool off) |
-| `RETIREMENT_SIM_PYODIDE_URL` | jsDelivr, Pyodide 0.27.7 | Where browsers load Pyodide from (must end in `/full/`-style folder with `pyodide.js`) |
+| `RETIREMENT_SIM_PYODIDE_URL` | jsDelivr, Pyodide 0.27.7 | Where browsers load Pyodide from (must end in a `/full/`-style folder containing `pyodide.js`) |
 | `RETIREMENT_SIM_BC_VERIFY` | off | `1`: the server recomputes every browser batch and logs whether it matches (diagnostics; doubles the work) |
 | `RETIREMENT_SIM_PROFILE` | `~/.config/retirement-sim/my_profile.json` | Your private profile (local only) |
 | `SPENDING_DATA_DIR` | from `~/.config/retirement-sim/spending.json` | Your statements folder (local only; ignored when hosted) |
@@ -100,17 +100,17 @@ your statements folder.
   visit afterwards wakes it in about 30 seconds.
 - **Computation in visitors' browsers:** the hosted app runs most of the
   simulation work in each visitor's own browser, using the same Python engine
-  compiled to WebAssembly (Pyodide, loaded once from cdn.jsdelivr.net, about
+  compiled to WebAssembly (Pyodide, loaded once from `cdn.jsdelivr.net`, about
   12 MB, then cached) in parallel Web Workers. The server keeps the quick,
   detailed part of each result. Same code and same random seeds, so the numbers
-  match the server's (checked: identical, or within 2 parts in 10^15 for dollar
+  match the server's (checked: identical, or within 2 parts in 10¹⁵ for dollar
   medians). Saved data stays on the
   visitor's device only if they turn on *Remember me*. To speed things up, recent
   results stay in server memory for a short time: each entry is dropped 30
   minutes after it was stored, on the next cache access (`sim_runner._MEM_TTL_S`).
-  The cache is keyed on a sha256 of the inputs, so no key holds an input and a
+  The cache is keyed on a SHA-256 hash of the inputs, so no key holds an input and a
   visitor can only fetch a result by sending the same inputs. The cached result
-  itself is the plan's output: ages, starting balances and the projected paths
+  itself is the plan's output: ages, starting balances, and the projected paths
   that follow from them. The per-account balance projection uses Streamlit's own
   cache with the same 30-minute limit. Nothing is written to disk. One cache is still keyed
   on the raw values: the debt payoff math in `retirement_sim/debts.py` (up to 64
@@ -123,5 +123,4 @@ your statements folder.
   theme's CSS targets its page structure. When you upgrade, check the layout
   locally first.
 - **Results cache:** when hosted, recent simulation results are cached in
-  memory only (never written to disk), keyed by the numbers entered, so repeat
-  runs are instant. It is gone whenever the app restarts or redeploys.
+  memory only (never written to disk), keyed on a SHA-256 hash of the inputs, so repeat runs are instant. The cache is cleared whenever the app restarts or redeploys.
