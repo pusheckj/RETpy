@@ -76,6 +76,7 @@ _DARK_CSS = """
     --mc-sidebar-bg: #2a2733;
     --mc-ink: #e8e3da;
     --mc-muted: #a89f95;
+    --mc-teal: #2dd4bf;  /* light teal fails on dark tiles; this is 6.5:1+ */
 }
 
 /* Root containers */
@@ -659,7 +660,7 @@ def inject_theme_css(st) -> None:
 
 def render(st) -> None:
     st.markdown(
-        '<div style="font-size: 13px; color: #64748b; text-transform: uppercase; '
+        '<div style="font-size: 13px; color: var(--mc-muted); text-transform: uppercase; '
         'letter-spacing: 0.05em; margin-bottom: 6px;">Theme</div>',
         unsafe_allow_html=True,
     )
@@ -679,7 +680,7 @@ def render(st) -> None:
     )
 
     st.markdown(
-        '<div style="font-size: 13px; color: #64748b; text-transform: uppercase; '
+        '<div style="font-size: 13px; color: var(--mc-muted); text-transform: uppercase; '
         'letter-spacing: 0.05em; margin: 10px 0 6px 0;">Font</div>',
         unsafe_allow_html=True,
     )
@@ -694,7 +695,7 @@ def render(st) -> None:
     )
 
     st.markdown(
-        '<div style="font-size: 13px; color: #64748b; text-transform: uppercase; '
+        '<div style="font-size: 13px; color: var(--mc-muted); text-transform: uppercase; '
         'letter-spacing: 0.05em; margin: 10px 0 6px 0;">Chart palette</div>',
         unsafe_allow_html=True,
     )

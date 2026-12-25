@@ -4,6 +4,17 @@ All notable changes to this project will be documented in this file. Format: [Ke
 
 ## [Unreleased]
 
+### Fixed (planner results dashboard on phones)
+- Results-dashboard render at 390x844 (seeded completed profile): the mode switch was covered by the top card, only the active pill peeking out. The phone frame padding rule lost to the collapsed-sidebar rule's higher specificity, so it stayed 56px; it is now 104px `!important` and the card starts below the switch. Pad (820x1180) and desktop (1440x900) results renders were clean.
+- Tests: `tests/test_responsive_layout.py` phone header-band pin updated.
+
+### Fixed (accessibility: contrast, keyboard focus, touch targets)
+- Muted and teal text failed WCAG AA on the cream/sidebar backgrounds (3.0-3.9:1); tokens darkened to AA in light mode and teal lightened in dark mode. Keyboard focus is visible again (the outline removal also hit :focus-visible), top-card pills and tabs/expanders are 44px touch targets, the slider thumb is larger, and reduced-motion also stops smooth scrolling and progress stripes.
+- Tests: `tests/test_accessibility.py`.
+
+### Changed (hosted performance: withdrawal passes sort fewer accounts)
+- Each withdrawal step now sorts only that step's account types with a balance, instead of re-sorting every account at every step of every gross-up pass. Order and tie-breaks are unchanged, so results are identical; serial 200-simulation benchmark ~11% faster (18.1s to 15.7s average on the audit box).
+
 ### Fixed (phone UI pass at 390/360px)
 - Mode-switch labels fit one row on phones ("Retirement planner" overflowed its pill and overlapped neighbours at 360px); Learn no longer starts under a tall blank band; the welcome screen now offers Learn beside the check-up and planner (new visitors could not reach it).
 - Tests: `tests/test_responsive_layout.py` phone cases.

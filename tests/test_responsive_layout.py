@@ -201,7 +201,7 @@ def test_phone_mode_switch_sits_below_cloud_toolbar():
         r"top: 54px; left: 12px; right: 12px;", phone)
     assert re.search(
         r'stApp:has\(\.st-key-mc-mode-switch-gutter\) '
-        r'\[data-testid="stMainBlockContainer"\] \{\s*padding-top: 112px;', phone)
+        r'\[data-testid="stMainBlockContainer"\] \{\s*padding-top: 104px !important;', phone)
 
 
 def test_simulation_fan_fits_phone_width():

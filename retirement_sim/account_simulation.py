@@ -2548,8 +2548,14 @@ class AccountPortfolio:
                                  if t in allowed_account_types]
                 if not account_types:
                     continue
-            candidates = list(self.accounts.values())
-            if base_treatment == "roth":
+            # Only this step's account types can be drawn, so sort just
+            # those (relative order/tie-breaks unchanged) instead of
+            # re-sorting every account at every step of every pass.
+            candidates = [a for a in self.accounts.values()
+                          if a.account_type in account_types and a.balance > 0]
+            if len(candidates) <= 1:
+                pass
+            elif base_treatment == "roth":
                 # Cheapest next dollar first (see _roth_draw_rank): a
                 # younger partner's tax-free contribution basis before an
                 # older owner's taxable-but-unqualified earnings, and

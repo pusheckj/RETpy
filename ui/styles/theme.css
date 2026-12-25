@@ -15,8 +15,8 @@
     --mc-tile-shadow: 0 8px 22px rgba(120, 96, 52, 0.14);
     --mc-sidebar-bg: #e7ddc8;    /* slightly deeper cream */
     --mc-ink: #0f172a;
-    --mc-muted: #64748b;
-    --mc-teal: #0d9488;
+    --mc-muted: #52637a;  /* AA on cream/sidebar/white (was #64748b, 3.5-3.9:1) */
+    --mc-teal: #0b6e63;  /* AA as text on cream/white and under white text (was #0d9488, 3.0-3.7:1) */
 }
 
 /* =========================================================
@@ -675,7 +675,7 @@ section[data-testid="stSidebar"] label p {
 
 .mc-topbar-metric-hint {
     font-size: 12px;
-    color: #94a3b8;
+    color: var(--mc-muted);
     font-weight: 400;
 }
 
@@ -4173,8 +4173,14 @@ section[data-testid="stMain"] [class*="st-key-mc-goal-row-"][class*="st-key-mc-g
     [data-testid="stLayoutWrapper"]:has(> .st-key-mc-mode-switch-gutter) {
         top: 54px; left: 12px; right: 12px; width: auto;
     }
+    /* !important: the collapsed-sidebar frame rule
+       (.stApp:has(section[data-testid="stSidebar"][aria-expanded="false"]))
+       outranks this selector, so without it the padding stayed 56px and
+       the top card (y=72) covered the switch (54-98px) on the results
+       dashboard -- only the active pill peeked out. 104px puts the card
+       ~22px below the switch. */
     .stApp:has(.st-key-mc-mode-switch-gutter) [data-testid="stMainBlockContainer"] {
-        padding-top: 112px;
+        padding-top: 104px !important;
     }
     /* Segments share the full width; labels may shrink instead of clipping. */
     .st-key-mc-mode-switch-gutter [role="radiogroup"][role="radiogroup"] label {
@@ -4265,4 +4271,59 @@ section[data-testid="stMain"] [class*="st-key-mc-goal-row-"][class*="st-key-mc-g
     [class*="st-key-mc-mode-switch"] [role="radiogroup"] label p {
         font-size: 12px !important;
     }
+}
+
+/* ==========================================================================
+   Accessibility pass (Learn + planner): keyboard focus, touch targets,
+   reduced motion. Contrast lives in the tokens at the top of this file
+   (--mc-muted / --mc-teal darkened to WCAG AA on cream, sidebar and white;
+   dark mode overrides --mc-teal in theme_toggle.py).
+   ========================================================================== */
+
+/* Keyboard focus must be visible. The button rule near the top removes the
+   outline on :focus/:focus-visible alike (it was aimed at the mouse-click
+   "blue box"); restore a strong ring for keyboard focus only, on every
+   interactive element, so tabbing through the planner/Learn is trackable. */
+.stButton > button:focus-visible,
+[data-testid="stBaseButton-primary"]:focus-visible,
+[data-testid="stBaseButton-secondary"]:focus-visible,
+[data-testid="stBaseButton-tertiary"]:focus-visible,
+[data-testid="stPopoverButton"]:focus-visible,
+a:focus-visible,
+[role="radio"]:focus-visible,
+[role="tab"]:focus-visible,
+[role="slider"]:focus-visible,
+[data-testid="stExpander"] summary:focus-visible,
+.stCheckbox label:focus-within,
+.stToggle label:focus-within {
+    outline: 3px solid var(--mc-teal) !important;
+    outline-offset: 2px !important;
+    box-shadow: none !important;
+}
+/* Radio/checkbox groups: ring the focused option's label, not just the dot. */
+.stRadio label:has(input:focus-visible),
+.stCheckbox label:has(input:focus-visible) {
+    outline: 3px solid var(--mc-teal);
+    outline-offset: 2px;
+    border-radius: 8px;
+}
+
+/* Touch targets >= 44px (WCAG 2.5.8 / Apple HIG): top-card pills were
+   36-40px, the slider thumb 15px. */
+.st-key-mc-topbar [data-testid="stButtonGroup"] button { min-height: 44px; }
+.st-key-mc-topbar [data-testid^="stBaseButton"],
+.st-key-mc-topbar [data-testid="stPopoverButton"] { min-height: 44px; }
+.stSlider [data-baseweb="slider"] [role="slider"] {
+    height: 24px !important;
+    width: 24px !important;
+}
+.stTabs [data-baseweb="tab"] { min-height: 44px; }
+[data-testid="stExpander"] summary { min-height: 44px; }
+
+/* Reduced motion: also stop smooth scrolling and the progress-bar stripes'
+   movement (the global rule above already collapses animation/transition
+   durations; the simulation fan JS checks the same media query). */
+@media (prefers-reduced-motion: reduce) {
+    html { scroll-behavior: auto !important; }
+    [data-testid="stProgress"] * { animation: none !important; }
 }
