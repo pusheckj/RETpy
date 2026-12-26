@@ -58,14 +58,14 @@ def test_every_lesson_has_all_eight_steps_filled():
         assert len(lesson["concept"]) > 200, lesson["id"]
         assert len(lesson["why_it_matters"]) > 100, lesson["id"]
         assert lesson["example"]["title"].strip()
-        assert len(lesson["example"]["body"]) > 200, lesson["id"]
+        assert len(lesson["example"]["body"]) > 120, lesson["id"]
         viz = lesson["visualization"]
         assert viz["kind"] and viz["title"].strip()
-        assert len(viz["description"]) > 50, lesson["id"]
+        assert len(viz["description"]) > 30, lesson["id"]
         # Accessibility: a text equivalent that does not rely on color.
         assert len(viz["alt_text"]) > 50, lesson["id"]
         experiment = lesson["experiment"]
-        assert experiment["title"].strip() and len(experiment["instructions"]) > 50
+        assert experiment["title"].strip() and len(experiment["instructions"]) > 30
         assert experiment["observe"].strip()
         assert experiment["inputs"], lesson["id"]
         for field in experiment["inputs"]:
@@ -77,7 +77,7 @@ def test_every_lesson_has_all_eight_steps_filled():
         assert connect["profile_concepts"], lesson["id"]
         summary = lesson["summary"]
         for key in ("learned", "why_it_matters", "can_evaluate"):
-            assert len(summary[key]) > 30, (lesson["id"], key)
+            assert len(summary[key]) > 20, (lesson["id"], key)
 
 
 def test_knowledge_checks_have_answers_and_explanations():
@@ -89,14 +89,14 @@ def test_knowledge_checks_have_answers_and_explanations():
             assert len(check["options"]) >= 3
             assert len(set(check["options"])) == len(check["options"])
             assert 0 <= check["correct_index"] < len(check["options"])
-            assert len(check["explanation"]) > 50, lesson["id"]
+            assert len(check["explanation"]) > 20, lesson["id"]
 
 
 def test_glossary_and_source_references_resolve():
     terms = {entry["term"] for entry in GLOSSARY}
     assert len(terms) == len(GLOSSARY)
     for entry in GLOSSARY:
-        assert len(entry["definition"]) > 30, entry["term"]
+        assert len(entry["definition"]) > 20, entry["term"]
         assert entry["module_numbers"]
         assert all(1 <= n <= 5 for n in entry["module_numbers"])
     source_ids = {source["id"] for source in SOURCES}
@@ -182,3 +182,33 @@ def test_reviewed_accuracy_points():
     assert "25 percent excise tax" in blob
     assert "about 2.9 percent less" in blob
     assert "not FDIC-insured deposits" in blob
+
+
+def test_modules_1_to_5_stay_concise():
+    """Wording polish (Dec 2026): prose cut ~45%; guard against regrowth."""
+    def words(obj):
+        if isinstance(obj, str):
+            return len(obj.split())
+        if isinstance(obj, list):
+            return sum(words(x) for x in obj)
+        if isinstance(obj, dict):
+            return sum(words(v) for v in obj.values())
+        return 0
+
+    total = words(DISCLAIMER) + words(TAX_YEAR_NOTE)
+    total += sum(words(g["definition"]) for g in GLOSSARY)
+    total += sum(words(s["applies"]) for s in SOURCES)
+    for module in MODULES:
+        total += words(module["tagline"]) + words(module["learning_outcome"])
+        for lesson in module["lessons"]:
+            total += words([
+                lesson["concept"], lesson["why_it_matters"], lesson["example"],
+                lesson["visualization"]["description"],
+                lesson["visualization"]["alt_text"],
+                lesson["experiment"]["title"],
+                lesson["experiment"]["instructions"],
+                lesson["experiment"]["observe"],
+                lesson["connect"]["prompt"], lesson["connect"]["fallback"],
+                lesson["knowledge_checks"], lesson["summary"],
+            ])
+    assert total < 7000, total

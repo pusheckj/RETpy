@@ -17,7 +17,7 @@ simulation, coverage determinations), lessons say so plainly.
 
 from __future__ import annotations
 
-CONTENT_VERSION = "1.0.0"
+CONTENT_VERSION = "1.1.0"
 
 
 def _inp(name, label, unit, default, minimum, maximum):
@@ -101,71 +101,63 @@ MODULES = [
             _lesson(
                 "averages-volatility-standard-deviation",
                 "Averages, volatility, and standard deviation",
-                8,
+                5,
                 [
                     "Historical versus expected returns",
                     "Average returns",
                     "Volatility",
                     "Standard deviation",
                 ],
-                "A historical return is what an investment actually earned "
-                "in the past. An expected return is an assumption about "
-                "the future, often built from current yields, valuations, "
-                "and growth estimates; it is not a promise and is usually "
-                "lower or higher than the historical average depending on "
-                "starting conditions. An average return also hides the "
-                "path: markets rarely deliver the average in any single "
-                "year. Volatility measures how widely returns swing around "
-                "that average, and standard deviation is its common unit. "
-                "If a portfolio has an expected return of 6 percent and a "
-                "standard deviation of 12 percent, a rough rule is that "
-                "about two years in three land within 12 points of 6 "
-                "percent, meaning roughly between minus 6 and plus 18 "
-                "percent, with worse and better years outside that range.",
-                "Retirement plans built on a single average return look "
-                "smoother than real life. Knowing the spread around the "
-                "average tells you how bad a normal bad year can be, which "
-                "is what your cash reserves and spending flexibility have "
-                "to survive.",
+                (
+                    "Historical returns record what happened; expected returns assume the "
+                    "future, based on yields, valuations, and growth, and promise nothing. "
+                    "An average also conceals the path: few years land near it. Volatility, "
+                    "measured as standard deviation, describes the spread. At 6% expected "
+                    "return and 12% standard deviation, roughly two years in three fall "
+                    "between -6% and +18%, with worse and better years outside."
+                ),
+                (
+                    "A plan built only on the average looks smoother than reality. The "
+                    "spread shows how severe an ordinary bad year can be, and therefore "
+                    "what cash reserves and spending flexibility must withstand."
+                ),
                 {
                     "title": "The average is not what you keep",
                     "body": (
-                        "Start with $100,000. A gain of 20 percent takes it "
-                        "to $120,000; a loss of 10 percent the next year "
-                        "takes it to $108,000. The simple average of +20 "
-                        "and -10 is +5 percent a year, but the money grew "
-                        "only 8 percent over two years, about 3.9 percent "
-                        "a year compounded. The wider the swings, the more "
-                        "the compounded result falls below the simple "
-                        "average. That gap is sometimes called volatility "
-                        "drag, and it is arithmetic, not a fee."
+                        
+                            "$100,000 gains 20% to $120,000, then loses 10% to $108,000. "
+                            "The simple average is +5% a year, but growth totals 8% over "
+                            "two years, about 3.9% compounded annually. Wider swings widen "
+                            "this gap between simple and compounded returns. Called "
+                            "volatility drag, it is arithmetic, not a fee."
+                        
                     ),
                 },
                 {
                     "kind": "range",
                     "title": "Where yearly returns tend to land",
                     "description": (
-                        "A horizontal band centered on a 6 percent expected "
-                        "return, spanning minus 6 to plus 18 percent for "
-                        "one standard deviation of 12 percent, with markers "
-                        "for unusually bad and good years beyond the band."
+                        
+                            "Horizontal band centered on 6% expected return, spanning -6% "
+                            "to +18% at one standard deviation (12%), with unusually bad "
+                            "and good years marked beyond it."
+                        
                     ),
                     "alt_text": (
-                        "Expected return 6 percent, standard deviation 12 "
-                        "percent. Roughly two years in three fall between "
-                        "minus 6 percent and plus 18 percent; about one "
-                        "year in six is worse than minus 6 percent."
+                        
+                            "Expected return 6%, standard deviation 12%. About two years in "
+                            "three fall between -6% and +18%; roughly one in six is worse."
+                        
                     ),
                 },
                 {
                     "title": "Widen the swings",
                     "instructions": (
-                        "Hold the average return fixed and raise volatility "
-                        "in the sandbox. Watch how the range of outcomes "
-                        "widens and how often the balance dips early, even "
-                        "though the average never changed. These are "
-                        "hypothetical settings; your saved plan is not "
-                        "changed."
+                        
+                            "Hold average return fixed and raise volatility. Observe the "
+                            "widening outcome range, earlier balance dips, and lower median "
+                            "result. Hypothetical only; your saved plan is unchanged."
+                        
                     ),
                     "inputs": [
                         _inp(
@@ -190,10 +182,12 @@ MODULES = [
                 },
                 {
                     "prompt": (
-                        "What return and volatility assumptions does your "
-                        "own projection use for stocks and bonds, and are "
-                        "they historical averages or forward-looking "
-                        "estimates?"
+                        
+                            "What return and volatility assumptions does your projection "
+                            "use for stocks and bonds, historical averages or "
+                            "forward-looking estimates? If unknown, treat its result as the "
+                            "middle of a wide range, not a forecast."
+                        
                     ),
                     "profile_concepts": [
                         "expected return assumptions",
@@ -208,8 +202,10 @@ MODULES = [
                 },
                 [
                     _check(
-                        "A portfolio gains 20 percent, then loses 10 percent. What happened to "
-                        "$100,000?",
+                        (
+                            "A portfolio gains 20 percent, then loses 10 percent. What "
+                            "happened to $100,000?"
+                        ),
                         [
                             "It grew to $110,000, matching the 5 percent average",
                             "It grew to $108,000, less than the simple average suggests",
@@ -217,38 +213,44 @@ MODULES = [
                             "It fell to $90,000",
                         ],
                         1,
-                        "Correct: $100,000 becomes $120,000, then $108,000. "
-                        "The simple average is +5 percent a year, but "
-                        "compounding the actual path gives about 3.9 "
-                        "percent a year. Losses shrink the base that later "
-                        "gains build on.",
+                        (
+                            "$100,000 rises to $120,000, then falls to $108,000. "
+                            "Compounding gives about 3.9% annually, below the +5% simple "
+                            "average because losses shrink the base."
+                        ),
                     ),
                     _check(
-                        "An expected return of 6 percent with 12 percent standard deviation means:",
+                        (
+                            "An expected return of 6 percent with 12 percent standard "
+                            "deviation means:"
+                        ),
                         [
                             "Returns will be close to 6 percent most years",
                             "Returns cannot fall below minus 6 percent",
-                            "Many years land far from 6 percent; minus 6 to plus 18 percent covers "
-                            "only about two years in three",
+                            (
+                                "Many years land far from 6 percent; minus 6 to plus 18 "
+                                "percent covers only about two years in three"
+                            ),
                             "The investment is guaranteed to average 6 percent over 30 years",
                         ],
                         2,
-                        "Correct: standard deviation describes the spread. "
-                        "About one year in three falls outside the "
-                        "one-standard-deviation band, and nothing about an "
-                        "expected return is guaranteed.",
+                        (
+                            "Standard deviation measures spread: about one year in three "
+                            "falls outside -6% to +18%, and an expected return guarantees "
+                            "nothing."
+                        ),
                     ),
                 ],
                 {
                     "learned": (
-                        "Historical returns describe the past, expected "
-                        "returns assume the future, and volatility "
-                        "(standard deviation) describes how far individual "
-                        "years stray from the average."
+                        "Historical returns describe the past."
                     ),
                     "why_it_matters": (
-                        "Plans fail in bad sequences, not on average, so "
-                        "the spread matters as much as the center."
+                        
+                            "expected returns assume the future. Volatility shows how far "
+                            "individual years stray from the average. Ask any projection "
+                            "for its average, spread, and basis."
+                        
                     ),
                     "can_evaluate": (
                         "You can ask of any projection: what average, what "
@@ -261,64 +263,61 @@ MODULES = [
             _lesson(
                 "sequence-and-longevity-risk",
                 "Sequence risk and longevity risk",
-                8,
+                5,
                 ["Sequence-of-returns risk", "Longevity risk"],
-                "Sequence-of-returns risk is the danger that poor market "
-                "returns arrive early in retirement, while you are "
-                "withdrawing. Selling investments after a fall locks in "
-                "losses and leaves fewer shares to recover, so the same "
-                "set of returns in a different order can produce very "
-                "different ending balances. Longevity risk is the risk of "
-                "living longer than your money: a plan that works to age "
-                "85 may fail at 95, and SSA life tables imply a "
-                "substantial chance that at least one member of a "
-                "healthy 65-year-old couple lives into their 90s. The two risks "
-                "compound each other, because a long "
-                "retirement gives a bad early sequence more years to do "
-                "damage, and gives inflation more years to erode fixed "
-                "income.",
-                "These are the two risks a retirement plan most needs to "
-                "respect. Guardrails, cash reserves, delaying Social "
-                "Security, and guaranteed income all exist largely to "
-                "blunt one or both of them.",
+                (
+                    "Sequence risk arises when poor returns arrive early in retirement, "
+                    "while withdrawals are made. Selling after a fall locks in losses and "
+                    "leaves fewer shares for recovery, so return order alone can change the "
+                    "outcome. Longevity risk is outliving the plan: funding to 85 may fail "
+                    "at 95, and SSA tables imply a substantial chance one member of a "
+                    "healthy 65-year-old couple reaches their 90s. Together, they give "
+                    "inflation longer to erode income."
+                ),
+                (
+                    "Guardrails, cash reserves, delayed Social Security, and guaranteed "
+                    "income exist largely to blunt these risks. A plan should be tested "
+                    "against both, not against average returns and average lifespan alone."
+                ),
                 {
                     "title": "Same returns, different order",
                     "body": (
-                        "Two retirees each start with $500,000 and withdraw "
-                        "$25,000 at the end of each year. Both earn the same "
-                        "ten yearly returns, in percent: minus 15, minus 10, "
-                        "20, 18, 15, 12, 10, 5, 3, and 2, averaging 6 "
-                        "percent. One gets them in that order, worst first; "
-                        "the other gets the exact reverse, worst last. The "
-                        "unlucky-first retiree ends with about $488,000 "
-                        "versus about $545,000, roughly $57,000 less, "
-                        "because withdrawals after losses removed money "
-                        "before the recovery. Nothing differed except timing."
+                        
+                            "Two retirees start with $500,000 and withdraw $25,000 yearly "
+                            "for ten years. Both receive returns averaging 6%: -15, -10, "
+                            "20, 18, 15, 12, 10, 5, 3, and 2%. Worst-first ends near "
+                            "$488,000; reversed, worst-last ends near $545,000, about "
+                            "$57,000 more. Withdrawals after early losses removed money "
+                            "before recovery; only timing differed."
+                        
                     ),
                 },
                 {
                     "kind": "line",
                     "title": "Two paths, identical average return",
                     "description": (
-                        "Two balance lines over ten years starting at "
-                        "$500,000: the bad-years-first line dips early and "
-                        "stays below the bad-years-last line for the whole "
-                        "decade despite identical average returns."
+                        
+                            "Two ten-year balance paths from $500,000 using identical "
+                            "returns: losses first dips early and remains below losses last "
+                            "throughout, despite the same average."
+                        
                     ),
                     "alt_text": (
-                        "Both paths use the same ten returns averaging 6 "
-                        "percent, with $25,000 yearly withdrawals. Losses "
-                        "first ends near $488,000; losses last near "
-                        "$545,000, about $57,000 higher."
+                        
+                            "Same ten returns averaging 6%, with $25,000 annual "
+                            "withdrawals. Losses first ends near $488,000; losses last near "
+                            "$545,000."
+                        
                     ),
                 },
                 {
                     "title": "Reorder the returns",
                     "instructions": (
-                        "In the sandbox, run the same return set with the "
-                        "worst years first, then last, then extend the "
-                        "retirement length. Compare ending balances and how "
-                        "long the money lasts in each case."
+                        
+                            "Run the same returns worst-first, then worst-last, and extend "
+                            "retirement length. Compare ending balances and how long funds "
+                            "last."
+                        
                     ),
                     "inputs": [
                         _inp("starting_balance", "Starting balance", "USD", 500000, 0, 5000000),
@@ -333,8 +332,11 @@ MODULES = [
                 },
                 {
                     "prompt": (
-                        "How long does your plan assume you live, and what "
-                        "happens in it if the first five years are poor?"
+                        
+                            "How long does your plan assume you live, and what happens "
+                            "after a poor first five years? Consider planning to 95 for at "
+                            "least one spouse, then assessing spending flexibility."
+                        
                     ),
                     "profile_concepts": [
                         "planning horizon age",
@@ -357,9 +359,11 @@ MODULES = [
                             "They do not; only the average return matters",
                         ],
                         1,
-                        "Correct: withdrawing from a shrunken portfolio "
-                        "locks in the loss. The same returns later, after "
-                        "years of growth, leave a larger base intact.",
+                        (
+                            "Withdrawing from a shrunken portfolio locks in losses and "
+                            "removes money before recovery. Later losses act on a larger "
+                            "base built through growth."
+                        ),
                     ),
                     _check(
                         "Longevity risk is best described as:",
@@ -370,21 +374,25 @@ MODULES = [
                             "A risk only for people without pensions",
                         ],
                         1,
-                        "Correct: living to 95 instead of 85 adds a decade "
-                        "of spending. Pensions and Social Security reduce "
-                        "the risk but rarely remove it, since expenses and "
-                        "inflation continue.",
+                        (
+                            "Living to 95 rather than 85 adds a decade of spending. "
+                            "Pensions and Social Security reduce, but rarely eliminate, the "
+                            "exposure."
+                        ),
                     ),
                 ],
                 {
                     "learned": (
-                        "Order matters: early losses plus withdrawals do "
-                        "lasting damage, and a longer life stretches every "
-                        "assumption in the plan."
+                        
+                            "Early losses combined with withdrawals cause lasting damage, "
+                            "while longer life stretches every assumption."
+                        
                     ),
                     "why_it_matters": (
-                        "Flexibility early and income that lasts for life "
-                        "are the main defenses against both risks."
+                        
+                            "Flexibility early and lifetime income are the principal "
+                            "defenses. test a bad first five years and age 95."
+                        
                     ),
                     "can_evaluate": (
                         "You can stress a plan by asking what a bad first "
@@ -397,70 +405,64 @@ MODULES = [
             _lesson(
                 "monte-carlo-success-rates",
                 "Monte Carlo simulations and success rates",
-                9,
+                6,
                 [
                     "Monte Carlo simulations",
                     "Success rates",
                     "Failure rates",
                 ],
-                "A Monte Carlo simulation runs your plan hundreds or "
-                "thousands of times, each time drawing a different "
-                "sequence of market returns (and sometimes inflation) "
-                "from assumed distributions. Each run either meets the "
-                "defined success condition, usually that the portfolio "
-                "lasts to the end of the plan, or it does not. The "
-                "success rate is the share of modeled scenarios that met "
-                "that condition. If a simulation reports 85 percent "
-                "success, it means 85 percent of the modeled scenarios "
-                "met the defined success condition. It is not an 85 "
-                "percent guarantee that your retirement will succeed: the "
-                "real future is one path, drawn from a world the model "
-                "only approximates, and you will adapt along the way in "
-                "ways the model may not. The failure rate is simply the "
-                "other share, and what failure looks like, running out "
-                "at 78 versus trimming spending at 90, matters more than "
-                "the headline number.",
-                "Success rates are the main output of tools like RETpy, "
-                "so reading them correctly prevents two mistakes: "
-                "treating 95 percent as a guarantee and oversaving, or "
-                "treating 80 percent as doom when small spending "
-                "adjustments would fix most failing paths.",
+                (
+                    "Monte Carlo simulation runs a plan hundreds or thousands of times, "
+                    "drawing different return and sometimes inflation sequences from "
+                    "assumed distributions. The success rate is the share meeting the "
+                    "defined condition, usually lasting to the plan's end; failure is the "
+                    "remainder. Thus 85% success is not an 85% guarantee: reality is one "
+                    "path, the model approximates the world, and you may adapt. Failure "
+                    "timing matters; exhaustion at 78 differs from trimming spending at 90."
+                ),
+                (
+                    "RETpy success rates invite two errors: treating 95% as guaranteed and "
+                    "oversaving, or treating 80% as failure when modest spending "
+                    "adjustments would repair most unsuccessful paths."
+                ),
                 {
                     "title": "Reading an 85 percent success rate",
                     "body": (
-                        "A plan is simulated 1,000 times. In 850 runs the "
-                        "portfolio lasts to age 95; in 150 it runs out "
-                        "first, most of them after age 88 and only after "
-                        "poor early returns. The success rate is 85 "
-                        "percent and the failure rate 15 percent. In real "
-                        "life this retiree would see trouble coming years "
-                        "ahead and could trim discretionary spending, so "
-                        "the modeled failures overstate the chance of "
-                        "actually reaching zero with no warning."
+                        
+                            "In 1,000 simulations, 850 portfolios last to age 95 and 150 "
+                            "run out earlier, mostly after 88 following poor early returns: "
+                            "85% success, 15% failure. A real retiree would likely see "
+                            "trouble years ahead and trim discretionary spending, so "
+                            "modeled failures overstate the chance of reaching zero without "
+                            "warning."
+                        
                     ),
                 },
                 {
                     "kind": "bar",
                     "title": "1,000 modeled retirements",
                     "description": (
-                        "A bar split into 850 successful runs and 150 "
-                        "failing runs, with the failing portion labeled by "
-                        "the age at which money ran out, mostly after 88."
+                        
+                            "A bar dividing 1,000 modeled retirements into 850 successful "
+                            "runs and 150 failures, with failures labeled by exhaustion "
+                            "age, mostly after 88."
+                        
                     ),
                     "alt_text": (
-                        "Of 1,000 simulated retirements, 850 lasted to age "
-                        "95 and 150 ran out earlier, mostly after age 88. "
-                        "Success rate 85 percent, failure rate 15 percent."
+                        
+                            "Of 1,000 simulations, 850 lasted to age 95; 150 ran out "
+                            "earlier, mostly after 88. Success 85%, failure 15%."
+                        
                     ),
                 },
                 {
                     "title": "Move the success rate",
                     "instructions": (
-                        "In the sandbox, change one input at a time: "
-                        "spending, retirement length, allocation, expected "
-                        "return, volatility, inflation. Note which changes "
-                        "move the success rate most, and how much spending "
-                        "flexibility buys."
+                        
+                            "Change one input at a time, spending, length, allocation, "
+                            "return, volatility, inflation, and note which moves success "
+                            "most and what spending flexibility buys."
+                        
                     ),
                     "inputs": [
                         _inp(
@@ -488,9 +490,11 @@ MODULES = [
                 },
                 {
                     "prompt": (
-                        "What success condition and horizon does your own "
-                        "projection use, and in its failing runs, at what "
-                        "age does money run out?"
+                        
+                            "What success condition and horizon does your projection use, "
+                            "and when does money run out in failing runs? If only a "
+                            "headline rate appears, ask what failure requires."
+                        
                     ),
                     "profile_concepts": [
                         "success rate",
@@ -513,9 +517,11 @@ MODULES = [
                             "85 percent of retirees like you succeeded historically",
                         ],
                         1,
-                        "Correct: it is a share of modeled scenarios under "
-                        "stated assumptions, not a guarantee about your "
-                        "one real future, and not a historical statistic.",
+                        (
+                            "It is the share of modeled scenarios meeting the stated "
+                            "condition under stated assumptions, not a guarantee or "
+                            "historical statistic for your single future."
+                        ),
                     ),
                     _check(
                         "Two plans both show 85 percent success. What else should you compare?",
@@ -526,22 +532,25 @@ MODULES = [
                             "Which ran more simulations",
                         ],
                         1,
-                        "Correct: failing at 90 after small trims is very "
-                        "different from running out at 75. The severity "
-                        "and timing of failure, and your ability to adapt, "
-                        "matter as much as the rate.",
+                        (
+                            "Failure at 90 after small trims differs fundamentally from "
+                            "exhaustion at 75. Severity, timing, and capacity to adapt "
+                            "matter alongside the headline rate."
+                        ),
                     ),
                 ],
                 {
                     "learned": (
-                        "Monte Carlo runs many modeled futures; the success "
-                        "rate is the share meeting the success condition, "
-                        "and the failure rate is the rest."
+                        
+                            "Monte Carlo estimates how often modeled futures meet a defined "
+                            "condition."
+                        
                     ),
                     "why_it_matters": (
-                        "Reading the rate as a scenario share, not a "
-                        "guarantee, leads to sensible spending flexibility "
-                        "instead of false precision."
+                        
+                            "Interpret success as a scenario share, examine failure "
+                            "severity, and identify which inputs drive the result."
+                        
                     ),
                     "can_evaluate": (
                         "You can ask what success means, what failure "
@@ -554,72 +563,67 @@ MODULES = [
             _lesson(
                 "stress-testing-assumptions-limits",
                 "Stress testing, assumptions, and model limits",
-                8,
+                5,
                 [
                     "Historical stress testing",
                     "Model assumptions",
                     "Limitations of simulations",
                 ],
-                "Historical stress testing replays your plan through "
-                "actual past sequences, such as retiring just before the "
-                "1973-74 bear market with high inflation, or before the "
-                "2000-02 and 2008 declines. It answers a concrete "
-                "question: would this plan have survived that? Every "
-                "simulation also rests on model assumptions: expected "
-                "returns, volatility, inflation, tax rules, spending "
-                "patterns, lifespan, and whether returns are drawn "
-                "independently each year or in realistic clusters. "
-                "Limitations follow from those assumptions. Models "
-                "usually assume you spend the same inflation-adjusted "
-                "amount no matter what, ignore behavior, simplify taxes "
-                "and healthcare, and cannot include events outside their "
-                "distributions, such as a structural change in markets "
-                "or policy. A simulation is a tool for comparing choices "
-                "under stated assumptions, not a prediction.",
-                "Knowing the assumptions tells you how much to trust a "
-                "result and which choices are robust. A plan that "
-                "survives historical stress tests and a range of "
-                "assumptions is sturdier than one tuned to a single "
-                "optimistic input set.",
+                (
+                    "Historical stress testing replays a plan through past sequences, "
+                    "retiring before the 1973-74 bear market and high inflation, or the "
+                    "2000-02 and 2008 declines, to ask whether it would have survived. "
+                    "Simulations also depend on assumed returns, volatility, inflation, "
+                    "taxes, spending, lifespan, and whether returns cluster realistically. "
+                    "Most assume fixed inflation-adjusted spending, simplify taxes and "
+                    "healthcare, omit behavior, and exclude structural market or policy "
+                    "change. They compare choices under assumptions; they do not predict."
+                ),
+                (
+                    "Assumptions determine how much confidence a result deserves. A plan "
+                    "surviving historical stresses and varied assumptions is sturdier than "
+                    "one tuned to a single optimistic input set."
+                ),
                 {
                     "title": "Retiring into 1973",
                     "body": (
-                        "A retiree starting in 1973 faced two years of "
-                        "steep stock losses while inflation, about 9 "
-                        "percent in 1973, reached double digits in 1974, "
-                        "so withdrawals bought less each year from a "
-                        "shrinking portfolio. Plans with fixed real "
-                        "spending and no flexibility often failed that "
-                        "sequence even at withdrawal rates that look safe "
-                        "on average. In illustrative replays, guardrail "
-                        "spending cuts of about 10 percent after bad years "
-                        "can be what lets such a plan survive, which is "
-                        "why stress tests are paired with adjustment rules."
+                        
+                            "A 1973 retiree faced steep stock losses while inflation, about "
+                            "9% that year, reached double digits in 1974. Withdrawals "
+                            "bought less from a shrinking portfolio. Fixed real spending "
+                            "often failed this sequence at otherwise plausible withdrawal "
+                            "rates. In illustrative replays, guardrail cuts near 10% after "
+                            "poor years can enable survival, hence pairing stress tests "
+                            "with adjustment rules."
+                        
                     ),
                 },
                 {
                     "kind": "line",
                     "title": "One plan, three historical starts",
                     "description": (
-                        "Three balance paths for the same plan starting in "
-                        "1973, 2000, and 2008, showing the 1973 path "
-                        "falling fastest because losses and high inflation "
-                        "arrived together."
+                        
+                            "Three balance paths for one plan beginning in 1973, 2000, and "
+                            "2008; 1973 falls fastest as losses coincide with high "
+                            "inflation."
+                        
                     ),
                     "alt_text": (
-                        "The 1973 start struggles most, combining market "
-                        "losses with double-digit inflation. The 2000 and "
-                        "2008 starts dip sharply, then recover as inflation "
-                        "stays moderate."
+                        
+                            "The 1973 start struggles most, combining losses with "
+                            "double-digit inflation. The 2000 and 2008 starts dip sharply, "
+                            "then recover amid moderate inflation."
+                        
                     ),
                 },
                 {
                     "title": "Break your own plan",
                     "instructions": (
-                        "In the sandbox, lower expected returns, raise "
-                        "inflation, and lengthen retirement one at a time, "
-                        "then together. Find the combination that breaks "
-                        "the plan and what spending adjustment repairs it."
+                        
+                            "Lower returns, raise inflation, and lengthen retirement "
+                            "separately, then together. Identify what breaks the plan and "
+                            "what spending adjustment repairs it."
+                        
                     ),
                     "inputs": [
                         _inp(
@@ -644,9 +648,11 @@ MODULES = [
                 },
                 {
                     "prompt": (
-                        "Which assumptions in your projection would hurt "
-                        "most if wrong, and does the plan survive a 1973-"
-                        "style start?"
+                        
+                            "Which assumptions would hurt most if wrong, and would your "
+                            "plan survive a 1973-style start? Test one pessimistic set; "
+                            "survival with modest trims suggests robustness."
+                        
                     ),
                     "profile_concepts": [
                         "return and inflation assumptions",
@@ -669,9 +675,11 @@ MODULES = [
                             "That history always repeats",
                         ],
                         1,
-                        "Correct: it replays one real past path, such as "
-                        "1973, through your plan. It is evidence about "
-                        "robustness, not a forecast.",
+                        (
+                            "It replays a specific past sequence, such as 1973, through the "
+                            "plan. That tests robustness; it does not forecast the next "
+                            "downturn."
+                        ),
                     ),
                     _check(
                         "The biggest limitation of most retirement simulations is that they:",
@@ -682,21 +690,26 @@ MODULES = [
                             "Ignore market returns entirely",
                         ],
                         1,
-                        "Correct: real retirees adapt spending, and real "
-                        "taxes, healthcare, and policy are messier than "
-                        "models. Results compare choices under assumptions; "
-                        "they do not predict your future.",
+                        (
+                            "Real retirees adapt, while taxes, healthcare, behavior, and "
+                            "policy are messier than modeled. Results compare choices under "
+                            "assumptions, not predict an individual future."
+                        ),
                     ),
                 ],
                 {
                     "learned": (
-                        "Stress tests replay bad history, assumptions drive "
-                        "every result, and models simplify spending, taxes, "
-                        "health, and behavior."
+                        
+                            "Stress tests replay adverse history, but assumptions govern "
+                            "every result and models simplify spending, taxes, health, and "
+                            "behavior."
+                        
                     ),
                     "why_it_matters": (
-                        "Robustness across assumptions beats a high success "
-                        "rate under one optimistic set."
+                        
+                            "Prefer robustness across assumptions to precision under one "
+                            "optimistic set."
+                        
                     ),
                     "can_evaluate": (
                         "You can name the assumptions that matter and ask "
@@ -742,74 +755,66 @@ MODULES.append(
             _lesson(
                 "account-tax-treatment",
                 "Taxable, tax-deferred, and tax-free accounts",
-                8,
+                5,
                 [
                     "Taxable versus tax-deferred versus tax-free accounts",
                     "Traditional IRA and 401(k) taxation",
                     "Roth IRA taxation",
                 ],
-                "Accounts differ mainly in when tax is paid. In a taxable "
-                "brokerage account you invest money already taxed, then "
-                "pay tax each year on interest and dividends and on gains "
-                "when you sell. In tax-deferred accounts, traditional "
-                "IRAs and 401(k)s, contributions often reduce taxable "
-                "income going in, although traditional IRA deductibility "
-                "can be limited when a workplace plan covers you or a "
-                "spouse. Growth is not taxed yearly, and withdrawals "
-                "are taxed as ordinary income coming out, except any "
-                "after-tax basis, which is recovered pro rata across "
-                "withdrawals rather than withdrawn first. Required "
-                "minimum distributions apply later in life. In "
-                "tax-free Roth accounts, contributions are made with "
-                "after-tax money, growth is not taxed yearly, and "
-                "qualified withdrawals, generally after age 59 and a half "
-                "and a five-year rule, come out free of federal income "
-                "tax, with no required distributions for the original "
-                "owner. A dollar in each account is therefore not worth "
-                "the same after tax.",
-                "Where your money sits determines how much of each "
-                "withdrawal you keep, how much control you have over "
-                "taxable income each year, and how exposed you are to "
-                "future tax-rate changes.",
+                (
+                    "Accounts differ in tax timing. Brokerage money is already taxed, then "
+                    "taxed annually on interest, dividends, and gains when sold. "
+                    "Traditional IRAs and 401(k)s may be pre-tax initially, although IRA "
+                    "deductibility can be limited by workplace coverage for you or a "
+                    "spouse, grow untaxed, and face ordinary tax on withdrawals, after-tax "
+                    "basis recovered pro rata; RMDs apply. Roth contributions are "
+                    "after-tax; qualified withdrawals, generally after 59½ and five years, "
+                    "are federally tax-free, no owner RMDs."
+                ),
+                (
+                    "Account location determines how much of each withdrawal you keep, your "
+                    "control over annual taxable income, and exposure to future tax-rate "
+                    "changes. Equal balances can have materially different after-tax value."
+                ),
                 {
                     "title": "Three accounts, three different dollars",
                     "body": (
-                        "You withdraw $10,000 from each account in a year "
-                        "when your marginal tax rate is 22 percent, and "
-                        "the traditional IRA is fully pre-tax. That "
-                        "withdrawal adds $10,000 of "
-                        "ordinary income and about $2,200 of tax, leaving "
-                        "$7,800 to spend. A qualified Roth withdrawal "
-                        "leaves the full $10,000. A brokerage sale of "
-                        "$10,000 with a $6,000 cost basis realizes a $4,000 "
-                        "gain; at a 15 percent capital-gains rate the tax "
-                        "is about $600, leaving $9,400. Same $10,000, three "
-                        "different amounts kept."
+                        
+                            "Withdraw $10,000 from each at a 22% marginal rate, assuming "
+                            "the traditional IRA is fully pre-tax. It adds $10,000 of "
+                            "ordinary income and about $2,200 tax, leaving $7,800. A "
+                            "qualified Roth withdrawal leaves $10,000. Selling $10,000 of "
+                            "brokerage assets with $6,000 basis realizes a $4,000 gain; at "
+                            "15%, tax is about $600, leaving $9,400."
+                        
                     ),
                 },
                 {
                     "kind": "bar",
                     "title": "What $10,000 withdrawn leaves you",
                     "description": (
-                        "Three bars showing after-tax proceeds of a "
-                        "$10,000 withdrawal: traditional IRA about $7,800, "
-                        "brokerage about $9,400, Roth IRA $10,000, at the "
-                        "stated illustrative rates."
+                        
+                            "Bars comparing after-tax proceeds from $10,000 withdrawals: "
+                            "traditional IRA about $7,800, brokerage about $9,400, and Roth "
+                            "IRA $10,000 at illustrative rates."
+                        
                     ),
                     "alt_text": (
-                        "Traditional IRA: $10,000 minus about $2,200 tax "
-                        "leaves $7,800. Brokerage: $4,000 gain taxed at 15 "
-                        "percent leaves $9,400. Qualified Roth: $10,000 "
-                        "kept in full."
+                        
+                            "Traditional IRA leaves $7,800 after about $2,200 tax; "
+                            "brokerage leaves $9,400 after tax on a $4,000 gain; qualified "
+                            "Roth leaves $10,000."
+                        
                     ),
                 },
                 {
                     "title": "Compare the same withdrawal",
                     "instructions": (
-                        "In the sandbox, withdraw the same amount from "
-                        "traditional, Roth, and brokerage accounts and "
-                        "change your marginal rate and the brokerage cost "
-                        "basis. Watch after-tax spending money change."
+                        
+                            "Withdraw the same amount from traditional, Roth, and brokerage "
+                            "accounts; vary marginal rate and brokerage basis to compare "
+                            "after-tax spending money."
+                        
                     ),
                     "inputs": [
                         _inp(
@@ -840,9 +845,12 @@ MODULES.append(
                 },
                 {
                     "prompt": (
-                        "How is your own money split among taxable, "
-                        "tax-deferred, and Roth accounts, and what does "
-                        "that imply for control over taxable income?"
+                        
+                            "How is your money divided among taxable, tax-deferred, and "
+                            "Roth accounts? Total each separately: heavy traditional "
+                            "balances generally allow less control over annual taxable "
+                            "income."
+                        
                     ),
                     "profile_concepts": [
                         "traditional account balances",
@@ -866,15 +874,17 @@ MODULES.append(
                             "Subject to required minimum distributions for the owner",
                         ],
                         1,
-                        "Correct: Roth money was taxed going in, so "
-                        "qualified withdrawals come out tax-free, and "
-                        "original owners face no required distributions. "
-                        "Traditional withdrawals are the ones taxed as "
-                        "ordinary income.",
+                        (
+                            "Roth contributions were taxed initially, so qualified "
+                            "withdrawals are federally tax-free and original owners have no "
+                            "RMDs. Traditional withdrawals are ordinary income."
+                        ),
                     ),
                     _check(
-                        "Why is $100,000 in a traditional IRA worth less than $100,000 in a Roth "
-                        "IRA?",
+                        (
+                            "Why is $100,000 in a traditional IRA worth less than $100,000 "
+                            "in a Roth IRA?"
+                        ),
                         [
                             "Traditional IRAs charge higher fees by law",
                             "Tax is still owed on traditional withdrawals",
@@ -882,21 +892,23 @@ MODULES.append(
                             "It is not; they are identical",
                         ],
                         1,
-                        "Correct: the traditional balance is pre-tax. At a "
-                        "22 percent rate, roughly $22,000 of it belongs to "
-                        "future tax bills, while the Roth balance is "
-                        "already after-tax.",
+                        (
+                            "The traditional balance remains pre-tax: at 22%, roughly "
+                            "$22,000 represents future tax. The Roth balance is already "
+                            "after-tax, so equal balances differ materially."
+                        ),
                     ),
                 ],
                 {
                     "learned": (
-                        "Taxable accounts are taxed yearly and on gains, "
-                        "traditional accounts on withdrawal, and qualified "
-                        "Roth withdrawals not at all."
+                        "Brokerage accounts face annual tax and tax on gains."
                     ),
                     "why_it_matters": (
-                        "Account location decides after-tax spending power "
-                        "and yearly control over taxable income."
+                        
+                            "traditional accounts are taxed on withdrawal. qualified Roth "
+                            "withdrawals are tax-free. Compare withdrawals by proceeds "
+                            "retained, not headline amount."
+                        
                     ),
                     "can_evaluate": (
                         "You can compare withdrawals by what you keep, not "
@@ -909,65 +921,62 @@ MODULES.append(
             _lesson(
                 "income-types-gains-dividends",
                 "Capital gains, dividends, and ordinary income",
-                7,
+                5,
                 ["Capital gains", "Dividends", "Ordinary income"],
-                "Ordinary income is the default category: wages, pension "
-                "payments, traditional IRA withdrawals, interest, and "
-                "short-term capital gains are taxed at graduated ordinary "
-                "rates. A capital gain is profit from selling an asset "
-                "for more than its cost basis. Gains on assets held more "
-                "than a year are long-term and usually taxed at lower "
-                "preferential rates, 0, 15, or 20 percent federally "
-                "depending on income, while short-term gains are ordinary "
-                "income. Dividends are distributions from stocks or "
-                "funds; qualified dividends, generally from U.S. stocks "
-                "held long enough, get the same preferential rates as "
-                "long-term gains, while nonqualified dividends and most "
-                "interest are ordinary income. Capital losses can offset "
-                "gains, with a limited amount usable against ordinary "
-                "income each year and the rest carried forward.",
-                "The category of each dollar of income sets its tax "
-                "rate. Retirees often can choose the category, by "
-                "selling appreciated brokerage assets, harvesting losses, "
-                "or withdrawing from Roth accounts, which is a lever "
-                "workers rarely have.",
+                (
+                    "Ordinary income, wages, pensions, traditional withdrawals, interest, "
+                    "and short-term gains, faces graduated rates. A capital gain is sale "
+                    "proceeds above cost basis; assets held over one year receive "
+                    "preferential federal rates of 0%, 15%, or 20%, depending on income. "
+                    "Qualified dividends, generally from U.S. stocks held long enough, "
+                    "receive those rates; nonqualified dividends and most interest are "
+                    "ordinary. Capital losses offset gains, with a limited annual amount "
+                    "against ordinary income and the remainder carried forward."
+                ),
+                (
+                    "Income category determines its tax rate. Retirees can often choose "
+                    "that category by selling appreciated assets, harvesting losses, or "
+                    "using Roth funds, a lever rarely available while working."
+                ),
                 {
                     "title": "Same $20,000, different tax",
                     "body": (
-                        "Three retirees each receive $20,000. One takes it "
-                        "from a traditional IRA: ordinary income, about "
-                        "$4,400 of tax at a 22 percent marginal rate. One "
-                        "sells brokerage shares held for years with a "
-                        "$12,000 basis: an $8,000 long-term gain, about "
-                        "$1,200 of tax at 15 percent. One receives "
-                        "$20,000 of qualified dividends: about $3,000 at 15 "
-                        "percent, or possibly zero if total income is low "
-                        "enough for the 0 percent capital-gains bracket."
+                        
+                            "Three retirees each receive $20,000. From a traditional IRA, "
+                            "ordinary income costs about $4,400 at 22%. Selling long-held "
+                            "brokerage shares with $12,000 basis creates an $8,000 "
+                            "long-term gain, about $1,200 at 15%. Qualified dividends cost "
+                            "about $3,000 at 15%, or potentially nothing within the 0% "
+                            "capital-gains bracket."
+                        
                     ),
                 },
                 {
                     "kind": "bar",
                     "title": "Tax on $20,000 by income type",
                     "description": (
-                        "Bars for tax owed on $20,000 received as ordinary "
-                        "income (about $4,400), qualified dividends (about "
-                        "$3,000), and a long-term gain on part of a sale "
-                        "(about $1,200), at the stated illustrative rates."
+                        
+                            "Bars comparing tax on $20,000 as ordinary income, qualified "
+                            "dividends, and a long-term gain within a sale, using stated "
+                            "illustrative rates."
+                        
                     ),
                     "alt_text": (
-                        "Ordinary income tax about $4,400. Qualified "
-                        "dividends about $3,000. Long-term gain of $8,000 "
-                        "within a $20,000 sale about $1,200. Rates are "
-                        "illustrative."
+                        
+                            "Tax is about $4,400 on ordinary income, $3,000 on qualified "
+                            "dividends, and $1,200 on an $8,000 long-term gain; rates "
+                            "illustrative."
+                        
                     ),
                 },
                 {
                     "title": "Change the income type",
                     "instructions": (
-                        "In the sandbox, raise a fixed amount of spending "
-                        "money from each source in turn and vary the cost "
-                        "basis of brokerage sales. Compare tax owed for "
-                        "identical spending."
+                        
+                            "Raise fixed spending money from each source in turn, vary "
+                            "brokerage cost basis, and compare tax owed for identical "
+                            "spending."
+                        
                     ),
                     "inputs": [
                         _inp("amount_needed", "Spending money needed", "USD", 20000, 0, 300000),
@@ -989,9 +998,11 @@ MODULES.append(
                 },
                 {
                     "prompt": (
-                        "Which income types does your household receive "
-                        "each year, and which of them can you time or "
-                        "choose?"
+                        
+                            "Which income types does your household receive annually, and "
+                            "which can you time or choose? Classify last year's tax return; "
+                            "controllable categories are your planning levers."
+                        
                     ),
                     "profile_concepts": [
                         "dividend and interest income",
@@ -1008,18 +1019,20 @@ MODULES.append(
                     _check(
                         "A long-term capital gain is:",
                         [
-                            "Profit on an asset held more than a year, usually taxed at "
-                            "preferential rates",
+                            (
+                                "Profit on an asset held more than a year, usually taxed at "
+                                "preferential rates"
+                            ),
                             "Any profit, taxed as ordinary income",
                             "Tax-free if you are retired",
                             "Only possible inside an IRA",
                         ],
                         0,
-                        "Correct: holding period over a year makes the gain "
-                        "long-term and eligible for 0, 15, or 20 percent "
-                        "federal rates. Short-term gains are ordinary "
-                        "income, and gains inside IRAs are not taxed "
-                        "yearly at all.",
+                        (
+                            "Holding over one year makes gains long-term, eligible for 0%, "
+                            "15%, or 20% federal rates. Short-term gains are ordinary; IRA "
+                            "gains are not taxed annually."
+                        ),
                     ),
                     _check(
                         "Qualified dividends are taxed:",
@@ -1030,21 +1043,22 @@ MODULES.append(
                             "At a flat 25 percent",
                         ],
                         1,
-                        "Correct: qualified dividends get capital-gains "
-                        "rates. Nonqualified dividends and most interest "
-                        "are ordinary income, which is why the label on "
-                        "your tax forms matters.",
+                        (
+                            "Qualified dividends receive capital-gains rates. Nonqualified "
+                            "dividends and most interest are ordinary income, so the "
+                            "classification on tax forms materially affects cost."
+                        ),
                     ),
                 ],
                 {
                     "learned": (
-                        "Ordinary income, long-term gains, and qualified "
-                        "dividends face different rates, and only the gain "
-                        "portion of a sale is taxed."
+                        
+                            "Ordinary income, long-term gains, and qualified dividends face "
+                            "different rates, and only a sale's gain is taxed."
+                        
                     ),
                     "why_it_matters": (
-                        "Choosing the type of income you realize is a "
-                        "primary retirement tax lever."
+                        "Estimate tax per spending dollar by source before choosing withdrawals."
                     ),
                     "can_evaluate": (
                         "You can estimate tax per spending dollar from "
@@ -1057,72 +1071,65 @@ MODULES.append(
             _lesson(
                 "marginal-effective-brackets",
                 "Marginal brackets, effective rates, and the standard deduction",
-                8,
+                5,
                 [
                     "Marginal tax brackets",
                     "Effective tax rates",
                     "Standard deductions",
                 ],
-                "Federal income tax is graduated: income is sliced into "
-                "brackets, and each slice is taxed at its own rate. Your "
-                "marginal rate is the rate on the next dollar, the top "
-                "slice you reach. Your effective rate is total tax "
-                "divided by total income, usually lower than the "
-                "marginal rate when lower brackets and deductions "
-                "apply, though credits or a zero marginal rate can "
-                "break that pattern. The standard deduction is an "
-                "amount of income taxed at zero for most filers, "
-                "larger at age 65 and older. Separately, a temporary "
-                "enhanced senior deduction of up to $6,000 per person "
-                "age 65 or older applies for tax years 2025 through "
-                "2028, phasing out at higher modified adjusted gross "
-                "income; check the IRS figures for the current tax year. "
-                "Crossing into a higher bracket never raises tax "
-                "on income below the threshold; only the dollars above "
-                "it face the higher rate. Decisions about extra income, "
-                "a Roth conversion or a larger withdrawal, should be "
-                "judged at the marginal rate, while overall tax burden "
-                "is described by the effective rate.",
-                "Confusing the two rates causes expensive mistakes: "
-                "refusing income for fear of a bracket jump, or doing a "
-                "large Roth conversion without noticing the top slice is "
-                "taxed far above the household's average rate.",
+                (
+                    "Federal tax is graduated by income slice. Marginal rate prices the "
+                    "next dollar; effective rate, total tax divided by total income, is "
+                    "usually lower through deductions and lower brackets, though credits or "
+                    "a zero marginal rate can change that. The standard deduction taxes an "
+                    "initial slice at zero, larger from 65. An enhanced senior deduction of "
+                    "up to $6,000 per person 65+ applies for 2025-2028, phasing out at "
+                    "higher modified AGI; check current IRS figures."
+                ),
+                (
+                    "Confusing these rates causes costly errors: avoiding income from fear "
+                    "of a bracket jump, although only dollars above a threshold face its "
+                    "rate, or converting without noticing the top slice's cost."
+                ),
                 {
                     "title": "One household, two rates",
                     "body": (
-                        "A retired couple has $100,000 of income and pays "
-                        "$12,000 of federal tax after the standard "
-                        "deduction and lower brackets. Their effective rate "
-                        "is 12 percent. But their next dollar of ordinary "
-                        "income falls in the 22 percent bracket, so an "
-                        "extra $10,000 traditional withdrawal costs about "
-                        "$2,200, not $1,200. Both numbers are correct; they "
-                        "answer different questions."
+                        
+                            "A retired couple has $100,000 income and pays $12,000 federal "
+                            "tax after deductions and lower brackets: a 12% effective rate. "
+                            "Their next ordinary dollar falls in the 22% bracket, so "
+                            "another $10,000 traditional withdrawal costs about $2,200, not "
+                            "$1,200. Both rates are correct; they answer different "
+                            "questions."
+                        
                     ),
                 },
                 {
                     "kind": "stacked-bar",
                     "title": "Income sliced into brackets",
                     "description": (
-                        "A stacked bar of $100,000 of income: the standard "
-                        "deduction slice taxed at zero, then slices at 10, "
-                        "12, and 22 percent, with total tax of $12,000 and "
-                        "the top slice labeled as the marginal rate."
+                        
+                            "Stacked bar of $100,000 income: standard deduction at zero, "
+                            "then 10%, 12%, and 22% slices, with $12,000 total tax and "
+                            "marginal slice labeled."
+                        
                     ),
                     "alt_text": (
-                        "Of $100,000 income, the deduction slice is untaxed "
-                        "and lower slices face 10 and 12 percent; only the "
-                        "top slice faces 22 percent. Total tax $12,000 is a "
-                        "12 percent effective rate."
+                        
+                            "The deduction slice is untaxed; lower slices face 10% and 12%, "
+                            "only the top 22%. Total tax $12,000 equals a 12% effective "
+                            "rate."
+                        
                     ),
                 },
                 {
                     "title": "Add income, watch both rates",
                     "instructions": (
-                        "In the sandbox, add ordinary income in steps and "
-                        "watch the marginal rate jump at bracket thresholds "
-                        "while the effective rate rises slowly. Find how "
-                        "much room remains in the current bracket."
+                        
+                            "Add ordinary income in steps; watch marginal rate jump at "
+                            "thresholds, effective rate rise slowly, and measure room "
+                            "remaining in the current bracket."
+                        
                     ),
                     "inputs": [
                         _inp("base_income", "Existing taxable income", "USD", 80000, 0, 1000000),
@@ -1136,9 +1143,11 @@ MODULES.append(
                 },
                 {
                     "prompt": (
-                        "What are your household's marginal and effective "
-                        "rates, and how much room is left in your current "
-                        "bracket this year?"
+                        
+                            "What are your marginal and effective rates, and how much "
+                            "bracket room remains this year? Your return gives effective "
+                            "rate; filing-status tables give marginal rate."
+                        
                     ),
                     "profile_concepts": [
                         "taxable income",
@@ -1161,11 +1170,11 @@ MODULES.append(
                             "Your standard deduction disappears",
                         ],
                         1,
-                        "Correct: brackets are slices. Earning one dollar "
-                        "into the 22 percent bracket taxes that dollar at "
-                        "22 percent and leaves lower slices untouched, so "
-                        "extra income never makes you poorer through "
-                        "brackets alone.",
+                        (
+                            "Brackets are slices: one dollar into the 22% bracket is taxed "
+                            "at 22%, leaving lower slices unchanged. Extra income alone "
+                            "does not make you poorer."
+                        ),
                     ),
                     _check(
                         "A Roth conversion decision should mainly be judged by:",
@@ -1176,20 +1185,23 @@ MODULES.append(
                             "Your state sales tax rate",
                         ],
                         1,
-                        "Correct: converted dollars stack on top of other "
-                        "income, so their cost is the marginal rate they "
-                        "land in, compared with the marginal rate expected "
-                        "when traditional money would otherwise come out.",
+                        (
+                            "Converted dollars stack atop other income. Compare their "
+                            "current marginal rate with the marginal rate expected when "
+                            "traditional funds would otherwise be withdrawn."
+                        ),
                     ),
                 ],
                 {
                     "learned": (
-                        "Marginal rate prices the next dollar, effective "
-                        "rate summarizes the whole bill, and the standard "
-                        "deduction taxes the first slice at zero."
+                        "Marginal rate prices the next dollar."
                     ),
                     "why_it_matters": (
-                        "Bracket room is the raw material for conversions " "and withdrawal timing."
+                        
+                            "effective rate summarizes the total bill. the standard "
+                            "deduction zero-rates the first slice. Measure bracket room "
+                            "before conversions or added withdrawals."
+                        
                     ),
                     "can_evaluate": (
                         "You can price extra income correctly and measure "
@@ -1202,77 +1214,67 @@ MODULES.append(
             _lesson(
                 "rmds-social-security-niit-irmaa",
                 "RMDs, Social Security taxation, NIIT, and IRMAA",
-                9,
+                6,
                 [
                     "Required minimum distributions",
                     "Social Security taxation",
                     "Net Investment Income Tax (NIIT)",
                     "Medicare IRMAA",
                 ],
-                "Several rules make extra income cost more than its "
-                "bracket rate. Required minimum distributions force "
-                "withdrawals from traditional accounts starting at age 73 "
-                "for those born 1951-1959 and 75 for those born in 1960 "
-                "or later, calculated from the prior year-end balance "
-                "and a life-expectancy divisor; missing one carries a "
-                "25 percent excise tax on the shortfall, generally "
-                "reducible to 10 percent if corrected timely. Social Security "
-                "taxation phases in with "
-                "other income: depending on combined income, up to 85 "
-                "percent of benefits become taxable, so an extra dollar "
-                "can also pull 85 cents of benefits into taxable income. "
-                "The Net Investment Income Tax adds 3.8 percent on "
-                "investment income above modified adjusted gross income "
-                "thresholds that are not inflation-indexed. Medicare "
-                "IRMAA surcharges raise Part B and Part D premiums in "
-                "tiers based on income from two years earlier, with "
-                "cliff edges: one dollar over a threshold can raise "
-                "premiums for a full year. Together these create "
-                "effective marginal rates well above the bracket rate in "
-                "certain income ranges.",
-                "Retirement income planning is largely about steering "
-                "between these thresholds: filling low brackets without "
-                "tripping IRMAA tiers, NIIT, or the Social Security "
-                "phase-in, and shrinking future RMDs before they force "
-                "income you do not need.",
+                (
+                    "RMDs from traditional accounts begin at 73 if born 1951-1959, or 75 if "
+                    "born 1960 or later, using prior year-end balance and a life-expectancy "
+                    "divisor. Rising combined income makes up to 85% of Social Security "
+                    "taxable. NIIT adds 3.8% on investment income above non-indexed "
+                    "modified AGI thresholds. IRMAA raises Medicare Part B and D premiums "
+                    "in cliff-edged tiers based on income two years earlier. Together, "
+                    "these can push effective marginal rates well above bracket rates."
+                ),
+                (
+                    "Fill low brackets without tripping IRMAA, NIIT, or Social Security "
+                    "phase-in, where an extra dollar can pull in 85 cents of benefits, and "
+                    "reduce RMDs; shortfalls face 25% excise tax, generally 10% if timely "
+                    "corrected."
+                ),
                 {
                     "title": "An RMD and a cliff edge",
                     "body": (
-                        "At 73, a traditional IRA of $800,000 with a "
-                        "divisor of about 26.5 requires a distribution of "
-                        "roughly $30,200, taxed as ordinary income whether "
-                        "the money is needed or not. Separately, a couple "
-                        "whose income lands one dollar above an IRMAA "
-                        "threshold can pay hundreds of dollars more in "
-                        "Medicare premiums for a year, two years later, "
-                        "because IRMAA tiers are cliffs, not gradual "
-                        "phase-ins. Small income decisions near thresholds "
-                        "have outsized costs."
+                        
+                            "At 73, an $800,000 traditional IRA with divisor about 26.5 "
+                            "requires roughly $30,200, taxed as ordinary income whether "
+                            "needed or not. Separately, income one dollar above an IRMAA "
+                            "threshold can cost a couple hundreds more in Medicare premiums "
+                            "for a year, two years later. Near thresholds, small income "
+                            "decisions have outsized costs."
+                        
                     ),
                 },
                 {
                     "kind": "step",
                     "title": "Premiums step up at IRMAA thresholds",
                     "description": (
-                        "A step chart of Medicare premiums against income, "
-                        "flat within each tier and jumping at thresholds, "
-                        "with a marker showing one dollar over a threshold "
-                        "triggering the full step."
+                        
+                            "Step chart of Medicare premiums against income: flat within "
+                            "IRMAA tiers, jumping at thresholds, with one dollar over "
+                            "triggering the full step."
+                        
                     ),
                     "alt_text": (
-                        "Medicare IRMAA premiums are flat inside income "
-                        "tiers and jump at thresholds. One dollar over a "
-                        "threshold triggers the higher premium for a full "
-                        "year, based on income from two years earlier."
+                        
+                            "IRMAA premiums are flat within income tiers and jump at "
+                            "thresholds. One dollar over raises premiums for a year, using "
+                            "income from two years earlier."
+                        
                     ),
                 },
                 {
                     "title": "Push income across thresholds",
                     "instructions": (
-                        "In the sandbox, add traditional withdrawals or a "
-                        "conversion on top of Social Security and watch "
-                        "taxable benefits, NIIT exposure, and IRMAA tiers "
-                        "change as income crosses each threshold."
+                        
+                            "Add traditional withdrawals or conversions atop Social "
+                            "Security; watch taxable benefits, NIIT exposure, and IRMAA "
+                            "tiers as thresholds are crossed."
+                        
                     ),
                     "inputs": [
                         _inp(
@@ -1309,9 +1311,12 @@ MODULES.append(
                 },
                 {
                     "prompt": (
-                        "How close is your income to the next IRMAA tier, "
-                        "and how large will your first RMD be at current "
-                        "balances?"
+                        
+                            "How close is your income to the next IRMAA tier, and how large "
+                            "is your first RMD likely to be? Estimate it as traditional "
+                            "balance divided by roughly 26 at 73; compare current Medicare "
+                            "tiers."
+                        
                     ),
                     "profile_concepts": [
                         "modified adjusted gross income",
@@ -1335,10 +1340,11 @@ MODULES.append(
                             "Your age alone",
                         ],
                         1,
-                        "Correct: Medicare looks back two years, and tiers "
-                        "are cliffs. A large conversion at 63 can raise "
-                        "premiums at 65, which is why conversion timing "
-                        "around Medicare age needs care.",
+                        (
+                            "Medicare uses income from two years earlier and cliff-edged "
+                            "tiers. A large conversion at 63 can therefore raise premiums "
+                            "at 65."
+                        ),
                     ),
                     _check(
                         "At most, what share of Social Security benefits is federally taxable?",
@@ -1349,20 +1355,22 @@ MODULES.append(
                             "Benefits are never taxable",
                         ],
                         1,
-                        "Correct: depending on combined income, 0, up to "
-                        "50, or up to 85 percent of benefits are taxable. "
-                        "At least 15 percent is always excluded.",
+                        (
+                            "Combined income determines whether 0%, up to 50%, or up to 85% "
+                            "of benefits are taxable. At least 15% is always excluded."
+                        ),
                     ),
                 ],
                 {
                     "learned": (
-                        "RMDs force income, Social Security taxation phases "
-                        "in, NIIT adds 3.8 percent above thresholds, and "
-                        "IRMAA tiers are cliffs based on income two years "
-                        "prior."
+                        
+                            "RMDs force income, Social Security taxation phases in, NIIT "
+                            "adds 3.8% above thresholds, and IRMAA cliffs use income from "
+                            "two years prior."
+                        
                     ),
                     "why_it_matters": (
-                        "Threshold management is where retirement tax " "planning earns its keep."
+                        "Identify ranges where extra dollars cost disproportionately."
                     ),
                     "can_evaluate": (
                         "You can spot income ranges where extra dollars "
@@ -1379,81 +1387,66 @@ MODULES.append(
             _lesson(
                 "roth-conversions-withdrawal-ordering",
                 "Roth conversions and tax-efficient withdrawal ordering",
-                9,
+                6,
                 [
                     "Roth conversions",
                     "Withdrawal ordering",
                     "Tax-efficient retirement income",
                 ],
-                "A Roth conversion moves money from a traditional "
-                "account to a Roth account, paying ordinary income tax "
-                "on the converted amount now in exchange for tax-free "
-                "qualified withdrawals later and smaller future RMDs. "
-                "Conversions are most attractive in low-income years, "
-                "often between retirement and the start of Social "
-                "Security and RMDs, when bracket room is cheap. "
-                "Withdrawal ordering is the sequence in which accounts "
-                "are tapped: a common starting point is required "
-                "distributions first, then taxable brokerage, then "
-                "traditional up to a bracket or IRMAA threshold, then "
-                "Roth last, but the right order depends on brackets now "
-                "versus later, estate goals, and thresholds. "
-                "Tax-efficient retirement income means managing the "
-                "whole picture yearly: filling low brackets deliberately, "
-                "using capital-gains brackets and loss harvesting, "
-                "watching IRMAA and NIIT thresholds, and keeping Roth "
-                "money for high-expense years when extra ordinary income "
-                "would be costly. RETpy's tax engine models brackets, "
-                "Social Security taxation, NIIT, and IRMAA; state rules "
-                "and some credits are simplified, so treat results as "
-                "estimates.",
-                "Over a 30-year retirement, ordering and conversion "
-                "decisions can change lifetime taxes by tens of "
-                "thousands of dollars without changing investments or "
-                "spending at all.",
+                (
+                    "A Roth conversion moves traditional funds to Roth, paying ordinary tax "
+                    "now for tax-free qualified withdrawals and smaller future RMDs. It is "
+                    "most attractive in low-income years, often after retirement but before "
+                    "Social Security and RMDs, when bracket room is inexpensive. A common "
+                    "withdrawal order is RMDs, brokerage, traditional to a bracket or IRMAA "
+                    "threshold, then Roth; the optimum depends on current versus future "
+                    "brackets, estate goals, and thresholds."
+                ),
+                (
+                    "Ordering and conversions can change tax by tens of thousands over 30 "
+                    "years without altering spending or investments. Fill low brackets, use "
+                    "gains brackets and loss harvesting, watch IRMAA/NIIT, and preserve "
+                    "Roth for high-expense years."
+                ),
                 {
                     "title": "Filling a bracket on purpose",
                     "body": (
-                        "A couple retires at 62, delays Social Security, "
-                        "and has little other income. Each year they "
-                        "convert traditional IRA money within the 12 "
-                        "percent bracket, converting about $60,000 a "
-                        "year at low rates, well short of filling that "
-                        "bracket once the standard deduction is counted."
-                        "Over eight years roughly "
-                        "$480,000 moves to Roth, future RMDs shrink "
-                        "substantially, and later withdrawals for spending "
-                        "can come from Roth without raising taxable income. "
-                        "The same conversions after RMDs and Social "
-                        "Security begin might have landed in the 22 or 24 "
-                        "percent bracket instead."
+                        
+                            "A couple retires at 62, delays Social Security, and has little "
+                            "other income. Converting about $60,000 annually within the 12% "
+                            "bracket for eight years moves roughly $480,000 to Roth, well "
+                            "short of filling that bracket after the standard deduction. "
+                            "Future RMDs shrink, and Roth spending need not raise taxable "
+                            "income. Later conversions might face 22% or 24%."
+                        
                     ),
                 },
                 {
                     "kind": "bar",
                     "title": "Traditional balance with and without conversions",
                     "description": (
-                        "Bars comparing the traditional IRA balance at age "
-                        "73 with no conversions versus eight years of "
-                        "bracket-filling conversions, showing a much "
-                        "smaller balance and first RMD in the conversion "
-                        "case."
+                        
+                            "Bars comparing traditional IRA balance and first RMD at 73 "
+                            "without conversions versus after eight years of "
+                            "bracket-filling conversions annually."
+                        
                     ),
                     "alt_text": (
-                        "Without conversions the traditional balance and "
-                        "first required distribution at 73 are large. With "
-                        "eight years of conversions within the 12 percent "
-                        "bracket, about $480,000 has moved to Roth and the "
-                        "first RMD is far smaller."
+                        
+                            "Eight years converting within the 12% bracket moves about "
+                            "$480,000 to Roth, leaving a much smaller traditional balance "
+                            "and first RMD at 73."
+                        
                     ),
                 },
                 {
                     "title": "Convert and reorder",
                     "instructions": (
-                        "In the sandbox, try conversion amounts that fill "
-                        "different brackets and compare lifetime tax and "
-                        "RMDs. Then change withdrawal ordering and watch "
-                        "taxable income by year."
+                        
+                            "Try conversions filling different brackets and compare "
+                            "lifetime tax and RMDs; then reorder withdrawals and observe "
+                            "taxable income by year."
+                        
                     ),
                     "inputs": [
                         _inp(
@@ -1479,9 +1472,11 @@ MODULES.append(
                 },
                 {
                     "prompt": (
-                        "Do you have low-income years before Social "
-                        "Security and RMDs when conversions would be cheap, "
-                        "and which account do you withdraw from first now?"
+                        
+                            "Do low-income years before Social Security and RMDs offer a "
+                            "conversion window, and which account funds spending first now? "
+                            "Map annual income through age 75 to identify any valley."
+                        
                     ),
                     "profile_concepts": [
                         "traditional and Roth balances",
@@ -1504,37 +1499,42 @@ MODULES.append(
                             "Tax rates are about to fall sharply",
                         ],
                         1,
-                        "Correct: converting in low-income years pays low "
-                        "marginal rates now to avoid higher rates on future "
-                        "RMDs, and shrinks those RMDs. Converting at peak "
-                        "income does the opposite.",
+                        (
+                            "Low-income years offer inexpensive bracket room: pay lower "
+                            "marginal rates now, reduce future RMDs, and avoid higher rates "
+                            "later. Peak-income conversions reverse that logic."
+                        ),
                     ),
                     _check(
                         "A common tax-efficient withdrawal order is:",
                         [
                             "Roth first, then traditional, then brokerage",
-                            "RMDs first, then brokerage, then traditional to a threshold, then "
-                            "Roth",
+                            (
+                                "RMDs first, then brokerage, then traditional to a "
+                                "threshold, then Roth"
+                            ),
                             "Traditional only, until it is empty",
                             "Whichever account is largest",
                         ],
                         1,
-                        "Correct as a starting point: take forced income, "
-                        "spend lightly taxed brokerage money, fill brackets "
-                        "with traditional withdrawals, and preserve Roth "
-                        "for flexibility. The best order still depends on "
-                        "brackets now versus later.",
+                        (
+                            "As a guide, take forced income, use lightly taxed brokerage "
+                            "funds, fill brackets with traditional withdrawals, and "
+                            "preserve Roth flexibility; brackets may justify order changes."
+                        ),
                     ),
                 ],
                 {
                     "learned": (
-                        "Conversions trade tax now for tax-free income and "
-                        "smaller RMDs later; ordering accounts deliberately "
-                        "manages brackets and thresholds each year."
+                        "Conversions exchange tax now for tax-free income and smaller RMDs."
                     ),
                     "why_it_matters": (
-                        "Lifetime tax is often decided by timing and "
-                        "ordering, not by investments."
+                        
+                            "ordering manages brackets and thresholds. RETpy models "
+                            "brackets, Social Security taxation, NIIT, and IRMAA, but "
+                            "simplifies state rules and some credits. treat results as "
+                            "estimates."
+                        
                     ),
                     "can_evaluate": (
                         "You can identify conversion windows and judge an "
@@ -1574,63 +1574,61 @@ MODULES.append(
             _lesson(
                 "how-social-security-works",
                 "How Social Security works and full retirement age",
-                8,
+                5,
                 ["How Social Security works", "Full retirement age"],
-                "Social Security retirement benefits are based on your "
-                "highest 35 years of earnings, indexed for wage growth "
-                "and run through a progressive formula that replaces a "
-                "larger share of income for lower earners. You generally "
-                "need 40 quarters of covered work, about ten years, to "
-                "qualify on your own record. Full retirement age is the "
-                "age at which you receive your full benefit amount: 67 "
-                "for those born in 1960 or later, and between 66 and 67 "
-                "for earlier birth years. Benefits are not a savings "
-                "account with your name on it; current payroll taxes "
-                "fund current benefits, and Congress can change taxes, "
-                "benefits, or ages. Long-range projections show a "
-                "funding shortfall in the 2030s that, if unaddressed, "
-                "would reduce payable benefits rather than eliminate "
-                "them, so plans often test a haircut scenario.",
-                "Social Security is inflation-adjusted lifetime income "
-                "most households cannot buy privately at any price. "
-                "Understanding how the amount is set, and that it "
-                "rewards a full 35-year record, frames claiming and "
-                "work decisions.",
+                (
+                    "Benefits are based on your highest 35 years of indexed earnings, "
+                    "through a progressive formula replacing more income for lower earners. "
+                    "Qualifying on your own record generally requires 40 quarters—about ten "
+                    "years—of covered work. Full retirement age is 67 if born in 1960 or "
+                    "later, 66–67 for earlier years. Current payroll taxes fund current "
+                    "benefits; Congress can change the rules, and a projected 2030s "
+                    "shortfall would reduce, not eliminate, payable benefits if "
+                    "unaddressed."
+                ),
+                (
+                    "This is inflation-adjusted lifetime income few households could buy "
+                    "privately. Knowing how the amount is set—and that a full 35-year "
+                    "record matters—frames work and claiming decisions."
+                ),
                 {
                     "title": "Thirty-five years count",
                     "body": (
-                        "Two workers earn the same salary, but one works "
-                        "35 years and the other 25, with ten zero years "
-                        "averaged in. The 25-year worker's benefit is "
-                        "meaningfully lower, because zeros are part of the "
-                        "35-year average. A few extra years of work late in "
-                        "a career can replace zero or low early years and "
-                        "raise the benefit permanently, on top of delaying "
-                        "claiming."
+                        
+                            "Two workers earn the same salary; one works 35 years, the "
+                            "other 25. The second has ten zero years in the average and a "
+                            "materially lower benefit. Working longer late in a career can "
+                            "replace zero or low early years, permanently raising the "
+                            "benefit before claiming age is even considered."
+                        
                     ),
                 },
                 {
                     "kind": "bar",
                     "title": "Earnings years that count",
                     "description": (
-                        "Thirty-five yearly earnings bars, with the highest "
-                        "35 highlighted for one worker and ten zero years "
-                        "shown for a worker with only 25 years of earnings."
+                        
+                            "Thirty-five earnings bars for each worker, side by side: all "
+                            "years counted for one, ten zero years included for the 25-year "
+                            "worker."
+                        
                     ),
                     "alt_text": (
-                        "Benefits use the highest 35 years of indexed "
-                        "earnings. A worker with 25 years of earnings has "
-                        "ten zeros in the average and a lower benefit than "
-                        "an otherwise identical 35-year worker."
+                        
+                            "Benefits use the highest 35 indexed years. Ten zero years "
+                            "lower the 25-year worker's average and benefit versus an "
+                            "identical 35-year worker."
+                        
                     ),
                 },
                 {
                     "title": "Replace the zero years",
                     "instructions": (
-                        "In the sandbox, vary years of earnings and "
-                        "claiming age and watch the estimated benefit. "
-                        "Note how extra work years and later claiming each "
-                        "raise it, through different mechanisms."
+                        
+                            "Vary years of earnings and claiming age. Note separately how "
+                            "replacing zero years raises the base benefit and how claiming "
+                            "age scales it permanently."
+                        
                     ),
                     "inputs": [
                         _inp("years_of_earnings", "Years of covered earnings", "years", 35, 10, 45),
@@ -1652,9 +1650,11 @@ MODULES.append(
                 },
                 {
                     "prompt": (
-                        "How many years of earnings are on your record, and "
-                        "what is your estimated benefit at full retirement "
-                        "age?"
+                        
+                            "How many earnings years are on your record, and what is your "
+                            "estimated full-retirement-age benefit? Your ssa.gov statement "
+                            "shows estimates at 62, full retirement age, and 70."
+                        
                     ),
                     "profile_concepts": [
                         "Social Security benefit estimate",
@@ -1677,29 +1677,32 @@ MODULES.append(
                             "Your account balance at retirement",
                         ],
                         1,
-                        "Correct: the highest 35 years, indexed and run "
-                        "through a progressive formula. There is no "
-                        "personal account balance; current taxes fund "
-                        "current benefits.",
+                        (
+                            "The highest 35 indexed years, through a progressive formula. "
+                            "There is no personal account; current taxes fund current "
+                            "benefits."
+                        ),
                     ),
                     _check(
                         "Full retirement age for someone born in 1962 is:",
                         ["62", "65", "67", "70"],
                         2,
-                        "Correct: 67 for those born in 1960 or later. "
-                        "Claiming before it reduces the benefit; delaying "
-                        "past it, to 70, increases it.",
+                        (
+                            "It is 67 for those born in 1960 or later. Claiming earlier "
+                            "reduces the benefit; delaying to 70 increases it."
+                        ),
                     ),
                 ],
                 {
                     "learned": (
-                        "Benefits come from the highest 35 years of "
-                        "earnings, full retirement age is 67 for those born "
-                        "in 1960 or later, and the system is pay-as-you-go "
-                        "with a projected shortfall to plan around."
+                        "Benefits reflect the highest 35 indexed years."
                     ),
                     "why_it_matters": (
-                        "It is likely your largest inflation-adjusted " "lifetime income source."
+                        
+                            "full retirement age is 67 for those born in 1960 or later. The "
+                            "pay-as-you-go system faces a projected shortfall, so test a "
+                            "reduced-benefit scenario."
+                        
                     ),
                     "can_evaluate": (
                         "You can read a benefit statement and know what " "moves the numbers."
@@ -1711,72 +1714,62 @@ MODULES.append(
             _lesson(
                 "claiming-early-versus-late",
                 "Claiming early versus late, and COLAs",
-                9,
+                6,
                 [
                     "Claiming early versus late",
                     "Cost-of-living adjustments",
                 ],
-                "You may claim retirement benefits as early as 62, with "
-                "a permanent reduction: at 62 with full retirement age "
-                "67, the benefit is about 30 percent lower than the full "
-                "amount. Delaying past full retirement age earns delayed "
-                "retirement credits of about 8 percent a year to age 70, "
-                "for a benefit about 24 percent higher than at 67. "
-                "Cost-of-living adjustments, COLAs, are applied to "
-                "the benefit computation starting with the year you "
-                "reach 62, whether or not you have claimed, so "
-                "delaying does not forfeit inflation adjustments. "
-                "Delayed retirement credits are separate: they accrue "
-                "only from full retirement age to 70. Claiming early gets more, smaller checks; "
-                "delaying gets fewer, larger, inflation-adjusted checks "
-                "for life, which also raises the survivor benefit for a "
-                "spouse. Health, family longevity, cash needs, taxes, "
-                "and whether you keep working all bear on the choice; "
-                "there is no single right age, but delaying is often "
-                "the cheapest longevity insurance available.",
-                "Claiming age is one of the largest financial decisions "
-                "in retirement, easily worth six figures over a long "
-                "life, and it interacts with taxes, Roth conversions, "
-                "and survivor income.",
+                (
+                    "You may claim at 62, permanently reducing the benefit about 30% versus "
+                    "full retirement age 67. Delaying past 67 earns credits of about 8% a "
+                    "year to 70—about 24% above the full amount. COLAs enter the "
+                    "calculation from age 62 whether or not you claim; delayed credits are "
+                    "separate, accruing only from full retirement age to 70. Delaying also "
+                    "raises a spouse's survivor benefit. Health, longevity, cash needs, "
+                    "taxes, and work all matter."
+                ),
+                (
+                    "Claiming age can change lifetime income by six figures. It also "
+                    "affects taxes, Roth-conversion room, portfolio withdrawals in your "
+                    "60s, and the income a surviving spouse keeps."
+                ),
                 {
                     "title": "Three claiming ages",
                     "body": (
-                        "With a full benefit of $2,000 a month at 67, "
-                        "claiming at 62 pays about $1,400 and waiting to 70 "
-                        "pays about $2,480, before COLAs. The early claimer "
-                        "collects about $84,000 before the 67 claimer "
-                        "starts; the $600 monthly difference repays that by "
-                        "about age 79, ignoring taxes and investment "
-                        "returns. The 70 claimer gives up about $72,000 "
-                        "versus claiming at 67 and catches up around age "
-                        "82 to 83, then stays ahead for life, with a larger "
-                        "survivor benefit as well. Both breakevens ignore "
-                        "taxes, investment returns, and survivor value."
+                        
+                            "A $2,000 benefit at 67 becomes about $1,400 at 62 or $2,480 at "
+                            "70, before COLAs. Claiming at 62 collects about $84,000 before "
+                            "67; the $600 monthly gap closes it around age 79. Waiting to "
+                            "70 forgoes about $72,000 versus 67 and catches up around "
+                            "82–83. These breakevens ignore taxes, investment returns, and "
+                            "survivor value."
+                        
                     ),
                 },
                 {
                     "kind": "line",
                     "title": "Cumulative benefits by claiming age",
                     "description": (
-                        "Three cumulative-benefit lines for claiming at "
-                        "62, 67, and 70 starting from a $2,000 full "
-                        "benefit, crossing near ages 79 and 82 to 83, with "
-                        "the age-70 line highest thereafter."
+                        
+                            "Cumulative benefits for claiming at 62, 67, and 70 from a "
+                            "$2,000 full benefit, crossing near ages 79 and 82–83."
+                        
                     ),
                     "alt_text": (
-                        "Claiming at 62 pays about $1,400 a month, at 67 "
-                        "$2,000, at 70 about $2,480. Cumulative totals "
-                        "cross near age 79 for 62 versus 67 and near 82 to "
-                        "83 for 67 versus 70, before taxes and COLAs."
+                        
+                            "Monthly benefits are about $1,400 at 62, $2,000 at 67, and "
+                            "$2,480 at 70. Cumulative totals cross near 79 and 82–83, "
+                            "before taxes and COLAs."
+                        
                     ),
                 },
                 {
                     "title": "Compare claiming ages",
                     "instructions": (
-                        "In the sandbox, compare claiming at 62, 67, and "
-                        "70: monthly benefit, cumulative benefits by age, "
-                        "and the portfolio withdrawals each choice "
-                        "requires in your 60s."
+                        
+                            "Compare claiming at 62, 67, and 70: monthly income, cumulative "
+                            "benefits by age, and the savings needed to bridge any delay."
+                        
                     ),
                     "inputs": [
                         _inp(
@@ -1799,8 +1792,11 @@ MODULES.append(
                 },
                 {
                     "prompt": (
-                        "What would claiming at 62, 67, and 70 each pay "
-                        "you, and what would bridge the gap if you delay?"
+                        
+                            "What would claiming at 62, 67, and 70 each pay you, and what "
+                            "would bridge the gap if you delay? Your ssa.gov statement "
+                            "lists all three amounts."
+                        
                     ),
                     "profile_concepts": [
                         "Social Security benefit estimates by age",
@@ -1818,10 +1814,10 @@ MODULES.append(
                         "Claiming at 62 with full retirement age 67 reduces the benefit by about:",
                         ["10 percent", "20 percent", "30 percent", "50 percent"],
                         2,
-                        "Correct: about 30 percent, permanently, plus "
-                        "smaller COLA dollar amounts thereafter. Delaying "
-                        "to 70 instead pays about 24 percent more than at "
-                        "67.",
+                        (
+                            "About 30%, permanently, with smaller COLA dollar amounts "
+                            "thereafter. Delaying to 70 pays about 24% more than at 67."
+                        ),
                     ),
                     _check(
                         "If you delay claiming past 62, COLAs:",
@@ -1832,22 +1828,23 @@ MODULES.append(
                             "Replace delayed retirement credits",
                         ],
                         1,
-                        "Correct: COLAs enter the benefit computation "
-                        "from the year you reach 62 whether or not you "
-                        "have claimed. Delayed credits are separate and "
-                        "add about 8 percent a year only from full "
-                        "retirement age to 70.",
+                        (
+                            "COLAs enter the calculation from age 62 whether or not you "
+                            "claim. Delayed credits add about 8% yearly only from full "
+                            "retirement age to 70."
+                        ),
                     ),
                 ],
                 {
                     "learned": (
-                        "Early claiming cuts the benefit about 30 percent "
-                        "at 62, delaying to 70 raises it about 24 percent "
-                        "over the full amount, and COLAs apply either way."
+                        "Claiming at 62 cuts the benefit about 30%."
                     ),
                     "why_it_matters": (
-                        "It sets your inflation-adjusted income floor and "
-                        "your spouse's survivor benefit."
+                        
+                            "delaying to 70 raises it about 24% above the full amount. "
+                            "COLAs apply either way, and delaying strengthens survivor "
+                            "income."
+                        
                     ),
                     "can_evaluate": (
                         "You can compare claiming ages by monthly income, "
@@ -1860,76 +1857,61 @@ MODULES.append(
             _lesson(
                 "spousal-and-survivor-benefits",
                 "Spousal and survivor benefits",
-                8,
+                5,
                 ["Spousal benefits", "Survivor benefits"],
-                "A spouse may claim a spousal benefit of up to 50 "
-                "percent of the worker's full-retirement-age benefit, if "
-                "the spouse claims at their own full retirement age; "
-                "claiming earlier reduces it, and the worker generally "
-                "must have claimed first. Spousal benefits do not grow "
-                "with delayed credits past the spouse's full retirement "
-                "age. Claiming a spousal benefit generally counts as "
-                "claiming your own retirement benefit too, called "
-                "deemed filing, so you receive the higher applicable "
-                "amount rather than both in full. Survivor benefits "
-                "are different and usually larger: a surviving spouse "
-                "can receive up to 100 percent of what the deceased "
-                "worker was receiving, or would have received, "
-                "including delayed credits, generally from age 60 "
-                "with reductions, or 50 if disabled. If the deceased "
-                "claimed a reduced benefit before full retirement age, "
-                "a cap generally limits the survivor benefit to 82.5 "
-                "percent of the deceased worker's full benefit amount. A "
-                "survivor may claim one benefit first and "
-                "switch to the other later, a flexibility retirement "
-                "benefits no longer offer. Divorced spouses may qualify "
-                "on an ex-spouse's record after a marriage of at least "
-                "ten years, but remarriage generally ends eligibility "
-                "for a divorced-spouse benefit while that marriage "
-                "lasts; survivor rules differ, including an exception "
-                "for remarriage at age 60 or later. When one spouse dies, the household keeps "
-                "the larger of the two benefits and loses the smaller, "
-                "while many expenses continue, which is why the higher "
-                "earner's claiming age matters so much.",
-                "Couples should claim as a household, not as two "
-                "individuals. The survivor rule means one benefit will "
-                "disappear, and planning for that income drop is "
-                "essential.",
+                (
+                    "A spousal benefit is up to 50% of the worker's full-retirement-age "
+                    "benefit if claimed at the spouse's own full retirement age; earlier "
+                    "claiming reduces it, the worker generally must claim first, and it "
+                    "earns no delayed credits. Deemed filing means claiming spousal "
+                    "generally counts as claiming your own benefit too—you receive the "
+                    "higher applicable amount, not both in full. Survivor benefits can "
+                    "reach 100%, including delayed credits."
+                ),
+                (
+                    "Claim as a household, not two individuals. At the first death the "
+                    "smaller benefit ends while many expenses continue and the survivor "
+                    "files as single, so protecting survivor income is central."
+                ),
                 {
                     "title": "One check disappears",
                     "body": (
-                        "A couple receives $3,000 and $1,500 a month. When "
-                        "the higher earner dies, the survivor keeps $3,000 "
-                        "and loses $1,500: household Social Security income "
-                        "falls by a third, while housing, insurance, and "
-                        "many other costs barely change, and the survivor "
-                        "files taxes as a single person in narrower "
-                        "brackets. Had the higher earner delayed to 70, "
-                        "the survivor benefit would have been larger still."
+                        
+                            "A couple receives $3,000 and $1,500 monthly. If the higher "
+                            "earner dies, the survivor keeps $3,000; household benefits "
+                            "fall by a third. Survivor benefits generally begin at 60 with "
+                            "reductions, or 50 if disabled, and can precede switching to "
+                            "one's own benefit. If the deceased claimed early, the survivor "
+                            "benefit is generally capped at 82.5% of their full benefit."
+                        
                     ),
                 },
                 {
                     "kind": "bar",
                     "title": "Household benefits before and after a death",
                     "description": (
-                        "Bars showing combined benefits of $4,500 a month "
-                        "while both spouses live and $3,000 for the "
-                        "survivor, the smaller $1,500 benefit having ended."
+                        
+                            "Household benefits of $4,500 monthly while both spouses live, "
+                            "falling to $3,000 for the survivor when the smaller benefit "
+                            "ends."
+                        
                     ),
                     "alt_text": (
-                        "Together the couple receives $3,000 plus $1,500, "
-                        "or $4,500 a month. After the higher earner dies, "
-                        "the survivor keeps $3,000 and household benefit "
-                        "income falls by one third."
+                        
+                            "Together the couple receives $3,000 plus $1,500. After the "
+                            "higher earner dies, the survivor keeps $3,000—one third less "
+                            "household benefit income."
+                        
                     ),
                 },
                 {
                     "title": "Model losing one benefit",
                     "instructions": (
-                        "In the sandbox, enter both spouses' benefits and "
-                        "spending, then remove the smaller benefit and "
-                        "switch to single tax brackets. See the income gap "
-                        "the survivor would face."
+                        
+                            "Enter both benefits and spending, then remove the smaller "
+                            "benefit and apply single-filer tax brackets to see the "
+                            "survivor's income gap."
+                        
                     ),
                     "inputs": [
                         _inp(
@@ -1955,8 +1937,12 @@ MODULES.append(
                 },
                 {
                     "prompt": (
-                        "If either of you died this year, what would the "
-                        "survivor's income and tax filing status look like?"
+                        
+                            "If either of you died this year, what would the survivor keep? "
+                            "Divorced spouses may qualify after ten years of marriage; "
+                            "remarriage generally ends that eligibility, except survivor "
+                            "remarriage at 60 or later."
+                        
                     ),
                     "profile_concepts": [
                         "both spouses' benefit estimates",
@@ -1979,10 +1965,11 @@ MODULES.append(
                             "Ends entirely",
                         ],
                         1,
-                        "Correct: the survivor receives up to 100 percent "
-                        "of the larger benefit, including delayed credits, "
-                        "and the smaller benefit stops. Expenses fall by "
-                        "much less.",
+                        (
+                            "The survivor can receive up to 100% of the larger benefit, "
+                            "including delayed credits. The smaller benefit stops; expenses "
+                            "fall far less."
+                        ),
                     ),
                     _check(
                         "The maximum spousal benefit is:",
@@ -1993,22 +1980,23 @@ MODULES.append(
                             "A flat amount set yearly",
                         ],
                         1,
-                        "Correct: up to 50 percent of the worker's full "
-                        "benefit if the spouse claims at their own full "
-                        "retirement age. It does not include the worker's "
-                        "delayed credits; survivor benefits do.",
+                        (
+                            "Up to 50% of the worker's full benefit at the spouse's full "
+                            "retirement age. It excludes delayed credits; survivor benefits "
+                            "include them."
+                        ),
                     ),
                 ],
                 {
                     "learned": (
-                        "Spousal benefits cap at 50 percent of the "
-                        "worker's full benefit; survivor benefits can reach "
-                        "100 percent including delayed credits, and the "
-                        "smaller benefit ends at the first death."
+                        "Spousal benefits cap at 50% of the worker's full benefit."
                     ),
                     "why_it_matters": (
-                        "Household claiming strategy protects the survivor, "
-                        "who faces lower income and single tax brackets."
+                        
+                            "survivor benefits can reach 100%, including delayed credits. "
+                            "The smaller benefit ends at the first death, making the higher "
+                            "earner's claiming age pivotal."
+                        
                     ),
                     "can_evaluate": (
                         "You can model survivor income and see why the "
@@ -2021,74 +2009,65 @@ MODULES.append(
             _lesson(
                 "pensions-and-guaranteed-income",
                 "Pensions, pension COLAs, and survivor options",
-                8,
+                5,
                 [
                     "Pension income",
                     "Pension COLAs",
                     "Survivor pension options",
                     "Guaranteed income",
                 ],
-                "A defined-benefit pension pays a monthly amount based "
-                "on salary and years of service, usually for life. Some "
-                "pensions include a cost-of-living adjustment, COLA, "
-                "which may match inflation, be capped, or be absent "
-                "entirely; a pension without a COLA loses purchasing "
-                "power every year, roughly halving in real terms over "
-                "about 24 years at 3 percent inflation. At retirement "
-                "you typically choose a payout form: single-life pays "
-                "the most but stops at your death, while joint-and-"
-                "survivor options pay less initially and continue 50, "
-                "75, or 100 percent to a spouse. Married participants "
-                "usually need spousal consent to waive survivor "
-                "coverage. Private pensions are insured by the Pension "
-                "Benefit Guaranty Corporation within limits; public "
-                "pensions depend on the sponsoring government. RETpy "
-                "models pension amount, start age, COLA, and taxable "
-                "share; the survivor percentage is recorded but the "
-                "simulation does not yet step income down at a death, "
-                "so survivor pension effects are educational here, not "
-                "simulated. Guaranteed income, Social Security plus "
-                "pensions, forms the floor under essential spending.",
-                "The payout-form choice is usually irrevocable and "
-                "shapes survivor income for decades. Whether the pension "
-                "has a COLA decides how much of your floor inflation "
-                "will erode.",
+                (
+                    "A defined-benefit pension pays monthly income for life, based on "
+                    "salary and service. Its COLA may match inflation, be capped, or be "
+                    "absent; without one, purchasing power roughly halves in 24 years at 3% "
+                    "inflation. Single-life pays most and stops at death. "
+                    "Joint-and-survivor options pay less, then continue 50%, 75%, or 100% "
+                    "to a spouse; waiving survivor coverage usually requires spousal "
+                    "consent."
+                ),
+                (
+                    "The payout choice is usually irrevocable and shapes survivor income "
+                    "for decades. Together with Social Security, guaranteed income forms "
+                    "the floor under essential spending—if inflation does not erode it."
+                ),
                 {
                     "title": "Single-life versus joint-and-survivor",
                     "body": (
-                        "A pension offers $3,000 a month single-life, or "
-                        "$2,700 with 100 percent continuing to a spouse. "
-                        "The couple gives up $300 a month while both live "
-                        "to insure $2,700 a month for the survivor's life. "
-                        "If the pension has no COLA and inflation averages "
-                        "3 percent, that $2,700 buys about what $1,500 "
-                        "buys today after 20 years, so the portfolio must "
-                        "cover a growing share of spending."
+                        
+                            "A pension offers $3,000 monthly single-life, or $2,700 with "
+                            "100% continuing to a spouse. The couple gives up $300 while "
+                            "both live to insure $2,700 for the survivor. Without a COLA, "
+                            "at 3% inflation that $2,700 buys about what $1,500 buys today "
+                            "after 20 years, leaving the portfolio to cover a growing "
+                            "share."
+                        
                     ),
                 },
                 {
                     "kind": "line",
                     "title": "A pension with and without a COLA",
                     "description": (
-                        "Two lines over 30 years: a pension with full COLA "
-                        "holding its purchasing power, and a fixed pension "
-                        "declining to about half its real value in roughly "
-                        "24 years at 3 percent inflation."
+                        
+                            "Real pension value over 30 years: level with a full COLA, "
+                            "falling to about half in 24 years without one at 3% inflation."
+                        
                     ),
                     "alt_text": (
-                        "With a full cost-of-living adjustment the pension "
-                        "keeps its purchasing power. Without one, at 3 "
-                        "percent inflation it buys about half as much after "
-                        "roughly 24 years."
+                        
+                            "A full COLA preserves purchasing power. Without one, 3% "
+                            "inflation halves what a fixed pension buys in roughly 24 "
+                            "years."
+                        
                     ),
                 },
                 {
                     "title": "Compare pension structures",
                     "instructions": (
-                        "In the sandbox, compare single-life and survivor "
-                        "options with and without a COLA. Look at income "
-                        "while both spouses live, survivor income, and "
-                        "real value after 20 years."
+                        
+                            "Compare single-life and survivor options, with and without a "
+                            "COLA, for income while both live, survivor income, and real "
+                            "value after 20 years."
+                        
                     ),
                     "inputs": [
                         _inp(
@@ -2111,9 +2090,12 @@ MODULES.append(
                 },
                 {
                     "prompt": (
-                        "Does your pension have a COLA, what survivor "
-                        "options are offered, and how much of essential "
-                        "spending does guaranteed income cover?"
+                        
+                            "Does your pension include a COLA, and what survivor options "
+                            "apply? Private pensions have PBGC insurance within limits; "
+                            "public pensions depend on the sponsoring government. Compare "
+                            "guaranteed income with essential spending."
+                        
                     ),
                     "profile_concepts": [
                         "pension amount and start age",
@@ -2136,10 +2118,11 @@ MODULES.append(
                             "Can be changed freely later",
                         ],
                         1,
-                        "Correct: you trade some current income for "
-                        "survivor income, and the choice is usually "
-                        "irrevocable. Spousal consent is typically required "
-                        "to waive survivor coverage.",
+                        (
+                            "You trade current income for survivor income, usually "
+                            "irrevocably. Spousal consent is typically required to waive "
+                            "survivor coverage."
+                        ),
                     ),
                     _check(
                         "A pension with no COLA at 3 percent inflation:",
@@ -2150,22 +2133,26 @@ MODULES.append(
                             "Grows with the stock market",
                         ],
                         1,
-                        "Correct: fixed payments erode. At 3 percent "
-                        "inflation purchasing power halves in about 24 "
-                        "years, so other income must fill a growing gap.",
+                        (
+                            "Fixed payments erode with inflation, halving in purchasing "
+                            "power in about 24 years at 3%. Other income must fill the "
+                            "growing gap."
+                        ),
                     ),
                 ],
                 {
                     "learned": (
-                        "Pensions pay for life, COLAs decide whether they "
-                        "keep up with inflation, and survivor options trade "
-                        "current income for a spouse's security. RETpy "
-                        "records survivor percentage but does not yet "
-                        "simulate the step-down."
+                        
+                            "Pensions provide lifetime income, but COLA and survivor "
+                            "choices determine its durability."
+                        
                     ),
                     "why_it_matters": (
-                        "Guaranteed income is the floor under essential "
-                        "spending, and its form is usually chosen once."
+                        
+                            "RETpy models amount, start age, COLA, and taxable share. "
+                            "survivor percentage is recorded, not yet simulated as a "
+                            "step-down at death."
+                        
                     ),
                     "can_evaluate": (
                         "You can compare payout forms and COLA erosion "
@@ -2206,74 +2193,62 @@ MODULES.append(
             _lesson(
                 "medicare-parts-a-and-b",
                 "Medicare Part A and Part B",
-                7,
+                5,
                 ["Medicare Part A", "Medicare Part B"],
-                "Medicare is federal health insurance mainly for people "
-                "65 and older. Part A covers inpatient hospital care, "
-                "skilled nursing facility care after a qualifying "
-                "inpatient hospital stay of at least three days, not "
-                "counting observation status, hospice, and some home "
-                "health. Skilled nursing coverage is limited to 100 "
-                "days per benefit period when skilled care is needed, "
-                "with daily coinsurance generally applying on days 21 "
-                "through 100; most "
-                "people pay no Part A premium because they or a spouse "
-                "paid Medicare taxes for at least ten years. Part B "
-                "covers doctor visits, outpatient care, preventive "
-                "services, and medical equipment, in exchange for a "
-                "monthly premium, an annual deductible, and typically 20 "
-                "percent coinsurance with no out-of-pocket maximum in "
-                "Original Medicare. Enrollment timing matters: your "
-                "initial enrollment period surrounds your 65th birthday, "
-                "and delaying Part B without qualifying employer coverage "
-                "can mean permanent late-enrollment premium penalties "
-                "and gaps in coverage. These are educational summaries, "
-                "not coverage determinations; Medicare.gov and your "
-                "Social Security office decide actual eligibility.",
-                "Healthcare is often the largest uncertain expense in "
-                "retirement, and enrollment mistakes at 65 can raise "
-                "premiums for life.",
+                (
+                    "Medicare is federal health insurance mainly from age 65. Part A covers "
+                    "inpatient hospital care, hospice, some home health, and skilled "
+                    "nursing after a qualifying inpatient stay of at least three "
+                    "days—observation status does not count. Skilled nursing is limited to "
+                    "100 days per benefit period, with coinsurance generally on days "
+                    "21–100. Most people pay no Part A premium after ten years of Medicare "
+                    "taxes by themselves or a spouse."
+                ),
+                (
+                    "Part B covers doctors, outpatient care, prevention, and equipment for "
+                    "a premium and deductible, typically with 20% coinsurance and no "
+                    "out-of-pocket cap in Original Medicare. Enrollment errors can "
+                    "permanently raise premiums."
+                ),
                 {
-                    "title": "A hospital stay under Part A and B",
+                    "title": "One illness, both parts",
                     "body": (
-                        "A retiree spends four days in the hospital, then "
-                        "sees specialists for follow-up. Part A covers the "
-                        "inpatient stay after a per-benefit-period "
-                        "deductible. The follow-up visits and tests fall "
-                        "under Part B: after the annual deductible, "
-                        "Medicare generally pays 80 percent and the "
-                        "retiree owes 20 percent, with no cap, unless "
-                        "supplemental coverage pays that share. The same "
-                        "illness generates bills under both parts."
+                        
+                            "A retiree spends four days as a hospital inpatient, then sees "
+                            "specialists for follow-up. Part A covers the stay after a "
+                            "per-benefit-period deductible. Follow-up visits and tests fall "
+                            "under Part B: after its annual deductible, Medicare generally "
+                            "pays 80% and the retiree owes 20%, uncapped unless "
+                            "supplemental coverage pays that share."
+                        
                     ),
                 },
                 {
                     "kind": "diagram",
                     "title": "What each part covers",
                     "description": (
-                        "Two labeled boxes: Part A for hospital and "
-                        "inpatient care, usually premium-free; Part B for "
-                        "doctors and outpatient care, with premium, "
-                        "deductible, and 20 percent coinsurance."
+                        
+                            "Two boxes: Part A for inpatient care, usually premium-free; "
+                            "Part B for doctors and outpatient care, with premium, "
+                            "deductible, and 20% coinsurance."
+                        
                     ),
                     "alt_text": (
-                        "Part A: inpatient hospital, skilled nursing after "
-                        "a three-day inpatient stay, up to 100 days per "
-                        "benefit period with coinsurance on days 21 to "
-                        "100, and hospice; usually no premium. "
-                        "Part B: doctors and outpatient care; monthly "
-                        "premium, annual deductible, typically 20 percent "
-                        "coinsurance, no out-of-pocket cap in Original "
-                        "Medicare."
+                        
+                            "Part A covers inpatient care and skilled nursing after a "
+                            "three-day stay, up to 100 days. Part B covers outpatient care "
+                            "with uncapped 20% coinsurance."
+                        
                     ),
                 },
                 {
                     "title": "Model a year of care",
                     "instructions": (
-                        "In the sandbox, build a year with routine visits "
-                        "and one hospital stay, and see how premiums, "
-                        "deductibles, and 20 percent coinsurance add up "
-                        "with and without supplemental coverage."
+                        
+                            "Build a year with routine visits and one hospital stay. "
+                            "Compare premiums, deductibles, and 20% coinsurance with and "
+                            "without supplemental coverage."
+                        
                     ),
                     "inputs": [
                         _inp(
@@ -2295,9 +2270,12 @@ MODULES.append(
                 },
                 {
                     "prompt": (
-                        "When does each of you turn 65, and will either of "
-                        "you have employer coverage that changes enrollment "
-                        "timing?"
+                        
+                            "When do you each turn 65, and would qualifying employer "
+                            "coverage change timing? Delaying Part B without it can cause "
+                            "permanent penalties and gaps. Enrollment spans three months "
+                            "before and after 65; verify at Medicare.gov."
+                        
                     ),
                     "profile_concepts": [
                         "ages and birthdays",
@@ -2320,36 +2298,42 @@ MODULES.append(
                             "Long-term custodial care",
                         ],
                         1,
-                        "Correct: Part A is hospital insurance. Part B "
-                        "covers doctors and outpatient care, Part D drugs, "
-                        "and long-term custodial care is generally not "
-                        "covered by Medicare at all.",
+                        (
+                            "Part A is hospital insurance. Part B covers doctors and "
+                            "outpatient care, Part D drugs; long-term custodial care is "
+                            "generally uncovered."
+                        ),
                     ),
                     _check(
                         "In Original Medicare, Part B cost-sharing is:",
                         [
                             "Capped at a yearly out-of-pocket maximum",
-                            "Premium, deductible, and typically 20 percent coinsurance with no cap",
+                            (
+                                "Premium, deductible, and typically 20 percent coinsurance "
+                                "with no cap"
+                            ),
                             "Free after age 70",
                             "The same for everyone regardless of income",
                         ],
                         1,
-                        "Correct: no out-of-pocket maximum in Original "
-                        "Medicare, and premiums rise with income through "
-                        "IRMAA. Supplemental coverage or Medicare Advantage "
-                        "addresses the uncapped share differently.",
+                        (
+                            "Original Medicare has no out-of-pocket maximum, and IRMAA "
+                            "raises premiums with income. Supplemental coverage or "
+                            "Advantage addresses the uncapped share differently."
+                        ),
                     ),
                 ],
                 {
                     "learned": (
-                        "Part A covers inpatient care and is usually "
-                        "premium-free; Part B covers outpatient care with "
-                        "premium, deductible, and uncapped 20 percent "
-                        "coinsurance. Enrollment timing has permanent "
-                        "consequences."
+                        "Part A covers inpatient care, usually premium-free."
                     ),
                     "why_it_matters": (
-                        "Coverage structure decides how much healthcare " "risk stays with you."
+                        
+                            "Part B covers outpatient care with premium, deductible, and "
+                            "uncapped 20% coinsurance. Enrollment timing has lasting "
+                            "consequences. this is educational, not a coverage "
+                            "determination."
+                        
                     ),
                     "can_evaluate": (
                         "You can map a medical event to the parts that pay "
@@ -2362,71 +2346,62 @@ MODULES.append(
             _lesson(
                 "part-d-advantage-medigap",
                 "Part D, Medicare Advantage, and Medigap",
-                8,
+                5,
                 ["Medicare Part D", "Medicare Advantage", "Medigap"],
-                "Part D covers prescription drugs through private plans, "
-                "each with its own premium, deductible, formulary of "
-                "covered drugs, and cost-sharing; delaying drug coverage "
-                "without creditable coverage can add a permanent late "
-                "penalty. Medicare Advantage, Part C, is an alternative "
-                "way to receive Parts A and B through a private plan, "
-                "often including Part D and extras like dental, usually "
-                "with provider networks, copays, and a yearly "
-                "out-of-pocket maximum. Medigap, Medicare Supplement "
-                "insurance, works alongside Original Medicare and pays "
-                "some or all of the deductibles and 20 percent "
-                "coinsurance, generally letting you see any provider who "
-                "accepts Medicare, in exchange for a monthly premium. "
-                "You cannot have both Medicare Advantage and Medigap. "
-                "Switching later can be restricted: Medigap insurers may "
-                "use medical underwriting outside protected windows, "
-                "although some states provide broader guaranteed-issue "
-                "rights, and a first Medicare Advantage enrollment "
-                "generally carries a 12-month trial right to return to "
-                "Original Medicare and buy Medigap. The initial choice "
-                "still deserves care. Plan availability, "
-                "networks, and formularies change yearly and by county; "
-                "compare current offerings at Medicare.gov.",
-                "The Advantage-versus-Medigap choice trades premiums, "
-                "networks, flexibility, and worst-case costs, and it "
-                "interacts with where you live and travel.",
+                (
+                    "Part D covers prescription drugs through private plans, each with its "
+                    "own premium, deductible, formulary, and cost-sharing; delaying without "
+                    "creditable coverage can bring a permanent penalty. Medicare Advantage "
+                    "(Part C) delivers Parts A and B through a private plan, often "
+                    "including Part D and extras, usually with networks, copays, and an "
+                    "annual out-of-pocket maximum. Medigap supplements Original Medicare, "
+                    "paying some deductibles and coinsurance for a premium."
+                ),
+                (
+                    "Advantage and Medigap cannot be combined. The choice trades premiums "
+                    "and networks against broad provider access and worst-case costs, and "
+                    "it depends on where you live, travel, and receive care."
+                ),
                 {
-                    "title": "Two ways to cover the same gap",
+                    "title": "Two ways to cover the gap",
                     "body": (
-                        "One retiree chooses Medicare Advantage with a low "
-                        "premium, in-network doctors, copays per visit, and "
-                        "a yearly out-of-pocket cap. Another keeps Original "
-                        "Medicare, pays a Medigap premium every month, and "
-                        "owes little at the point of care, with freedom to "
-                        "see specialists nationwide. In a healthy year the "
-                        "first pays less; in a year of major illness far "
-                        "from home, the second may pay less and face fewer "
-                        "network limits. Neither is universally better."
+                        
+                            "One retiree chooses Advantage: low premium, in-network "
+                            "doctors, copays, and an annual out-of-pocket cap. Another "
+                            "keeps Original Medicare with Medigap, paying monthly for "
+                            "little point-of-care cost and access to specialists "
+                            "nationwide. Advantage often costs less in healthy years; "
+                            "Medigap may cost less—and restrict less—during major illness "
+                            "far from home. Neither is universally better."
+                        
                     ),
                 },
                 {
                     "kind": "table",
                     "title": "Advantage versus Original plus Medigap",
                     "description": (
-                        "A comparison table of premiums, provider choice, "
-                        "out-of-pocket maximum, drug coverage, and "
-                        "switching restrictions for Medicare Advantage "
-                        "versus Original Medicare with Medigap and Part D."
+                        
+                            "Comparison of Advantage versus Original Medicare with Medigap "
+                            "and Part D: premiums, provider choice, out-of-pocket limits, "
+                            "drugs, and switching restrictions."
+                        
                     ),
                     "alt_text": (
-                        "Medicare Advantage: often lower premiums, provider "
-                        "networks, copays, yearly out-of-pocket cap, drugs "
-                        "usually included. Original plus Medigap: higher "
-                        "premiums, any Medicare provider, little "
-                        "point-of-care cost, separate Part D plan needed."
+                        
+                            "Advantage usually means lower premiums, networks, copays, an "
+                            "out-of-pocket cap, and included drugs. Medigap means higher "
+                            "premiums, broad provider choice, and separate Part D."
+                        
                     ),
                 },
                 {
                     "title": "Compare coverage paths",
                     "instructions": (
-                        "In the sandbox, compare a healthy year and a "
-                        "major-illness year under Advantage-style copays "
-                        "versus Medigap premiums, including drug costs."
+                        
+                            "Compare a healthy year and a major-illness year under "
+                            "Advantage copays versus Medigap premiums, including "
+                            "prescription-drug costs in both cases."
+                        
                     ),
                     "inputs": [
                         _inp(
@@ -2470,9 +2445,13 @@ MODULES.append(
                 },
                 {
                     "prompt": (
-                        "Do your doctors and prescriptions fit local "
-                        "Advantage networks and formularies, and how much "
-                        "do you travel?"
+                        
+                            "Do your doctors and prescriptions fit Advantage networks and "
+                            "formularies? Medigap switching may face medical underwriting "
+                            "outside protected windows; some states offer broader rights, "
+                            "and first Advantage enrollment generally carries a 12-month "
+                            "trial right."
+                        
                     ),
                     "profile_concepts": [
                         "current doctors and prescriptions",
@@ -2495,10 +2474,11 @@ MODULES.append(
                             "Include prescription drug coverage",
                         ],
                         1,
-                        "Correct: Medigap fills Original Medicare's gaps "
-                        "for a premium, cannot combine with Advantage, and "
-                        "does not cover drugs, so a Part D plan is still "
-                        "needed.",
+                        (
+                            "Medigap fills Original Medicare's gaps for a premium. It "
+                            "cannot combine with Advantage and excludes drugs, so Part D "
+                            "remains necessary."
+                        ),
                     ),
                     _check(
                         "Medicare Advantage plans typically have:",
@@ -2509,22 +2489,20 @@ MODULES.append(
                             "Identical benefits in every county",
                         ],
                         1,
-                        "Correct: Advantage plans use networks and copays "
-                        "with an out-of-pocket cap, vary by county, and "
-                        "you generally still pay the Part B premium.",
+                        (
+                            "Advantage plans use networks and copays with an out-of-pocket "
+                            "cap, vary by county, and generally still require the Part B "
+                            "premium."
+                        ),
                     ),
                 ],
                 {
                     "learned": (
-                        "Part D covers drugs, Advantage bundles coverage "
-                        "through private network plans with an out-of-pocket "
-                        "cap, and Medigap supplements Original Medicare for "
-                        "a premium with broad provider choice."
+                        "Part D covers drugs; Advantage and Medigap differ in networks, "
+                         "caps, and choice."
                     ),
                     "why_it_matters": (
-                        "The choice shapes worst-case healthcare costs and "
-                        "access to care, and switching later can be "
-                        "restricted."
+                        "Plans change yearly by county—compare offerings at Medicare.gov."
                     ),
                     "can_evaluate": (
                         "You can compare paths by premium, network, drug "
@@ -2537,71 +2515,67 @@ MODULES.append(
             _lesson(
                 "healthcare-costs-and-irmaa",
                 "Premiums, deductibles, out-of-pocket costs, and IRMAA",
-                8,
+                5,
                 [
                     "Premiums",
                     "Deductibles",
                     "IRMAA",
                     "Out-of-pocket expenses",
                 ],
-                "Retirement healthcare spending has layers: premiums "
-                "for Part B, Part D, and any supplement or Advantage "
-                "plan; deductibles before coverage pays; copays and "
-                "coinsurance when care is used; and uncovered items such "
-                "as most dental, vision, and hearing care. Out-of-pocket "
-                "expenses are everything you pay yourself across those "
-                "layers. IRMAA, the Income-Related Monthly Adjustment "
-                "Amount, raises Part B and Part D premiums for higher "
-                "incomes in cliff-edged tiers based on modified adjusted "
-                "gross income from two years earlier. A one-time income "
-                "spike, selling a home, a large Roth conversion, or "
-                "deferred compensation, can raise premiums for a year "
-                "two years later. Form SSA-44 appeals are limited to "
-                "listed life-changing events such as retirement or a "
-                "spouse's death; a Roth conversion or home sale by "
-                "itself is not a qualifying event. Budgeting healthcare as premiums plus a "
-                "reserve for cost-sharing, rather than a single average, "
-                "matches how the bills actually arrive.",
-                "Premiums are the predictable part; deductibles, "
-                "coinsurance, uncovered care, and IRMAA tiers create the "
-                "variance that budgets must absorb.",
+                (
+                    "Healthcare spending layers premiums, deductibles, copays and "
+                    "coinsurance, and uncovered care such as most dental, vision, and "
+                    "hearing services. IRMAA raises Part B and Part D premiums in "
+                    "cliff-edged tiers based on modified adjusted gross income from two "
+                    "years earlier. A home sale, large Roth conversion, or deferred "
+                    "compensation can therefore raise premiums for one year, two years "
+                    "later."
+                ),
+                (
+                    "Premiums are predictable; deductibles, coinsurance, uncovered care, "
+                    "and IRMAA create the variance. Budget premiums plus a cost-sharing "
+                    "reserve, rather than one average, and price income decisions near "
+                    "IRMAA thresholds."
+                ),
                 {
                     "title": "A conversion echoes two years later",
                     "body": (
-                        "At 63, a couple converts a large amount to Roth, "
-                        "pushing income into a higher IRMAA tier. At 65, "
-                        "their Part B and Part D premiums are higher for "
-                        "that year, by hundreds of dollars each, even "
-                        "though income has since fallen. The conversion may "
-                        "still be worthwhile, but its true cost includes "
-                        "the premium surcharge, which is why conversions "
-                        "are often sized to stay under a tier or done "
-                        "before age 63."
+                        
+                            "At 63, a couple makes a large Roth conversion, entering a "
+                            "higher IRMAA tier. At 65, their Part B and Part D premiums "
+                            "rise by hundreds of dollars each for that year, though income "
+                            "has fallen. The conversion may still pay, but its cost "
+                            "includes the surcharge—hence sizing conversions under a tier, "
+                            "or completing them before 63."
+                        
                     ),
                 },
                 {
                     "kind": "stacked-bar",
                     "title": "Layers of healthcare spending",
                     "description": (
-                        "A stacked bar of annual healthcare spending: "
-                        "premiums as the base layer, then deductibles, "
-                        "copays and coinsurance, and uncovered dental and "
-                        "vision costs on top."
+                        
+                            "Stacked annual healthcare spending each year: premiums at the "
+                            "base, then deductibles, copays and coinsurance, and uncovered "
+                            "dental and vision costs."
+                        
                     ),
                     "alt_text": (
-                        "Healthcare spending layers: monthly premiums first, "
-                        "then deductibles, copays and coinsurance when care "
-                        "is used, plus uncovered items like most dental "
-                        "care. Only the premium layer is predictable."
+                        
+                            "Premiums form the predictable base. Deductibles, copays, "
+                            "coinsurance, and uncovered care such as most dental services "
+                            "add variable costs above it."
+                        
                     ),
                 },
                 {
                     "title": "Build a healthcare budget",
                     "instructions": (
-                        "In the sandbox, assemble premiums, expected "
-                        "cost-sharing, and uncovered care, then push "
-                        "income across an IRMAA threshold and watch "
-                        "premiums step up two years later."
+                        
+                            "Assemble premiums, cost-sharing, and uncovered care, then push "
+                            "income across an IRMAA threshold and observe premiums stepping "
+                            "up two years later."
+                        
                     ),
                     "inputs": [
                         _inp(
@@ -2645,9 +2619,12 @@ MODULES.append(
                 },
                 {
                     "prompt": (
-                        "What do you pay yearly across premiums, "
-                        "cost-sharing, and uncovered care, and how close is "
-                        "your income to an IRMAA tier?"
+                        
+                            "What are your premiums, cost-sharing, and uncovered costs "
+                            "yearly, and how near is income to an IRMAA tier? SSA-44 "
+                            "appeals require listed events such as retirement or a spouse's "
+                            "death—not conversions or home sales alone."
+                        
                     ),
                     "profile_concepts": [
                         "healthcare spending",
@@ -2670,11 +2647,11 @@ MODULES.append(
                             "Hospital deductibles",
                         ],
                         1,
-                        "Correct: IRMAA raises Part B and Part D premiums "
-                        "in tiers using income from two years prior. "
-                        "Only listed life-changing events can be appealed "
-                        "on Form SSA-44; a Roth conversion alone does not "
-                        "qualify.",
+                        (
+                            "IRMAA raises Part B and Part D premiums in tiers using income "
+                            "from two years prior. SSA-44 appeals require a listed "
+                            "life-changing event."
+                        ),
                     ),
                     _check(
                         "Out-of-pocket healthcare expenses include:",
@@ -2685,21 +2662,25 @@ MODULES.append(
                             "Nothing once on Medicare",
                         ],
                         1,
-                        "Correct: everything you pay yourself across all "
-                        "layers. Medicare reduces but does not eliminate "
-                        "healthcare spending.",
+                        (
+                            "Everything you pay yourself across all layers. Medicare "
+                            "reduces healthcare spending; it does not eliminate it."
+                        ),
                     ),
                 ],
                 {
                     "learned": (
-                        "Healthcare costs layer premiums, deductibles, "
-                        "cost-sharing, and uncovered care, and IRMAA raises "
-                        "Part B and D premiums in cliff tiers based on income "
-                        "two years earlier."
+                        
+                            "Healthcare costs combine premiums, deductibles, cost-sharing, "
+                            "and uncovered care."
+                        
                     ),
                     "why_it_matters": (
-                        "Income decisions at 63 onward carry a delayed "
-                        "premium cost that belongs in the calculation."
+                        
+                            "IRMAA adds cliff-edged Part B and D surcharges based on income "
+                            "two years earlier, so income from age 63 onward needs "
+                            "deliberate sizing."
+                        
                     ),
                     "can_evaluate": (
                         "You can budget healthcare in layers and price "
@@ -2716,76 +2697,66 @@ MODULES.append(
             _lesson(
                 "healthcare-inflation-and-long-term-care",
                 "Healthcare inflation, long-term care, and uncertainty",
-                9,
+                6,
                 [
                     "Healthcare inflation",
                     "Long-term care",
                     "Healthcare cost uncertainty",
                 ],
-                "Healthcare inflation is the rate at which medical "
-                "prices and premiums rise, historically often faster "
-                "than general inflation, though the gap varies by "
-                "period. A healthcare budget that is adequate at 65 may "
-                "need to grow faster than other spending to buy the same "
-                "care at 85. Long-term care is help with daily "
-                "activities, at home, in assisted living, or in a "
-                "nursing home, over months or years. Medicare generally "
-                "does not pay for long-term custodial care; Medicaid "
-                "covers it only under strict state income and asset "
-                "rules. Those rules include protections for a spouse "
-                "still living at home and treatment of home equity, "
-                "and asset transfers are generally reviewed over a "
-                "five-year look-back period. Costs vary widely by setting and "
-                "region, and a multi-year nursing-home stay can exceed "
-                "several hundred thousand dollars. Healthcare cost "
-                "uncertainty means individual outcomes spread widely "
-                "around averages: many retirees spend modestly, while a "
-                "minority face very large costs, concentrated near the "
-                "end of life. Planning responses include reserves, "
-                "long-term care insurance or hybrid policies, home "
-                "equity as a backstop, and family conversations held "
-                "early. RETpy can model healthcare expense assumptions; "
-                "it does not determine coverage or care needs.",
-                "Healthcare and long-term care are the expenses most "
-                "likely to break an otherwise sound plan, precisely "
-                "because they are uncertain, inflation-sensitive, and "
-                "partly uninsured.",
+                (
+                    "Healthcare inflation has often outpaced general inflation, though the "
+                    "gap varies; care affordable at 65 may cost materially more at 85. "
+                    "Long-term care means help with daily activities at home, in assisted "
+                    "living, or in a nursing home. Medicare generally does not pay for "
+                    "custodial care. Medicaid may, under strict state income and asset "
+                    "rules, including protections for a spouse at home, home-equity "
+                    "treatment, and a five-year asset-transfer look-back. Costs vary by "
+                    "setting and region."
+                ),
+                (
+                    "These are the expenses most likely to break an otherwise sound plan: "
+                    "uncertain, inflation-sensitive, and partly uninsured. The costly tail, "
+                    "not the average outcome, is what planning must withstand."
+                ),
                 {
-                    "title": "Two retirements, two healthcare bills",
+                    "title": "Two retirements, two bills",
                     "body": (
-                        "Two couples retire with identical finances. One "
-                        "stays healthy, spends a few thousand a year beyond "
-                        "premiums, and dies at 88. The other faces a stroke "
-                        "at 82 and three years of nursing-home care at an "
-                        "illustrative $110,000 a year, over $330,000 in "
-                        "total, largely uncovered by Medicare. Averages "
-                        "describe neither couple; the plan must survive the "
-                        "second story, not just budget the first."
+                        
+                            "Two couples retire with identical finances. One stays healthy, "
+                            "spends a few thousand yearly beyond premiums, and dies at 88. "
+                            "The other faces a stroke at 82 and three years of nursing-home "
+                            "care at an illustrative $110,000 a year—over $330,000, largely "
+                            "uncovered by Medicare. Averages describe neither; the plan "
+                            "must survive the second story."
+                        
                     ),
                 },
                 {
                     "kind": "range",
                     "title": "Spread of lifetime healthcare costs",
                     "description": (
-                        "A range bar of lifetime out-of-pocket healthcare "
-                        "costs showing a modest typical value and a long "
-                        "tail of much higher costs driven by long-term "
-                        "care."
+                        
+                            "Lifetime out-of-pocket healthcare costs as a range: a modest "
+                            "typical value and a long, expensive tail driven by long-term "
+                            "care."
+                        
                     ),
                     "alt_text": (
-                        "Typical lifetime healthcare spending beyond "
-                        "premiums is manageable, but the tail is long: "
-                        "multi-year long-term care can add several hundred "
-                        "thousand dollars, mostly uncovered by Medicare."
+                        
+                            "Typical lifetime healthcare spending beyond premiums is "
+                            "manageable, but multi-year long-term care can add several "
+                            "hundred thousand dollars, mostly uncovered by Medicare."
+                        
                     ),
                 },
                 {
                     "title": "Stress the healthcare budget",
                     "instructions": (
-                        "In the sandbox, raise healthcare inflation above "
-                        "general inflation, then add a multi-year "
-                        "long-term care event at different ages. Watch "
-                        "which combination threatens the plan."
+                        
+                            "Raise healthcare inflation above general inflation, then add "
+                            "multi-year long-term care at different ages. Identify which "
+                            "combination threatens the plan."
+                        
                     ),
                     "inputs": [
                         _inp(
@@ -2822,9 +2793,12 @@ MODULES.append(
                 },
                 {
                     "prompt": (
-                        "If either of you needed years of care, what would "
-                        "pay for it: savings, insurance, home equity, or "
-                        "family?"
+                        
+                            "If either of you needed years of care, what would pay—savings, "
+                            "insurance or a hybrid policy, home equity, or family? RETpy "
+                            "can model assumptions; it does not determine coverage or care "
+                            "needs."
+                        
                     ),
                     "profile_concepts": [
                         "healthcare budget",
@@ -2847,10 +2821,11 @@ MODULES.append(
                             "Through Part D",
                         ],
                         2,
-                        "Correct: Medicare covers skilled care in limited "
-                        "circumstances, not ongoing custodial care. "
-                        "Medicaid is the payer of last resort under state "
-                        "asset rules.",
+                        (
+                            "Medicare covers skilled care only in limited circumstances, "
+                            "not ongoing custodial care. Medicaid is the last-resort payer "
+                            "under state asset rules."
+                        ),
                     ),
                     _check(
                         "Healthcare cost uncertainty means:",
@@ -2861,20 +2836,25 @@ MODULES.append(
                             "Premiums are the only cost that matters",
                         ],
                         1,
-                        "Correct: averages hide the tail. Planning means "
-                        "reserves, insurance, or a named backstop for the "
-                        "expensive minority of outcomes.",
+                        (
+                            "Averages hide the tail. Planning means reserves, insurance, or "
+                            "a named backstop for the expensive minority of outcomes."
+                        ),
                     ),
                 ],
                 {
                     "learned": (
-                        "Healthcare inflation can outpace general "
-                        "inflation, Medicare does not cover long-term "
-                        "custodial care, and individual costs spread widely "
-                        "around averages."
+                        
+                            "Healthcare inflation can outpace general inflation, Medicare "
+                            "excludes long-term custodial care, and individual costs spread "
+                            "widely."
+                        
                     ),
                     "why_it_matters": (
-                        "The tail of healthcare costs, not the average, is " "what threatens plans."
+                        
+                            "Name a backstop—reserves, insurance, home equity, or "
+                            "family—and stress-test a multi-year care event."
+                        
                     ),
                     "can_evaluate": (
                         "You can name your long-term care backstop and "
@@ -2914,68 +2894,63 @@ MODULES.append(
             _lesson(
                 "longevity-and-unexpected-expenses",
                 "Longevity, unexpected expenses, and emergencies",
-                8,
+                5,
                 [
                     "Longevity risk",
                     "Unexpected expenses",
                     "Financial emergencies",
                 ],
-                "Longevity risk, outliving your money, grows with every "
-                "year a plan must fund, and a healthy couple at 65 has a "
-                "substantial chance that at least one partner reaches "
-                "the mid-90s. Unexpected expenses are the lumpy costs "
-                "averages hide: a roof, a car replacement, dental work, "
-                "helping an adult child, or a major appliance, arriving "
-                "on their own schedule rather than monthly. Financial "
-                "emergencies are the severe version, an expense or "
-                "income loss that forces selling investments at a bad "
-                "time or borrowing at high rates. Defenses are boring "
-                "and effective: an emergency reserve in cash separate "
-                "from invested money, insurance where a loss would be "
-                "catastrophic, spending flexibility, and a written list "
-                "of which expenses could pause for a year. Planning to "
-                "an advanced age with a cash buffer converts most "
-                "emergencies into inconveniences.",
-                "Plans rarely fail from the average year; they fail "
-                "from a long life combined with a few expensive, badly "
-                "timed surprises.",
+                (
+                    "Longevity risk is outliving your money. A healthy couple at 65 has a "
+                    "substantial chance one partner reaches the mid-90s, so plans must fund "
+                    "decades. Expenses are also lumpy: a roof, car, dental work, or help "
+                    "for an adult child arrives all at once, not monthly. A cash reserve, "
+                    "insurance against catastrophic losses, and spending you can pause turn "
+                    "most emergencies into inconveniences."
+                ),
+                (
+                    "Plans rarely fail in an average year. They fail when a long life meets "
+                    "a few expensive, badly timed surprises, forcing sales or borrowing. At "
+                    "the worst moment."
+                ),
                 {
                     "title": "One expensive year",
                     "body": (
-                        "In a single year a couple replaces a roof for "
-                        "$18,000, a car for $12,000 more than expected, and "
-                        "pays $6,000 of uncovered dental work: $36,000 "
-                        "beyond the budget, in a year markets also fall. "
-                        "With a cash reserve, they pay from savings and "
-                        "refill it later. Without one, they sell "
-                        "investments after the fall, locking in losses, or "
-                        "carry credit-card balances at high interest. The "
-                        "expenses were ordinary; the timing was the "
-                        "emergency."
+                        
+                            "In one year, a couple pays $18,000 for a roof, $12,000 extra "
+                            "for a car, and $6,000 for uncovered dental work: $36,000 over "
+                            "budget, as markets fall. A cash reserve covers it; they refill "
+                            "savings later. Without one, they sell investments after the "
+                            "fall or borrow at high interest. The expenses were ordinary. "
+                            "The timing was the emergency."
+                        
                     ),
                 },
                 {
                     "kind": "bar",
                     "title": "Spending is lumpy, not smooth",
                     "description": (
-                        "Yearly spending bars around a smooth budget line, "
-                        "with one year spiking $36,000 above budget from a "
-                        "roof, car, and dental work in the same year."
+                        
+                            "Yearly spending bars around a smooth budget line, with one "
+                            "year spiking $36,000 above budget from a roof, car, and dental "
+                            "work."
+                        
                     ),
                     "alt_text": (
-                        "Most years sit near budget, but one year spikes "
-                        "$36,000 above it from three ordinary expenses "
-                        "arriving together. A cash reserve absorbs the "
-                        "spike without forced selling."
+                        
+                            "Most years sit near budget; one spikes $36,000 above it. A "
+                            "cash reserve absorbs the spike without forced selling."
+                        
                     ),
                 },
                 {
                     "title": "Add a shock year",
                     "instructions": (
-                        "In the sandbox, insert a large one-time expense "
-                        "at different ages, with and without a cash "
-                        "reserve, and extend the plan to age 95. Compare "
-                        "how much each change costs the plan."
+                        
+                            "Add a large one-time expense at different ages, with and "
+                            "without a cash reserve, and extend the plan to 95. Compare the "
+                            "cost."
+                        
                     ),
                     "inputs": [
                         _inp(
@@ -2993,9 +2968,11 @@ MODULES.append(
                 },
                 {
                     "prompt": (
-                        "What is your cash reserve, what lumpy expenses "
-                        "are foreseeable in the next decade, and to what "
-                        "age does your plan run?"
+                        
+                            "What is your cash reserve today, which lumpy expenses are "
+                            "foreseeable in the next decade, and to what age does your plan "
+                            "currently run, exactly?"
+                        
                     ),
                     "profile_concepts": [
                         "cash reserves",
@@ -3013,15 +2990,18 @@ MODULES.append(
                         "The main purpose of a cash emergency reserve in retirement is:",
                         [
                             "Earning the highest return",
-                            "Avoiding forced selling or high-interest borrowing when expenses "
-                            "spike",
+                            (
+                                "Avoiding forced selling or high-interest borrowing when "
+                                "expenses spike"
+                            ),
                             "Replacing insurance",
                             "Timing the market",
                         ],
                         1,
-                        "Correct: reserves buy time. They keep a bad year "
-                        "from becoming permanent damage through selling "
-                        "after a fall or borrowing expensively.",
+                        (
+                            "Reserves buy time, keeping a bad year from becoming permanent "
+                            "damage through selling after a fall or borrowing expensively."
+                        ),
                     ),
                     _check(
                         "Planning to age 95 instead of 85:",
@@ -3032,21 +3012,22 @@ MODULES.append(
                             "Raises Social Security automatically",
                         ],
                         1,
-                        "Correct: a longer horizon is insurance against "
-                        "longevity risk. It lowers safe spending somewhat "
-                        "but protects the outcome that matters, still "
-                        "having money at 95.",
+                        (
+                            "A longer horizon insures against longevity risk. It lowers "
+                            "safe spending somewhat but protects against still needing "
+                            "money at 95."
+                        ),
                     ),
                 ],
                 {
                     "learned": (
-                        "Long lives, lumpy expenses, and emergencies are "
-                        "normal features of retirement; cash reserves, "
-                        "insurance, and flexibility are the defenses."
+                        "Long lives and lumpy expenses are normal in retirement."
                     ),
                     "why_it_matters": (
-                        "Surviving the bad combination, not the average "
-                        "year, is the test of a plan."
+                        
+                            "Cash reserves, insurance, and flexible spending are the "
+                            "defenses. surviving the bad combination tests a plan."
+                        
                     ),
                     "can_evaluate": (
                         "You can size a reserve and stress a plan with "
@@ -3059,68 +3040,62 @@ MODULES.append(
             _lesson(
                 "downturns-and-housing-changes",
                 "Market downturns and housing changes",
-                8,
+                5,
                 ["Market downturns", "Housing changes"],
-                "Market downturns of 20 percent or more have occurred "
-                "regularly throughout history, roughly once or twice a "
-                "decade for stocks, with recoveries taking from months "
-                "to several years. A downturn early in retirement is "
-                "the sequence-risk scenario: the defenses are cash "
-                "reserves to spend from, guardrail spending cuts, "
-                "rebalancing rather than panic selling, and guaranteed "
-                "income covering essentials so the portfolio is not "
-                "forced to fund them at low prices. Housing changes cut "
-                "both ways. Downsizing can release equity and cut costs "
-                "but involves transaction expenses, taxes on gains "
-                "above the exclusion, and emotional costs. Staying put "
-                "keeps familiarity but concentrates wealth in an "
-                "illiquid asset with rising maintenance. Home equity "
-                "can serve as a backstop of last resort through "
-                "downsizing or, for some, a reverse mortgage, each with "
-                "costs and rules to understand before they are needed.",
-                "Downturns test behavior as much as arithmetic, and "
-                "housing is usually the largest single asset and "
-                "expense. Deciding both in advance, calmly, beats "
-                "deciding under pressure.",
+                (
+                    "Stock downturns of 20 percent or more occur roughly once or twice a "
+                    "decade; recovery takes months to years. Early in retirement, they "
+                    "create sequence risk. Defenses: cash reserves, guardrail spending "
+                    "cuts, rebalancing instead of panic selling, and guaranteed income "
+                    "covering essentials. Downsizing releases home equity but costs "
+                    "transaction fees and possibly tax above the exclusion; staying "
+                    "concentrates wealth in an illiquid home. Equity, via downsizing or a "
+                    "reverse mortgage, is a backstop."
+                ),
+                (
+                    "Downturns test behavior as much as arithmetic, and housing is usually "
+                    "the largest asset and expense. Decide both calmly, in advance, not "
+                    "under pressure. At the worst moment."
+                ),
                 {
                     "title": "Spending through a downturn",
                     "body": (
-                        "A portfolio falls from $800,000 to $640,000 in a "
-                        "20 percent downturn. Essential spending is "
-                        "covered by Social Security and a pension, and two "
-                        "years of discretionary spending sit in cash "
-                        "reserves. The couple pauses a large trip, spends "
-                        "from cash, and rebalances into stocks at lower "
-                        "prices. When markets recover over the following "
-                        "years, their share count is intact. A neighbor "
-                        "funding all spending from the portfolio sold "
-                        "throughout the decline and locked in the loss."
+                        
+                            "A portfolio falls from $800,000 to $640,000. Social Security "
+                            "and a pension cover essentials, and two years of discretionary "
+                            "spending sits in cash. The couple pauses a large trip, spends "
+                            "from cash, and rebalances into cheaper stocks. Their share "
+                            "count survives for the recovery. A neighbor funding all "
+                            "spending from the portfolio sold throughout and locked in the "
+                            "loss."
+                        
                     ),
                 },
                 {
                     "kind": "line",
                     "title": "Portfolio through a downturn, two behaviors",
                     "description": (
-                        "Two balance lines through a 20 percent fall and "
-                        "recovery: spending from cash reserves preserves "
-                        "the recovery, while selling throughout leaves the "
-                        "balance permanently lower."
+                        
+                            "Two balance lines through a 20 percent fall and recovery: "
+                            "spending from cash preserves the recovery; selling throughout "
+                            "leaves a permanently lower balance."
+                        
                     ),
                     "alt_text": (
-                        "Both portfolios fall 20 percent. The household "
-                        "spending from cash and guaranteed income recovers "
-                        "fully; the household selling investments for all "
-                        "spending ends the recovery well below where it "
-                        "started."
+                        
+                            "Both portfolios fall 20 percent. Spending from cash and "
+                            "guaranteed income recovers fully; selling for all spending "
+                            "ends well below the start."
+                        
                     ),
                 },
                 {
                     "title": "Ride out a downturn",
                     "instructions": (
-                        "In the sandbox, impose a downturn in year two "
-                        "and vary cash reserves and spending cuts. Then "
-                        "model downsizing at different ages and see the "
-                        "equity released after costs."
+                        
+                            "Impose a downturn in year two; vary cash reserves and spending "
+                            "cuts. Then model downsizing at different ages, net of costs."
+                        
                     ),
                     "inputs": [
                         _inp("portfolio_balance", "Portfolio balance", "USD", 800000, 0, 10000000),
@@ -3137,9 +3112,11 @@ MODULES.append(
                 },
                 {
                     "prompt": (
-                        "If markets fell 25 percent this year, what would "
-                        "you spend from, what would you pause, and is "
-                        "downsizing part of your plan or a last resort?"
+                        
+                            "If markets fell 25 percent this year, what would you spend "
+                            "from first, what would you pause, and is downsizing planned or "
+                            "a last resort?"
+                        
                     ),
                     "profile_concepts": [
                         "cash reserves",
@@ -3156,42 +3133,49 @@ MODULES.append(
                         "During an early-retirement downturn, the most protective combination is:",
                         [
                             "Selling stocks to stop losses",
-                            "Cash reserves, guaranteed income for essentials, and flexible "
-                            "discretionary spending",
+                            (
+                                "Cash reserves, guaranteed income for essentials, and "
+                                "flexible discretionary spending"
+                            ),
                             "Borrowing to invest more",
                             "Stopping all spending immediately",
                         ],
                         1,
-                        "Correct: reserves and guaranteed income avoid "
-                        "forced selling, and modest discretionary cuts "
-                        "preserve shares for the recovery. Selling after a "
-                        "fall locks in sequence damage.",
+                        (
+                            "Reserves and guaranteed income avoid forced selling; modest "
+                            "discretionary cuts preserve shares for recovery. Selling after "
+                            "a fall locks in sequence damage."
+                        ),
                     ),
                     _check(
                         "Downsizing to release home equity:",
                         [
                             "Is costless",
-                            "Involves transaction costs and possibly taxes on gains above the "
-                            "exclusion",
+                            (
+                                "Involves transaction costs and possibly taxes on gains "
+                                "above the exclusion"
+                            ),
                             "Is always better than staying",
                             "Has no effect on expenses",
                         ],
                         1,
-                        "Correct: selling, moving, and buying cost money, "
-                        "and gains above the home-sale exclusion can be "
-                        "taxed. It can still be the right move; it is not "
-                        "free money.",
+                        (
+                            "Selling, moving, and buying cost money, and gains above the "
+                            "home-sale exclusion can be taxed. It may still be right; it is "
+                            "not free."
+                        ),
                     ),
                 ],
                 {
                     "learned": (
-                        "Downturns are regular events whose damage depends "
-                        "on behavior and reserves; housing changes release "
-                        "equity at a cost and deserve advance decisions."
+                        "Downturn damage depends on reserves and behavior, not just markets."
                     ),
                     "why_it_matters": (
-                        "A written downturn and housing plan prevents "
-                        "expensive decisions under stress."
+                        
+                            "Housing releases equity at a cost. Written plans prevent "
+                            "expensive decisions under stress. That preparation is cheap "
+                            "insurance."
+                        
                     ),
                     "can_evaluate": (
                         "You can state your downturn playbook and the net "
@@ -3204,75 +3188,63 @@ MODULES.append(
             _lesson(
                 "survivor-finances-and-long-term-care",
                 "Survivor finances and long-term care",
-                9,
+                6,
                 ["Survivor finances", "Long-term care"],
-                "When a spouse dies, finances change on several fronts "
-                "at once. Income falls: the smaller Social Security "
-                "benefit ends, and a pension may step down to a survivor "
-                "percentage or stop. Taxes rise relative to income "
-                "because the survivor files as single, with brackets and "
-                "IRMAA thresholds roughly half the married levels, so the "
-                "same RMD can face a higher rate. Expenses fall less "
-                "than income, since housing and many bills continue. "
-                "Long-term care compounds the picture: the surviving "
-                "spouse may later need care without a partner to provide "
-                "it informally, making paid care more likely and more "
-                "expensive. RETpy does not fully model survivor "
-                "scenarios: pension survivor percentages are recorded "
-                "but income is not stepped down in the simulation, and "
-                "estate effects are not modeled, so treat this lesson "
-                "as education and run survivor estimates separately. "
-                "Practical preparation includes knowing survivor income "
-                "in advance, considering Roth conversions while married "
-                "brackets are wider, and deciding how care would be "
-                "paid for.",
-                "The survivor transition is one of the most predictable "
-                "financial shocks in retirement, and one of the least "
-                "planned for. Seeing the numbers early allows gentler "
-                "adjustments.",
+                (
+                    "When a spouse dies, the smaller Social Security benefit ends; a "
+                    "pension may step down or stop. Expenses fall less; housing and bills "
+                    "continue. Filing single, with brackets and IRMAA thresholds roughly "
+                    "half married levels, can tax that RMD harder. Long-term care gets "
+                    "likelier without a partner's help; Medicaid requires state income and "
+                    "asset rules and reviews transfers over a five-year look-back. RETpy "
+                    "records survivor percentages but does not step income down; estimate "
+                    "separately."
+                ),
+                (
+                    "The survivor transition is predictable and commonly underplanned. "
+                    "Seeing the numbers early allows gentler adjustments, including Roth "
+                    "conversions while married brackets are wider and both spouses live."
+                ),
                 {
                     "title": "The widow's tax trap",
                     "body": (
-                        "In this illustrative mix, a couple has $110,000 "
-                        "of income: $54,000 of Social Security ($36,000 "
-                        "plus $18,000), a $26,000 pension, and $30,000 of "
-                        "RMDs, taxed as married filing jointly. After one "
-                        "death, the $18,000 benefit ends and the pension "
-                        "steps down to $14,000, so income falls to $80,000 "
-                        "($36,000 plus $14,000 plus the same $30,000 RMD), "
-                        "but the survivor files as single, where "
-                        "bracket thresholds are about half as wide. The "
-                        "survivor can owe nearly as much tax on $30,000 "
-                        "less income, face IRMAA tiers sooner, and still "
-                        "pay the same mortgage and insurance. Converting "
-                        "some traditional money to Roth while both spouses "
-                        "lived would have shrunk the RMDs causing the "
-                        "problem."
+                        
+                            "A couple has $110,000 of income: $54,000 Social Security "
+                            "($36,000 plus $18,000), a $26,000 pension, and $30,000 of "
+                            "RMDs. After one death, the $18,000 benefit ends and the "
+                            "pension steps down to $14,000: income falls to $80,000, but "
+                            "single brackets are about half as wide. Tax can stay nearly "
+                            "unchanged, IRMAA arrives sooner, and housing costs persist. "
+                            "Earlier Roth conversions would have shrunk the RMDs."
+                        
                     ),
                 },
                 {
                     "kind": "bar",
                     "title": "Income and tax before and after a death",
                     "description": (
-                        "Bars comparing household income of $110,000 "
-                        "married versus $80,000 for the survivor, with tax "
-                        "nearly unchanged because single brackets are "
-                        "narrower."
+                        
+                            "Bars comparing $110,000 of married household income with "
+                            "$80,000 for the survivor, with tax nearly unchanged under "
+                            "narrower single brackets."
+                        
                     ),
                     "alt_text": (
-                        "Married income $110,000; survivor income $80,000 "
-                        "after the smaller benefit ends. Tax falls little "
-                        "because the survivor files as single with roughly "
-                        "half-width brackets and IRMAA thresholds."
+                        
+                            "Married income $110,000; survivor income $80,000. Tax falls "
+                            "little because single brackets and IRMAA thresholds are "
+                            "roughly half as wide."
+                        
                     ),
                 },
                 {
                     "title": "Model the survivor year",
                     "instructions": (
-                        "In the sandbox, remove the smaller benefit, step "
-                        "the pension down to its survivor percentage, "
-                        "switch to single brackets, and add paid care "
-                        "costs. Compare income, tax, and spending."
+                        
+                            "Remove the smaller benefit, step the pension to its survivor "
+                            "percentage, switch to single brackets, and add paid care "
+                            "costs. Compare."
+                        
                     ),
                     "inputs": [
                         _inp(
@@ -3317,9 +3289,11 @@ MODULES.append(
                 },
                 {
                     "prompt": (
-                        "What would each of you live on as a survivor, "
-                        "including pension step-downs, and who would "
-                        "provide or pay for care?"
+                        
+                            "What would each of you live on as a survivor, including "
+                            "pension step-downs and taxes, and who would provide or pay for "
+                            "long-term care? If that became necessary?"
+                        
                     ),
                     "profile_concepts": [
                         "both benefit estimates",
@@ -3342,38 +3316,43 @@ MODULES.append(
                             "Ends because benefits are tax-free",
                         ],
                         1,
-                        "Correct: income falls but brackets and IRMAA "
-                        "thresholds roughly halve, so tax can stay similar "
-                        "on less income. This is a reason conversions while "
-                        "married can help.",
+                        (
+                            "Income falls but brackets and IRMAA thresholds roughly halve, "
+                            "so tax can stay similar on less income. Conversions while "
+                            "married can help."
+                        ),
                     ),
                     _check(
                         "RETpy's handling of survivor scenarios is:",
                         [
                             "Fully modeled, including estate effects",
-                            "Partial: survivor percentages are recorded but income is not stepped "
-                            "down in the simulation",
+                            (
+                                "Partial: survivor percentages are recorded but income is "
+                                "not stepped down in the simulation"
+                            ),
                             "Modeled only for pensions",
                             "Not mentioned anywhere",
                         ],
                         1,
-                        "Correct: the survivor percentage is stored, but "
-                        "the simulation does not yet reduce income at a "
-                        "death, and estate planning is not modeled. Run "
-                        "survivor estimates separately.",
+                        (
+                            "The survivor percentage is stored, but the simulation does not "
+                            "yet reduce income at a death, and estate effects are not "
+                            "modeled."
+                        ),
                     ),
                 ],
                 {
                     "learned": (
-                        "Survivor income falls, single brackets raise "
-                        "relative tax, expenses persist, and paid care "
-                        "becomes more likely. RETpy does not yet simulate "
-                        "the step-down."
+                        
+                            "Survivor income falls, single brackets raise relative tax, "
+                            "expenses persist, and paid care becomes likelier."
+                        
                     ),
                     "why_it_matters": (
-                        "Preparing for the survivor transition is "
-                        "protecting the spouse most likely to face it "
-                        "alone."
+                        
+                            "RETpy does not yet simulate the income step-down. Run those "
+                            "numbers separately, early."
+                        
                     ),
                     "can_evaluate": (
                         "You can estimate survivor income and tax and name " "the care backstop."
@@ -3385,85 +3364,66 @@ MODULES.append(
             _lesson(
                 "beneficiaries-estate-inherited-accounts",
                 "Beneficiaries, estate basics, and inherited accounts",
-                9,
+                6,
                 [
                     "Beneficiaries",
                     "Estate planning fundamentals",
                     "Inherited retirement accounts",
                 ],
-                "Estate planning fundamentals ensure assets pass as "
-                "intended and someone can act if you cannot. Beneficiary "
-                "designations on retirement accounts, life insurance, "
-                "and transfer-on-death accounts generally override your "
-                "will for those assets, so outdated designations after "
-                "marriage, divorce, or a death can send money to the "
-                "wrong person. A will covers assets without designations "
-                "and names guardians and executors; powers of attorney "
-                "and healthcare directives name who decides during "
-                "incapacity; some households use trusts for probate, "
-                "privacy, or management reasons. Inherited retirement "
-                "accounts have their own tax rules: most non-spouse "
-                "designated beneficiaries must empty an inherited IRA "
-                "within ten years, with exceptions for eligible "
-                "designated beneficiaries such as a spouse, the "
-                "owner's minor child until majority (age 21 under IRS "
-                "rules, after which the ten-year clock runs), or a "
-                "disabled beneficiary. When the owner died on or after "
-                "the required beginning date for distributions, "
-                "yearly distributions are generally also required in "
-                "years one through nine; if the owner died before "
-                "that date, no yearly amount is required before the "
-                "account is emptied by year ten. A surviving spouse can "
-                "generally treat the account as their own. RETpy does "
-                "not model estate planning or inherited-account taxes; "
-                "this lesson is orientation, and an estate attorney "
-                "should review actual documents.",
-                "Beneficiary forms are small documents with large "
-                "consequences, and inherited-account rules decide how "
-                "much tax heirs pay and how fast.",
+                (
+                    "Beneficiary designations generally override your will; outdated forms "
+                    "misdirect retirement, insurance, and transfer-on-death accounts. Most "
+                    "non-spouse beneficiaries must empty an inherited IRA within ten years. "
+                    "Exceptions: a spouse (can generally treat it as their own); owner's "
+                    "minor child until 21, then ten years; disabled beneficiaries. If owner "
+                    "died on or after the required beginning date, distributions are "
+                    "generally required in years 1-9; before it, none until year ten. RETpy "
+                    "doesn't model taxes; get attorney review."
+                ),
+                (
+                    "Beneficiary forms are small documents with large consequences for "
+                    "families. Inherited-account rules also decide how much tax heirs pay, "
+                    "and how quickly they must pay it."
+                ),
                 {
                     "title": "The form that overruled the will",
                     "body": (
-                        "A retiree's will leaves everything to his children "
-                        "from a second marriage, but his largest IRA still "
-                        "names his first spouse as beneficiary from decades "
-                        "earlier. At his death the IRA passes to the named "
-                        "beneficiary, not through the will. Workplace plans "
-                        "such as 401(k)s differ: federal law generally "
-                        "makes the current spouse the default beneficiary "
-                        "unless that spouse consents in writing to someone "
-                        "else. "
-                        "The children "
-                        "receive the house and brokerage account, but the "
-                        "IRA, the biggest asset, goes elsewhere. Reviewing "
-                        "designations after every family change prevents "
-                        "this outcome."
+                        
+                            "A retiree's will leaves everything to his children from a "
+                            "second marriage, but his largest IRA still names his first "
+                            "spouse. The IRA passes to the named beneficiary, not through "
+                            "the will. Workplace plans differ: federal ERISA law generally "
+                            "makes the current spouse the default 401(k) beneficiary unless "
+                            "that spouse consents in writing to someone else. Reviewing "
+                            "designations after every family change prevents this."
+                        
                     ),
                 },
                 {
                     "kind": "diagram",
                     "title": "How assets pass at death",
                     "description": (
-                        "A flow diagram: accounts with beneficiary "
-                        "designations pass directly to named people, "
-                        "jointly owned assets to the co-owner, and "
-                        "remaining assets through the will and probate."
+                        
+                            "Flow diagram: designated accounts pass directly to named "
+                            "people, joint assets to the co-owner, and remaining assets "
+                            "through the will and probate."
+                        
                     ),
                     "alt_text": (
-                        "Beneficiary designations control retirement "
-                        "accounts and insurance regardless of the will. "
-                        "Joint assets pass to the co-owner. Assets without "
-                        "designations or joint owners pass through the "
-                        "will, possibly through probate."
+                        
+                            "Designations control retirement accounts and insurance "
+                            "regardless of the will. Joint assets pass to the co-owner; the "
+                            "rest passes through the will."
+                        
                     ),
                 },
                 {
                     "title": "Audit your designations",
                     "instructions": (
-                        "In the sandbox, list each account, its beneficiary, "
-                        "and whether that matches your current wishes. "
-                        "Then model an heir emptying an inherited IRA over "
-                        "ten years and the tax bunching it causes."
+                        
+                            "List each account and beneficiary against your current wishes. "
+                            "Then model an heir emptying an inherited IRA over ten years."
+                        
                     ),
                     "inputs": [
                         _inp(
@@ -3489,9 +3449,11 @@ MODULES.append(
                 },
                 {
                     "prompt": (
-                        "When did you last review beneficiary designations, "
-                        "your will, and powers of attorney, and do they "
-                        "match your family today?"
+                        
+                            "When did you last review beneficiary designations, your will, "
+                            "and powers of attorney, and do they still match your family "
+                            "and wishes today? Check every account, not just the largest."
+                        
                     ),
                     "profile_concepts": [
                         "account beneficiaries",
@@ -3513,9 +3475,11 @@ MODULES.append(
                             "Expires after ten years",
                         ],
                         1,
-                        "Correct: designations pass those assets directly. "
-                        "Outdated forms after marriage, divorce, or death "
-                        "are a common and costly estate mistake.",
+                        (
+                            "Designations pass those assets directly. Outdated forms after "
+                            "marriage, divorce, or death are a common, costly estate "
+                            "mistake."
+                        ),
                     ),
                     _check(
                         "Most non-spouse beneficiaries who inherit an IRA must:",
@@ -3526,23 +3490,23 @@ MODULES.append(
                             "Pay no tax on distributions",
                         ],
                         0,
-                        "Correct: the ten-year rule applies to most "
-                        "designated beneficiaries, with exceptions for "
-                        "eligible categories such as spouses and disabled "
-                        "beneficiaries. Distributions from inherited "
-                        "traditional accounts are taxable income.",
+                        (
+                            "The ten-year rule covers most designated beneficiaries, with "
+                            "exceptions such as spouses and disabled beneficiaries. "
+                            "Inherited traditional distributions are taxable income."
+                        ),
                     ),
                 ],
                 {
                     "learned": (
-                        "Beneficiary designations override wills for those "
-                        "assets, incapacity documents name decision-makers, "
-                        "and most heirs must empty inherited IRAs within "
-                        "ten years. RETpy does not model estate outcomes."
+                        "Designations override wills for those assets."
                     ),
                     "why_it_matters": (
-                        "Documents decide whether assets reach the intended "
-                        "people and how much tax they carry."
+                        
+                            "wills, powers of attorney, and healthcare directives cover the "
+                            "rest and incapacity. Most heirs face the ten-year rule. RETpy "
+                            "does not model estate outcomes."
+                        
                     ),
                     "can_evaluate": (
                         "You can audit designations and explain the " "ten-year rule to your heirs."

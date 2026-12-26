@@ -369,9 +369,69 @@ def build_figure(spec):
     return fig
 
 
-def render_diagram(st, viz) -> bool:
+def personalized_spec(title, seed):
+    """Diagram spec rebuilt from the user's entered values, or None.
+
+    Only diagrams whose numbers map directly onto entered accounts /
+    income are personalized; the rest keep their illustrative figures.
+    ``seed`` is profile_context.exercise_defaults() (None = generic,
+    including when hide-amounts is on).
+    """
+    if not seed:
+        return None
+    f = seed.get("_facts") or {}
+    inv, home = f.get("investable"), f.get("home_value") or 0
+    owed = f.get("mortgage") or 0
+    spend = f.get("annual_spending")
+    ss, pen = f.get("social_security_annual") or 0, f.get("pension_annual") or 0
+    if title == "Assets, debts, and what is left" and inv:
+        return {"kind": "stacked", "categories": ["Assets", "Debts", "Net worth"],
+                "segments": [("Investable", [inv, 0, 0]),
+                             ("Home & other", [home, 0, 0]),
+                             ("Owed", [0, owed, 0]),
+                             ("Yours", [0, 0, inv + home - owed])],
+                "note": "Your entered values."}
+    if title in ("Funding $75,000 of annual expenses",
+                 "Essential and discretionary spending versus guaranteed income") and spend:
+        gap = max(0.0, spend - ss - pen)
+        return {"kind": "stacked", "categories": ["Your spending"],
+                "segments": [("Social Security", [ss]), ("Pension", [pen]),
+                             ("From savings", [gap])],
+                "note": "Your entered values, per year."}
+    if title == "First-year withdrawals at 3, 4, and 5 percent" and inv:
+        return {"kind": "bar", "unit": "$", "labels": ["3%", "4%", "5%"],
+                "values": [inv * r for r in (0.03, 0.04, 0.05)],
+                "note": "On your entered investable total."}
+    if title == "Reserve plus invested portfolio" and inv:
+        cash = min(f.get("cash") or 0, inv)
+        return {"kind": "stacked", "categories": ["Your investable total"],
+                "segments": [("Cash", [cash]), ("Invested", [inv - cash])],
+                "note": "Your entered values."}
+    if title == "Allocation drift and rebalancing" and inv:
+        alloc = min(1.0, max(0.0, f.get("stock_allocation", 0.6)))
+        return {"kind": "stacked", "categories": ["Your mix"],
+                "segments": [("Stocks", [inv * alloc]),
+                             ("Bonds & cash", [inv * (1 - alloc)])],
+                "note": "Your entered allocation and total."}
+    if title == "Traditional balance with and without conversions" and f.get("traditional"):
+        trad = f["traditional"]
+        return {"kind": "bar", "unit": "$",
+                "labels": ["Traditional now", "After converting 40%"],
+                "values": [trad, trad * 0.6],
+                "note": "Your entered traditional balance; 40% is illustrative."}
+    if title == "Future cost of today's $70,000 lifestyle" and spend:
+        return {"kind": "line", "x": _years(30, 10), "x_title": "Years",
+                "series": [("2% inflation", _compound(spend, 0.02, 30, 10)),
+                           ("3% inflation", _compound(spend, 0.03, 30, 10)),
+                           ("5% inflation", _compound(spend, 0.05, 30, 10))],
+                "note": "Your entered annual spending."}
+    return None
+
+
+def render_diagram(st, viz, seed=None) -> bool:
     """Draw the diagram for a visualization spec. True if drawn."""
-    spec = DIAGRAMS.get((viz or {}).get("title", ""))
+    title = (viz or {}).get("title", "")
+    spec = personalized_spec(title, seed) or DIAGRAMS.get(title)
     if spec is None:
         return False
     if spec["kind"] == "boxes":

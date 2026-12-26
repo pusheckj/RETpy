@@ -48,7 +48,15 @@ def summary_lines(summary) -> list[str]:
     return [f"**{label}:** {summary[key]}" for key, label in labels if summary.get(key)]
 
 
-def _render_visualization(st, viz) -> None:
+def _seed(st):
+    try:
+        from education.profile_context import exercise_defaults
+        return exercise_defaults(st.session_state)
+    except Exception:
+        return None
+
+
+def _render_visualization(st, viz, seed=None) -> None:
     if isinstance(viz, str):
         st.markdown(esc(viz))
         return
@@ -67,7 +75,10 @@ def _render_visualization(st, viz) -> None:
             render_diagram = None
     if render_diagram is not None:
         try:
-            drawn = render_diagram(st, viz)
+            try:
+                drawn = render_diagram(st, viz, seed=seed)
+            except TypeError:
+                drawn = render_diagram(st, viz)
         except Exception:
             drawn = False
     if not drawn:
@@ -76,7 +87,7 @@ def _render_visualization(st, viz) -> None:
         data = viz.get("data") or viz.get("series")
         if data:
             st.json(data)  # data fallback; not markdown, no $ math
-    if viz.get("alt_text"):
+    if viz.get("alt_text") and not (seed and drawn):
         st.caption(esc(viz["alt_text"]))
 
 
@@ -131,15 +142,34 @@ def _render_experiment(st, lesson, experiment) -> None:
             except Exception:
                 render_exercise = None
         if render_exercise is not None:
-            render_exercise(exercise_id)
+            seed = _seed(st)
+            if seed:
+                st.caption("Starting from your entered values — "
+                           "change them freely; your plan is untouched.")
+            render_exercise(exercise_id, defaults=seed)
             if experiment.get("observe"):
                 st.markdown(f"**What to observe:** {esc(experiment['observe'])}")
             return
-    # No mapped exercise: sandbox inputs only, hypothetical, no invented math.
+    # No mapped exercise: live calculator seeded from entered values
+    # (exercise_defaults, via interactive.seeded_defaults).
+    try:
+        from education.interactive import render_interactive
+        if render_interactive(st, lesson, experiment):
+            if experiment.get("observe"):
+                st.markdown(f"**What to observe:** {esc(experiment['observe'])}")
+            return
+    except Exception:
+        pass
+    seed = _seed(st) or {}
     for field in experiment.get("inputs", []):
+        value = float(seed.get(field.get("name"), field.get("default", 0)) or 0)
+        if field.get("minimum") is not None:
+            value = max(float(field["minimum"]), value)
+        if field.get("maximum") is not None:
+            value = min(float(field["maximum"]), value)
         st.number_input(
             field.get("label", field.get("name", "Value")),
-            value=float(field.get("default", 0)),
+            value=value,
             min_value=float(field["minimum"]) if field.get("minimum") is not None else None,
             max_value=float(field["maximum"]) if field.get("maximum") is not None else None,
             key=f"exp-{lesson.get('id')}-{field.get('name')}",
@@ -163,13 +193,26 @@ def render_lesson(lesson: dict, *, progress=None, on_complete=None, on_check=Non
     for key, title, body in lesson_sections(lesson):
         st.subheader(title)
         if key == "visualization":
-            _render_visualization(st, body)
+            _render_visualization(st, body, seed=_seed(st))
         elif key == "connect":
             try:
                 from education.profile_context import render_connect
                 render_connect(st, lesson)
             except Exception:
                 _render_body(st, body)
+        elif key == "example":
+            _render_body(st, body)
+            seed = _seed(st)
+            f = (seed or {}).get("_facts") or {}
+            bits = []
+            if f.get("investable"):
+                bits.append(f"investable ${f['investable']:,.0f}")
+            if f.get("annual_spending"):
+                bits.append(f"spending ${f['annual_spending']:,.0f}/yr")
+            if f.get("income_gap"):
+                bits.append(f"gap ${f['income_gap']:,.0f}/yr from savings")
+            if bits:
+                st.caption(esc("Your starting point: " + " · ".join(bits) + "."))
         elif key == "experiment":
             _render_experiment(st, lesson, body)
         elif key == "knowledge_checks":

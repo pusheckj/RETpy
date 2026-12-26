@@ -53,17 +53,14 @@ from __future__ import annotations
 CONTENT_VERSION = "1.0.0"
 
 DISCLAIMER = (
-    "Education only. This material teaches general principles; it is not "
-    "individualized financial, tax, or legal advice. Tax and benefit rules "
-    "change over time and depend on your situation, so check the cited "
-    "authoritative source (and its tax year) before acting."
+    "Education only: general principles, not individualized financial, tax, or legal advice. "
+    "Rules change and vary by situation; check cited source and tax year before acting."
 )
 
 TAX_YEAR_NOTE = (
-    "Unless a lesson says otherwise, tax descriptions describe the structure "
-    "of the rules in effect for tax year 2026. Amounts that are adjusted "
-    "annually (brackets, deductions, contribution limits) are not quoted as "
-    "fixed numbers here; the cited IRS pages carry the current-year figures."
+    "Unless stated otherwise, tax descriptions reflect tax year 2026 rule structure. Annually "
+    "adjusted amounts (brackets, deductions, contribution limits) are not quoted fixed; cited "
+    "IRS pages give current figures."
 )
 
 # The eight teaching steps, in order, mapped to lesson-dict keys.
@@ -83,10 +80,9 @@ MODULES = [
         "id": "understanding-your-money",
         "number": 1,
         "title": "Understanding Your Money",
-        "tagline": "What you own, what you owe, and what can actually fund retirement.",
+        "tagline": "What you own, owe, and can spend.",
         "learning_outcome": (
-            "You understand what you own, where your money is held, and which "
-            "resources are available to fund retirement."
+            "Identify assets, debts, and funds available for retirement."
         ),
         "topics": [
             "Net worth",
@@ -115,59 +111,42 @@ MODULES = [
                     "Investable assets versus total net worth",
                 ],
                 "concept": (
-                    "Net worth is everything you own (your assets) minus "
-                    "everything you owe (your liabilities), measured at one "
-                    "moment. Some assets are liquid, meaning you can turn them "
-                    "into spendable cash quickly at a predictable value, like a "
-                    "savings account. Others are illiquid, like a house, which "
-                    "takes time to sell and has selling costs. Your investable "
-                    "assets are the part of your wealth held in accounts you "
-                    "can draw on for spending; that is usually smaller than "
-                    "total net worth because it excludes your home and "
-                    "belongings."
+                    "Net worth is assets minus liabilities at a point in time. Liquid assets, "
+                    "such as savings, convert quickly to cash at a predictable value; illiquid "
+                    "assets, such as a house, take time and selling costs. Investable "
+                    "assets—accounts and savings available for spending—are usually below net "
+                    "worth, which includes home and belongings."
                 ),
                 "why_it_matters": (
-                    "Retirement spending is funded mainly by investable assets "
-                    "and income, not by total net worth. Two households with the "
-                    "same net worth can have very different ability to pay "
-                    "monthly bills if one holds most of its wealth in a house "
-                    "and the other in accounts."
+                    "Spending comes mainly from investable assets and income. Equal net worth "
+                    "supports different monthly spending if wealth is held in a house rather "
+                    "than accounts."
                 ),
                 "example": {
-                    "title": "One household, two different numbers",
+                    "title": "One household, two numbers",
                     "body": (
-                        "A couple owns a $500,000 home, $700,000 in investment "
-                        "and retirement accounts, and $50,000 in savings: "
-                        "$1,250,000 of assets. They owe $200,000 on the "
-                        "mortgage and $10,000 on a car loan. Net worth is "
-                        "$1,250,000 minus $210,000, or $1,040,000. But their "
-                        "investable assets are $750,000 (the accounts plus "
-                        "savings), and that is the pool withdrawals can come "
-                        "from without selling the home."
+                        "Home $500,000; accounts $700,000; savings $50,000: assets $1,250,000. "
+                        "Mortgage $200,000; car loan $10,000. Net worth: $1,250,000 − $210,000 = "
+                        "$1,040,000. Investable assets: $750,000, drawable without selling the "
+                        "home."
                     ),
                 },
                 "visualization": {
                     "kind": "bar",
                     "title": "Assets, debts, and what is left",
                     "description": (
-                        "Three labeled bars: assets of $1,250,000, liabilities "
-                        "of $210,000, and net worth of $1,040,000, with the "
-                        "$750,000 investable portion marked inside the assets bar."
+                        "Assets, liabilities, and net worth bars; investable portion marked."
                     ),
                     "alt_text": (
-                        "Assets total $1,250,000, of which $750,000 is "
-                        "investable. Liabilities total $210,000. Net worth, "
-                        "assets minus liabilities, is $1,040,000."
+                        "Assets $1,250,000, including $750,000 investable. Liabilities $210,000. "
+                        "Net worth $1,040,000."
                     ),
                 },
                 "experiment": {
                     "title": "Categorize a household",
                     "instructions": (
-                        "Sort each item of a hypothetical household (home, "
-                        "savings, IRA, mortgage, car, credit-card balance) into "
-                        "liquid asset, illiquid asset, or liability, then change "
-                        "the amounts and watch net worth and investable assets "
-                        "move separately."
+                        "Classify home, savings, IRA, mortgage, car, and card balance; then "
+                        "change amounts."
                     ),
                     "inputs": [
                         {
@@ -204,29 +183,26 @@ MODULES = [
                         },
                     ],
                     "observe": (
-                        "Raising the home value raises net worth but does not "
-                        "raise the money available for monthly spending."
+                        "Higher home value raises net worth, not spendable cash."
                     ),
                 },
                 "connect": {
                     "prompt": (
-                        "Look at your own accounts the same way: which of your "
-                        "assets are investable, which are illiquid, and what do "
-                        "you owe against them?"
+                        "Which assets are investable or illiquid? What do you owe?"
                     ),
                     "profile_concepts": [
                         "account balances by type",
                         "home value",
                         "mortgage and other debts",
                     ],
-                    "fallback": "Use the hypothetical household above and categorize each item "
-                    "yourself.",
+                    "fallback": "Categorize the hypothetical household above.",
                 },
                 "knowledge_checks": [
                     {
-                        "question": "A household has $1,040,000 of net worth, including a $500,000 "
-                        "home with a $200,000 mortgage. Which figure best describes the "
-                        "pool retirement withdrawals can come from?",
+                        "question": (
+                            "Net worth is $1,040,000, including a $500,000 home with a $200,000 "
+                            "mortgage. What pool can fund withdrawals?"
+                        ),
                         "options": [
                             "Total net worth, $1,040,000",
                             "Home equity, $300,000",
@@ -235,14 +211,12 @@ MODULES = [
                         ],
                         "correct_index": 2,
                         "explanation": (
-                            "Withdrawals come from accounts and savings, the "
-                            "investable assets. Net worth includes home equity, "
-                            "which cannot be spent without selling or borrowing, "
-                            "and total assets ignore debts entirely."
+                            "Withdrawals come from accounts/savings. Home equity requires "
+                            "selling or borrowing; total assets ignore debts."
                         ),
                     },
                     {
-                        "question": "Which of these is the most liquid asset?",
+                        "question": "Which asset is most liquid?",
                         "options": [
                             "A savings account",
                             "A house",
@@ -251,20 +225,18 @@ MODULES = [
                         ],
                         "correct_index": 0,
                         "explanation": (
-                            "A savings account converts to cash immediately at a "
-                            "known value. Houses, land, and collectibles take "
-                            "time to sell, cost money to sell, and may not fetch "
-                            "the expected price."
+                            "Savings convert immediately at a known value; the others take time, "
+                            "cost, and price uncertainty."
                         ),
                     },
                 ],
                 "summary": {
-                    "learned": "Net worth is assets minus liabilities; investable assets are the "
-                    "spendable subset.",
-                    "why_it_matters": "Spending plans built on total net worth overstate what you "
-                    "can actually draw on.",
-                    "can_evaluate": "You can categorize any account or debt and say whether it can "
-                    "fund retirement spending.",
+                    "learned": (
+                        "Net worth: assets minus liabilities. Investable assets: spendable "
+                        "subset."
+                    ),
+                    "why_it_matters": "Net worth overstates drawable funds.",
+                    "can_evaluate": "Classify assets/debts by ability to fund spending.",
                 },
                 "glossary_terms": [
                     "Net worth",
@@ -281,51 +253,39 @@ MODULES = [
                 "minutes": 6,
                 "covers": ["Cash flow versus net worth", "Savings accounts"],
                 "concept": (
-                    "Net worth is a snapshot; cash flow is a movie. Cash flow is "
-                    "the money coming in and going out over a period, usually a "
-                    "month or a year. A savings account is where cash waits: it "
-                    "is liquid and its balance does not swing with markets, but "
-                    "it typically earns a modest interest rate, so it is a "
-                    "parking place for near-term spending rather than a growth "
-                    "engine."
+                    "Net worth is a snapshot; cash flow is money in and out over a month or "
+                    "year. Savings hold liquid cash, stable against market swings, at typically "
+                    "modest interest—suited to near-term spending, not growth. It separates cash "
+                    "available now from wealth held for later."
                 ),
                 "why_it_matters": (
-                    "A retiree can be wealthy on paper and still feel squeezed "
-                    "if monthly outflows exceed inflows, or comfortable month "
-                    "to month while slowly drawing down assets. Managing "
-                    "retirement means watching both the snapshot and the flow."
+                    "Paper wealth can coexist with monthly shortfalls; comfortable cash flow can "
+                    "mask falling assets. Watch both. Both determine whether spending is "
+                    "sustainable."
                 ),
                 "example": {
-                    "title": "Comfortable flow, shrinking snapshot",
+                    "title": "Comfortable flow, shrinking savings",
                     "body": (
-                        "A retiree receives $4,500 a month from Social Security "
-                        "and a pension and spends $5,500, covering the $1,000 "
-                        "gap from savings. Cash flow feels fine, but the "
-                        "snapshot changes: $12,000 a year leaves savings, so a "
-                        "$60,000 savings balance would be exhausted in about "
-                        "five years if nothing else changed, ignoring interest."
+                        "Social Security and pension: $4,500/month. Spending: $5,500. Savings "
+                        "cover the $1,000 gap ($12,000/year); ignoring interest, $60,000 lasts "
+                        "about five years if nothing changes."
                     ),
                 },
                 "visualization": {
                     "kind": "line",
                     "title": "Savings balance under a steady monthly gap",
                     "description": (
-                        "A line starting at $60,000 and falling by $12,000 a "
-                        "year, reaching zero after five years, with each year's "
-                        "balance labeled."
+                        "Savings declining to zero over five years."
                     ),
                     "alt_text": (
-                        "Savings fall from $60,000 to $48,000, $36,000, "
-                        "$24,000, $12,000, and $0 over five years when $1,000 a "
-                        "month is withdrawn and no interest is earned."
+                        "Savings: $60,000, $48,000, $36,000, $24,000, $12,000, then $0 over five "
+                        "years, withdrawing $1,000 monthly and earning no interest."
                     ),
                 },
                 "experiment": {
-                    "title": "How long does the cushion last?",
+                    "title": "How long does savings last?",
                     "instructions": (
-                        "Set a savings balance and a monthly gap between income "
-                        "and spending, then vary each and see how many months "
-                        "the cushion covers."
+                        "Set savings and monthly gap; vary each."
                     ),
                     "inputs": [
                         {
@@ -345,38 +305,34 @@ MODULES = [
                             "maximum": 10000,
                         },
                     ],
-                    "observe": "Doubling the monthly gap halves how long the same savings last.",
+                    "observe": "Doubling the gap halves savings' duration.",
                 },
                 "connect": {
-                    "prompt": "Compare your monthly income with your monthly spending, and note "
-                    "how "
-                    "many months your savings could cover any gap.",
+                    "prompt": "How many months could savings cover your gap?",
                     "profile_concepts": [
                         "monthly income",
                         "monthly spending",
                         "cash savings balance",
                     ],
-                    "fallback": "Use the $4,500 income, $5,500 spending example and change one "
-                    "number at a time.",
+                    "fallback": "Change one figure in the $4,500/$5,500 example.",
                 },
                 "knowledge_checks": [
                     {
                         "question": "Which statement is true?",
                         "options": [
                             "Net worth and cash flow measure the same thing",
-                            "A high net worth guarantees positive monthly cash flow",
-                            "Cash flow only matters before retirement",
+                            "High net worth guarantees positive monthly cash flow",
+                            "Cash flow matters only before retirement",
                             "Net worth is a snapshot; cash flow is movement over time",
                         ],
                         "correct_index": 3,
                         "explanation": (
-                            "Net worth is measured at a moment; cash flow is "
-                            "inflows minus outflows over a period. Wealth held in "
-                            "a home does not by itself pay monthly bills."
+                            "Net worth is at a moment; cash flow covers a period. Home wealth "
+                            "alone does not pay bills."
                         ),
                     },
                     {
-                        "question": "What is the main job of a savings account in retirement?",
+                        "question": "What is savings' main role in retirement?",
                         "options": [
                             "Maximize long-term growth",
                             "Hold liquid cash for near-term spending and surprises",
@@ -385,20 +341,15 @@ MODULES = [
                         ],
                         "correct_index": 1,
                         "explanation": (
-                            "Savings accounts offer liquidity and stability for "
-                            "money needed soon. Their modest interest usually "
-                            "makes them a poor long-term growth vehicle, and "
-                            "interest is generally taxable."
+                            "Savings give liquidity/stability; modest, generally taxable "
+                            "interest limits growth."
                         ),
                     },
                 ],
                 "summary": {
-                    "learned": "Net worth is the snapshot; cash flow is the movement; savings is "
-                    "the liquid buffer between them.",
-                    "why_it_matters": "Retirement problems often show up first as a cash-flow gap, "
-                    "not a net-worth problem.",
-                    "can_evaluate": "You can state your monthly gap or surplus and how long your "
-                    "savings cushion covers it.",
+                    "learned": "Snapshot, movement, and liquid buffer.",
+                    "why_it_matters": "Problems often start as cash-flow gaps.",
+                    "can_evaluate": "State monthly gap/surplus and savings coverage.",
                 },
                 "glossary_terms": ["Cash flow", "Net worth", "Liquid asset"],
                 "source_ids": ["cfpb-net-worth", "fdic-deposit-insurance"],
@@ -413,65 +364,47 @@ MODULES = [
                     "Taxable brokerage accounts",
                 ],
                 "concept": (
-                    'Retirement money usually sits in three kinds of accounts, distinguished by '
-                    'when tax is paid. In a traditional account (a traditional Individual '
-                    'Retirement Account, or IRA, or a 401(k) workplace plan) contributions often '
-                    'reduced tax when made, growth is not taxed each year, and withdrawals are '
-                    'taxed as ordinary income. In a Roth account, contributions were made with '
-                    'after-tax money, growth is not taxed each year, and qualified withdrawals in '
-                    'retirement are tax-free. In a taxable brokerage account there is no special '
-                    'retirement wrapper: dividends and interest are generally taxed in the year '
-                    'received, and selling an investment for more than you paid creates a capital '
-                    'gain, which may be taxed at special rates if you held it more than a year. '
-                    'Qualified Roth treatment generally requires the five-year rule plus age 59 '
-                    'and a half or another qualifying condition, and traditional IRA deductions '
-                    'can be limited by income and workplace-plan coverage.'
+                    "Tax timing distinguishes accounts. Traditional (traditional Individual "
+                    "Retirement Account/IRA, 401(k) workplace plan): contributions often "
+                    "tax-reducing, growth untaxed annually, withdrawals ordinary income. Roth: "
+                    "after-tax contributions, growth untaxed annually, qualified retirement "
+                    "withdrawals tax-free. Taxable brokerage: no wrapper; dividends/interest "
+                    "generally taxed on receipt; gains above cost taxed, potentially at special "
+                    "rates if held over a year. Qualified Roth generally needs the five-year "
+                    "rule plus age 59 and a half or another qualifying condition. Traditional "
+                    "IRA deductions may be limited by income/workplace-plan coverage."
                 ),
                 "why_it_matters": (
-                    "A dollar in each account is not worth the same after tax. "
-                    "Which account you withdraw from changes your tax bill, "
-                    "your taxable income, and sometimes income-based costs such "
-                    "as Medicare premiums, so account location is a spending "
-                    "decision, not just paperwork."
+                    "Equal balances differ after tax. Withdrawal source affects tax, taxable "
+                    "income, and sometimes Medicare premiums. Account location is therefore a "
+                    "spending decision, not paperwork."
                 ),
                 "example": {
-                    "title": "The same $10,000 withdrawal, three tax results",
+                    "title": "A $10,000 withdrawal, three tax results",
                     "body": (
-                        "Suppose, purely for illustration, a 15 percent "
-                        "marginal tax rate on ordinary income. Withdrawing "
-                        "$10,000 from a traditional IRA adds $10,000 to taxable "
-                        "income and about $1,500 of tax, leaving $8,500 to "
-                        "spend. A qualified $10,000 Roth withdrawal adds no "
-                        "taxable income. Selling $10,000 of a brokerage holding "
-                        "that cost $7,000 creates a $3,000 capital gain; only "
-                        "the gain is taxed, not the full $10,000. Actual rates "
-                        "depend on your income and the tax year; see the IRS "
-                        "sources."
+                        "At an illustrative 15 percent marginal rate, withdrawing $10,000 from a "
+                        "traditional IRA adds $10,000 taxable income and ~$1,500 tax, leaving "
+                        "$8,500. Qualified Roth: $10,000, no taxable income. Brokerage sale at "
+                        "$10,000 with $7,000 cost taxes only the $3,000 gain. Actual rates "
+                        "depend on income/tax year; see IRS sources."
                     ),
                 },
                 "visualization": {
                     "kind": "bar",
                     "title": "After-tax value of a $10,000 withdrawal by account",
                     "description": (
-                        "Three labeled bars showing $8,500 kept from the "
-                        "traditional withdrawal at the illustrative rate, "
-                        "$10,000 from the qualified Roth withdrawal, and the "
-                        "brokerage sale taxed only on its $3,000 gain."
+                        "After-tax bars by account type."
                     ),
                     "alt_text": (
-                        "At an illustrative 15 percent rate, a $10,000 "
-                        "traditional withdrawal leaves $8,500 after tax, a "
-                        "qualified Roth withdrawal leaves the full $10,000, and "
-                        "a brokerage sale is taxed only on the $3,000 gain "
-                        "above its $7,000 cost."
+                        "At an illustrative 15 percent rate: $10,000 traditional leaves $8,500; "
+                        "qualified Roth leaves $10,000; brokerage sale is taxed only on the "
+                        "$3,000 gain over $7,000 cost."
                     ),
                 },
                 "experiment": {
-                    "title": "Compare account balances after tax",
+                    "title": "Compare after-tax balances",
                     "instructions": (
-                        "Enter hypothetical traditional, Roth, and brokerage "
-                        "balances and an illustrative tax rate, then see how "
-                        "the after-tax total differs from the headline total."
+                        "Enter balances by type and an illustrative tax rate; compare totals."
                     ),
                     "inputs": [
                         {
@@ -508,13 +441,11 @@ MODULES = [
                         },
                     ],
                     "observe": (
-                        "The traditional balance carries an embedded future tax "
-                        "bill; the Roth balance does not, if withdrawals are qualified."
+                        "Traditional balances carry future tax; qualified Roth withdrawals do not."
                     ),
                 },
                 "connect": {
-                    "prompt": "List your balances by account type and estimate what share of your "
-                    "investable assets is pre-tax, Roth, and taxable.",
+                    "prompt": "What share is pre-tax, Roth, and taxable?",
                     "profile_concepts": [
                         "traditional account balance",
                         "Roth account balance",
@@ -524,27 +455,30 @@ MODULES = [
                 },
                 "knowledge_checks": [
                     {
-                        "question": "Why is $100,000 in a Roth IRA usually worth more after tax "
-                        "than $100,000 in a traditional IRA?",
+                        "question": (
+                            "Why is $100,000 Roth usually worth more after tax than $100,000 "
+                            "traditional?"
+                        ),
                         "options": [
-                            "Qualified Roth withdrawals are tax-free, while "
-                            "traditional withdrawals are taxed as ordinary income",
-                            "Roth accounts always earn higher returns",
+                            (
+                            "Qualified Roth withdrawals are tax-free; traditional withdrawals "
+                            "are ordinary income"
+                        ),
+                            "Roth always earns more",
                             "Traditional accounts cannot hold investments",
-                            "Roth accounts are insured against market losses",
+                            "Roth is insured against losses",
                         ],
                         "correct_index": 0,
                         "explanation": (
-                            "The investments inside can be identical; the "
-                            "difference is tax timing. Traditional withdrawals "
-                            "are taxed, so part of that balance is effectively "
-                            "owed in future tax."
+                            "Investments can match; tax timing differs. Part of the traditional "
+                            "balance is future tax."
                         ),
                     },
                     {
-                        "question": "You sell a brokerage holding for $10,000 that cost you "
-                        "$7,000. "
-                        "What amount is generally subject to capital-gains tax?",
+                        "question": (
+                            "A holding sold for $10,000 cost $7,000. Capital-gains tax generally "
+                            "applies to:"
+                        ),
                         "options": [
                             "The full $10,000",
                             "Nothing",
@@ -553,21 +487,15 @@ MODULES = [
                         ],
                         "correct_index": 2,
                         "explanation": (
-                            "Capital-gains tax applies to the profit, sale price "
-                            "minus cost basis, not to the return of your own "
-                            "money. The rate depends on how long you held it and "
-                            "on your income."
+                            "Sale price minus cost basis, not returned capital. Rate depends on "
+                            "holding period/income."
                         ),
                     },
                 ],
                 "summary": {
-                    "learned": "Traditional, Roth, and taxable accounts differ in when tax is "
-                    "paid, "
-                    "so equal balances have unequal after-tax value.",
-                    "why_it_matters": "Withdrawal choices among accounts change taxes and taxable "
-                    "income every year of retirement.",
-                    "can_evaluate": "You can classify each of your accounts and explain the tax "
-                    "consequence of withdrawing from it.",
+                    "learned": "Tax timing differs by account type.",
+                    "why_it_matters": "Source affects tax and taxable income yearly.",
+                    "can_evaluate": "Classify accounts and withdrawal tax effects.",
                 },
                 "glossary_terms": [
                     "Traditional IRA",
@@ -589,58 +517,44 @@ MODULES = [
                     "Guaranteed versus variable income",
                 ],
                 "concept": (
-                    'Some retirement income is promised rather than drawn from markets. Social '
-                    'Security pays a monthly benefit based on your earnings record and claiming '
-                    'age, generally adjusted for inflation through a cost-of-living adjustment '
-                    '(COLA). A pension is a monthly payment from a former employer, sometimes '
-                    'with its own COLA and survivor options. Income like these is often called '
-                    'guaranteed income because the amount does not depend on market returns, '
-                    'though rules and plan terms still matter. Variable income, such as portfolio '
-                    'withdrawals, rises and falls with markets and your choices. Home equity is '
-                    "your home's value minus what you owe on it; it is wealth, but it only "
-                    'becomes spendable by selling or borrowing, each with costs and risks; '
-                    'guaranteed also does not mean inflation-proof unless a COLA applies.'
+                    "Social Security pays monthly benefits based on earnings record and claiming "
+                    "age, generally with a cost-of-living adjustment (COLA). Pensions are "
+                    "former-employer monthly payments, sometimes with COLA/survivor options. "
+                    "Both are 'guaranteed': independent of market returns, subject to "
+                    "program/plan terms, and not inflation-proof without a COLA. Portfolio "
+                    "withdrawals vary. Home equity—value minus mortgage debt—is spendable only "
+                    "by selling or borrowing, with costs/risks."
                 ),
                 "why_it_matters": (
-                    "The more of your essential spending that guaranteed income "
-                    "covers, the less your lifestyle depends on markets. "
-                    "Knowing which income is promised, which is variable, and "
-                    "how much wealth is locked in home equity frames every "
-                    "later decision about withdrawals and risk."
+                    "More essential spending covered by guaranteed income means less dependence "
+                    "on markets. Separate promised, variable, and home-equity resources first. "
+                    "That split frames withdrawal and risk decisions."
                 ),
                 "example": {
-                    "title": "Two retirees, same spending, different security",
+                    "title": "Same spending, different security",
                     "body": (
-                        "Both spend $60,000 a year. Retiree A receives $36,000 "
-                        "from Social Security and $12,000 from a pension, so "
-                        "only $12,000 must come from investments. Retiree B "
-                        "receives $24,000 from Social Security and no pension, "
-                        "so $36,000 must come from investments. A market "
-                        "decline threatens B's spending three times as much, "
-                        "even if their portfolios are the same size."
+                        "Both spend $60,000/year. A: $36,000 Social Security + $12,000 pension, "
+                        "so $12,000 from investments. B: $24,000 Social Security, no pension, so "
+                        "$36,000 from investments. Market declines threaten B three times as "
+                        "much, even with equal portfolios."
                     ),
                 },
                 "visualization": {
                     "kind": "stacked_bar",
                     "title": "Who funds $60,000 of spending?",
                     "description": (
-                        "Two stacked bars, each totaling $60,000, segmented and "
-                        "labeled by Social Security, pension, and investment "
-                        "withdrawals for retirees A and B."
+                        "Two $60,000 bars by funding source."
                     ),
                     "alt_text": (
-                        "Retiree A's $60,000 is $36,000 Social Security, "
-                        "$12,000 pension, and $12,000 withdrawals. Retiree B's "
-                        "$60,000 is $24,000 Social Security and $36,000 "
-                        "withdrawals, with no pension."
+                        "A: $36,000 Social Security, $12,000 pension, $12,000 withdrawals. B: "
+                        "$24,000 Social Security, $36,000 withdrawals, no pension. Each totals "
+                        "$60,000."
                     ),
                 },
                 "experiment": {
-                    "title": "How much spending must markets fund?",
+                    "title": "What must markets fund?",
                     "instructions": (
-                        "Enter annual spending, Social Security, and pension "
-                        "income; the remainder is what investments must supply. "
-                        "Try removing the pension."
+                        "Enter spending, Social Security, pension; try removing the pension."
                     ),
                     "inputs": [
                         {
@@ -668,42 +582,39 @@ MODULES = [
                             "maximum": 150000,
                         },
                     ],
-                    "observe": "Every dollar of guaranteed income is a dollar the portfolio does "
-                    "not have to provide in a bad market year.",
+                    "observe": "Each guaranteed dollar spares the portfolio in bad years.",
                 },
                 "connect": {
-                    "prompt": "Add up your guaranteed income and compare it with your essential "
-                    "spending; note your home equity separately from investable assets.",
+                    "prompt": (
+                        "Compare guaranteed income with essentials; list home equity separately."
+                    ),
                     "profile_concepts": [
                         "Social Security benefit",
                         "pension income",
                         "home value",
                         "mortgage balance",
                     ],
-                    "fallback": "Use retirees A and B above and decide which one your situation "
-                    "resembles.",
+                    "fallback": "Decide whether A or B resembles your situation.",
                 },
                 "knowledge_checks": [
                     {
-                        "question": "What makes Social Security and most pensions 'guaranteed' "
-                        "income in this lesson's sense?",
+                        "question": (
+                            "What makes Social Security and most pensions 'guaranteed' here?"
+                        ),
                         "options": [
-                            "They can never change under any circumstances",
-                            "The payment does not depend on market returns",
+                            "They can never change",
+                            "Payment does not depend on market returns",
                             "They are tax-free",
-                            "They increase with stock prices",
+                            "They rise with stock prices",
                         ],
                         "correct_index": 1,
                         "explanation": (
-                            "The payment follows program or plan rules rather "
-                            "than market performance. That is not the same as "
-                            "unchangeable or tax-free: benefits can be partly "
-                            "taxable and rules can be amended."
+                            "Payments follow program/plan rules, not markets; benefits may be "
+                            "partly taxable and rules can change."
                         ),
                     },
                     {
-                        "question": "Your home is worth $500,000 and you owe $200,000 on the "
-                        "mortgage. Your home equity is:",
+                        "question": "Home $500,000; mortgage $200,000. Equity is:",
                         "options": [
                             "$500,000",
                             "$200,000",
@@ -711,18 +622,15 @@ MODULES = [
                             "$300,000",
                         ],
                         "correct_index": 3,
-                        "explanation": "Home equity is value minus debt: $500,000 minus $200,000 "
-                        "equals $300,000, before selling costs.",
+                        "explanation": (
+                            "$500,000 minus $200,000 equals $300,000, before selling costs."
+                        ),
                     },
                 ],
                 "summary": {
-                    "learned": "Guaranteed income comes from promises (Social Security, pensions); "
-                    "variable income comes from markets; home equity is illiquid wealth.",
-                    "why_it_matters": "The guaranteed share of your spending determines how "
-                    "exposed "
-                    "your lifestyle is to market declines.",
-                    "can_evaluate": "You can state how much of your spending guaranteed income "
-                    "covers and how much markets must fund.",
+                    "learned": "Promised income, variable income, illiquid equity.",
+                    "why_it_matters": "Guaranteed coverage sets market exposure.",
+                    "can_evaluate": "Split spending: guaranteed versus market-funded.",
                 },
                 "glossary_terms": [
                     "Guaranteed income",
@@ -739,8 +647,8 @@ MODULES = [
         "id": "how-retirement-income-works",
         "number": 2,
         "title": "How Retirement Income Works",
-        "tagline": "Where the money to live on comes from, month by month.",
-        "learning_outcome": "You understand how your retirement lifestyle is funded.",
+        "tagline": "How retirement spending is funded.",
+        "learning_outcome": "Understand how retirement spending is funded.",
         "topics": [
             "Social Security income",
             "Pension income",
@@ -765,54 +673,42 @@ MODULES = [
                     "Interest and dividends",
                 ],
                 "concept": (
-                    "Retirement income typically comes from four sources. "
-                    "Social Security and pensions pay monthly amounts set by "
-                    "program or plan rules. Investments produce interest (paid "
-                    "by bonds and cash) and dividends (paid by some stocks and "
-                    "funds), which you can spend or reinvest. Investment "
-                    "withdrawals are different: you sell some of what you own "
-                    "and spend the proceeds, so withdrawals convert assets "
-                    "into cash flow rather than being earnings on assets."
+                    "Sources: Social Security and pensions (amounts set by program/plan rules), "
+                    "investment earnings, and investment sales. Interest comes from bonds/cash, "
+                    "dividends from some stocks/funds; either can be spent or reinvested. "
+                    "Withdrawals sell assets, converting them to cash flow—they are not "
+                    "earnings. Sources differ in reliability, tax treatment, and your control "
+                    "over timing."
                 ),
                 "why_it_matters": (
-                    "Confusing earnings with withdrawals hides how fast a "
-                    "portfolio is being spent. A retiree who spends only "
-                    "dividends and interest may be too cautious or, if yields "
-                    "are high because prices fell, not cautious enough. Total "
-                    "spending relative to the whole portfolio is what matters, "
-                    "which Module 5 develops."
+                    "Confusing earnings with withdrawals hides portfolio depletion. Spending "
+                    "only dividends/interest can be too cautious—or not enough if high yields "
+                    "reflect fallen prices. Total spending versus portfolio size matters (Module "
+                    "5)."
                 ),
                 "example": {
-                    "title": "A $75,000 lifestyle, four funding sources",
+                    "title": "Funding $75,000",
                     "body": (
-                        "Annual expenses are $75,000. Social Security provides "
-                        "$30,000, a pension $15,000, and dividends and interest "
-                        "$6,000. The remaining $24,000 comes from selling "
-                        "investments. Total investment withdrawals are $30,000 "
-                        "if the dividends and interest are spent rather than "
-                        "reinvested: $6,000 of earnings plus $24,000 of sales."
+                        "Expenses $75,000: Social Security $30,000, pension $15,000, "
+                        "dividends/interest $6,000, sales $24,000. Spending the earnings makes "
+                        "total withdrawals $30,000 ($6,000 + $24,000)."
                     ),
                 },
                 "visualization": {
                     "kind": "stacked_bar",
                     "title": "Funding $75,000 of annual expenses",
                     "description": (
-                        "One stacked bar totaling $75,000 with labeled segments: "
-                        "Social Security $30,000, pension $15,000, interest and "
-                        "dividends $6,000, and investment sales $24,000."
+                        "Stacked bar: $75,000 of spending by source."
                     ),
                     "alt_text": (
-                        "Of $75,000 in expenses, Social Security covers "
-                        "$30,000, a pension $15,000, interest and dividends "
-                        "$6,000, and selling investments $24,000."
+                        "Of $75,000 expenses: Social Security $30,000, pension $15,000, interest "
+                        "and dividends $6,000, investment sales $24,000."
                     ),
                 },
                 "experiment": {
-                    "title": "Build a retirement income statement",
+                    "title": "Build an income statement",
                     "instructions": (
-                        "Enter annual expenses and each income source; the "
-                        "exercise computes the investment withdrawals required "
-                        "to close the gap. Change one input at a time."
+                        "Enter expenses and income sources; vary one input."
                     ),
                     "inputs": [
                         {
@@ -848,26 +744,24 @@ MODULES = [
                             "maximum": 100000,
                         },
                     ],
-                    "observe": "Required withdrawals fall dollar for dollar as guaranteed income "
-                    "rises, and rise dollar for dollar with expenses.",
+                    "observe": "Withdrawals move dollar-for-dollar with income/expenses.",
                 },
                 "connect": {
-                    "prompt": "Build the same statement from your own income sources and spending, "
-                    "and identify which source you control most directly.",
+                    "prompt": "Build your statement; which source do you control most?",
                     "profile_concepts": [
                         "annual spending",
                         "Social Security benefit",
                         "pension income",
                         "portfolio balance",
                     ],
-                    "fallback": "Use the $75,000 example and reduce Social Security by $5,000 to "
-                    "see the effect on required withdrawals.",
+                    "fallback": "Reduce Social Security by $5,000 in the $75,000 example.",
                 },
                 "knowledge_checks": [
                     {
-                        "question": "Expenses are $75,000, Social Security is $30,000, and a "
-                        "pension is $15,000. Ignoring taxes, how much must investments "
-                        "provide?",
+                        "question": (
+                            "Expenses $75,000; Social Security $30,000; pension $15,000. "
+                            "Ignoring taxes, investments provide:"
+                        ),
                         "options": [
                             "$15,000",
                             "$45,000",
@@ -875,34 +769,30 @@ MODULES = [
                             "$30,000",
                         ],
                         "correct_index": 3,
-                        "explanation": "$75,000 minus $30,000 minus $15,000 leaves a $30,000 gap "
-                        "for investments, whether from earnings, sales, or both.",
+                        "explanation": (
+                            "$75,000 − $30,000 − $15,000 = $30,000, from earnings, sales, or "
+                            "both."
+                        ),
                     },
                     {
                         "question": "Which statement about dividends is correct?",
                         "options": [
-                            "Spending dividends never reduces your portfolio",
-                            "Dividends are earnings paid out; spending "
-                            "them is part of total withdrawals",
-                            "Dividends are guaranteed by the government",
+                            "Spending dividends never reduces the portfolio",
+                            "Dividends are earnings; spending them counts in withdrawals",
+                            "Dividends are government-guaranteed",
                             "Only retirees receive dividends",
                         ],
                         "correct_index": 1,
                         "explanation": (
-                            "A dividend moves value from the investment to cash. "
-                            "Spending it rather than reinvesting it is a "
-                            "withdrawal in economic terms, even though nothing "
-                            "was sold."
+                            "Dividends move value to cash; spending rather than reinvesting is "
+                            "economically a withdrawal."
                         ),
                     },
                 ],
                 "summary": {
-                    "learned": "Income comes from Social Security, pensions, investment earnings, "
-                    "and sales of investments; the last two together are withdrawals.",
-                    "why_it_matters": "Your required withdrawal is the gap between spending and "
-                    "guaranteed income, and it drives portfolio longevity.",
-                    "can_evaluate": "You can build an income statement and state the withdrawal "
-                    "your lifestyle requires.",
+                    "learned": "Earnings plus sales equal withdrawals.",
+                    "why_it_matters": "Required withdrawals drive longevity.",
+                    "can_evaluate": "Build an income statement; state required withdrawals.",
                 },
                 "glossary_terms": ["Dividend", "Interest", "Withdrawal", "Guaranteed income"],
                 "source_ids": ["ssa-retirement-benefits", "sec-investor-basics"],
@@ -913,57 +803,43 @@ MODULES = [
                 "minutes": 7,
                 "covers": ["Gross versus net income", "Fixed versus variable income"],
                 "concept": (
-                    "Gross income is what arrives before taxes and other "
-                    "deductions; net income is what is left to spend. A "
-                    "traditional IRA withdrawal, pension, and part of Social "
-                    "Security may all be taxable, so gross and net can differ "
-                    "substantially. Separately, fixed income in the everyday "
-                    "sense means payments that do not change with markets, "
-                    "such as a pension without a cost-of-living adjustment; "
-                    "variable income moves, such as dividends, interest at "
-                    "changing rates, and withdrawals you choose each year. "
-                    "Note that 'fixed income' is also the investment term for "
-                    "bonds, covered in Module 3."
+                    "Gross income is pre-tax/pre-deduction; net is spendable. Traditional IRA "
+                    "withdrawals, pensions, and part of Social Security may be taxable, so the "
+                    "gap can be large. Fixed income (everyday sense) does not move with "
+                    "markets—e.g., a pension without a cost-of-living adjustment. Variable "
+                    "income moves: dividends, changing interest rates, chosen withdrawals. "
+                    "'Fixed income' also means bonds (Module 3)."
                 ),
                 "why_it_matters": (
-                    "Budgets fail when they are built on gross income. And "
-                    "fixed payments that never rise quietly lose purchasing "
-                    "power to inflation (Module 4), while variable income "
-                    "needs a plan for bad years."
+                    "Gross-based budgets fail. Fixed payments without a COLA lose purchasing "
+                    "power (Module 4); variable income needs a bad-year plan. Both effects "
+                    "compound over a long retirement."
                 ),
                 "example": {
                     "title": "Gross $70,000, net about $61,000",
                     "body": (
-                        "A household receives $30,000 of Social Security, a "
-                        "$15,000 pension, and withdraws $25,000 from a "
-                        "traditional IRA: $70,000 gross. If federal and state "
-                        "taxes on that mix come to an illustrative $9,000, net "
-                        "spendable income is about $61,000. Planning to spend "
-                        "$70,000 would create a $9,000 shortfall. The actual tax "
-                        "depends on the tax year, deductions, and how much of "
-                        "Social Security is taxable."
+                        "Social Security $30,000 + pension $15,000 + traditional IRA withdrawal "
+                        "$25,000 = $70,000 gross. Illustrative federal/state tax $9,000 leaves "
+                        "~$61,000 net; spending $70,000 shortfalls $9,000. Actual tax depends on "
+                        "year, deductions, and taxable Social Security."
                     ),
                 },
                 "visualization": {
                     "kind": "bar",
                     "title": "From gross income to spendable income",
                     "description": (
-                        "Two labeled bars: gross income of $70,000 and net "
-                        "income of about $61,000 after an illustrative $9,000 "
-                        "of tax, with the tax portion marked."
+                        "Gross versus net bars; tax marked."
                     ),
                     "alt_text": (
-                        "Gross income is $70,000. After an illustrative $9,000 "
-                        "of tax, net spendable income is about $61,000."
+                        "Gross income $70,000; illustrative tax $9,000; net spendable income "
+                        "about $61,000."
                     ),
                 },
                 "experiment": {
                     "title": "Gross to net",
                     "instructions": (
-                        "Enter gross income by source and an illustrative "
-                        "effective tax rate, then see net income. Try shifting "
-                        "$10,000 of withdrawals from a traditional account to a "
-                        "Roth account, which generally does not add taxable income."
+                        "Enter gross by source and an illustrative effective rate; try shifting "
+                        "$10,000 traditional-to-Roth (generally no added taxable income)."
                     ),
                     "inputs": [
                         {
@@ -983,60 +859,47 @@ MODULES = [
                             "maximum": 40,
                         },
                     ],
-                    "observe": "Net income, not gross, is the number a spending plan must fit "
-                    "inside.",
+                    "observe": "Spending must fit net income.",
                 },
                 "connect": {
-                    "prompt": "For each of your income sources, note whether it is taxable, and "
-                    "whether the amount is fixed or variable.",
+                    "prompt": "Label each source: taxable? fixed or variable?",
                     "profile_concepts": ["income by source", "taxes paid", "pension COLA terms"],
-                    "fallback": "Classify the example household's three income sources by tax "
-                    "treatment and fixed versus variable.",
+                    "fallback": "Classify the example household's three sources.",
                 },
                 "knowledge_checks": [
                     {
-                        "question": "Why can two households with the same gross income have "
-                        "different spendable income?",
+                        "question": "Why can equal gross incomes yield different spendable income?",
                         "options": [
                             "The mix of taxable and tax-free sources differs",
                             "Gross income is always tax-free",
-                            "Net income only depends on age",
-                            "They cannot; gross equals net in retirement",
+                            "Net income depends only on age",
+                            "Gross equals net in retirement",
                         ],
                         "correct_index": 0,
                         "explanation": (
-                            "Roth withdrawals are generally tax-free, traditional "
-                            "withdrawals and pensions are generally taxable, and "
-                            "Social Security is partly taxable depending on "
-                            "income, so the source mix sets the tax bill."
+                            "Roth generally tax-free; traditional/pensions generally taxable; "
+                            "Social Security partly taxable by income."
                         ),
                     },
                     {
-                        "question": "A pension that pays the same $1,500 every month for life, "
-                        "with "
-                        "no adjustment, is best described as:",
+                        "question": "A $1,500/month lifetime pension, unadjusted, is:",
                         "options": [
-                            "Variable income that keeps up with inflation",
-                            "Tax-free income",
-                            "Fixed income that loses purchasing power over time",
+                            "Variable, inflation-matching",
+                            "Tax-free",
+                            "Fixed; loses purchasing power",
                             "A required minimum distribution",
                         ],
                         "correct_index": 2,
                         "explanation": (
-                            "The nominal payment is fixed, so inflation erodes "
-                            "what it buys. Whether it is taxable depends on how "
-                            "it was funded; most pensions are at least partly taxable."
+                            "Nominal payment fixed; inflation erodes it. Taxability depends on "
+                            "funding; most pensions are at least partly taxable."
                         ),
                     },
                 ],
                 "summary": {
-                    "learned": "Gross is before tax, net is spendable; fixed payments do not move "
-                    "with markets or, without a COLA, with prices.",
-                    "why_it_matters": "Spending plans must be built on net income, and fixed "
-                    "income "
-                    "needs inflation to be accounted for.",
-                    "can_evaluate": "You can convert each income source to an after-tax estimate "
-                    "and label it fixed or variable.",
+                    "learned": "Gross pre-tax; net spendable; fixed versus variable.",
+                    "why_it_matters": "Plan on net; allow for inflation.",
+                    "can_evaluate": "Estimate after-tax income by source.",
                 },
                 "glossary_terms": [
                     "Gross income",
@@ -1055,55 +918,43 @@ MODULES = [
                     "Income gaps",
                 ],
                 "concept": (
-                    "Cash flow can be viewed monthly, which matches bills and "
-                    "benefit payments, or annually, which matches taxes and "
-                    "irregular costs like insurance and travel. Expenses split "
-                    "into essential spending you must cover (housing, food, "
-                    "insurance, healthcare, taxes) and discretionary spending "
-                    "you could trim (travel, dining out, gifts). An income gap "
-                    "is spending minus reliable income; a gap against essential "
-                    "spending is far more serious than a gap against total "
-                    "spending, because discretionary items can flex."
+                    "Monthly cash flow matches bills/benefits; annual captures taxes and "
+                    "irregular costs (insurance, travel). Essential spending—housing, food, "
+                    "insurance, healthcare, taxes—must be covered. Discretionary spending "
+                    "(travel, dining out, gifts) can be trimmed. An income gap is spending minus "
+                    "reliable income; an essential gap is more serious because discretionary "
+                    "spending can flex."
                 ),
                 "why_it_matters": (
-                    "Knowing your essential floor tells you how much income "
-                    "must be dependable and how much spending can adapt in a "
-                    "bad market year. That flexibility is one of the strongest "
-                    "tools for making savings last, as Module 5 shows."
+                    "The essential floor sets dependable-income needs; discretionary flexibility "
+                    "helps savings last in bad years (Module 5). It also shows where cuts would "
+                    "hurt least."
                 ),
                 "example": {
-                    "title": "An essential floor inside total spending",
+                    "title": "Essential floor within total spending",
                     "body": (
-                        "A household spends $72,000 a year ($6,000 a month): "
-                        "$48,000 essential and $24,000 discretionary. Social "
-                        "Security and a pension provide $45,000. The total "
-                        "income gap is $27,000, but the essential gap is only "
-                        "$3,000. In a bad year they could trim discretionary "
-                        "spending and nearly eliminate withdrawals, an option a "
-                        "household whose essentials alone exceeded guaranteed "
-                        "income would not have."
+                        "Spending $72,000/year ($6,000/month): $48,000 essential, $24,000 "
+                        "discretionary. Social Security/pension: $45,000. Total gap $27,000; "
+                        "essential gap $3,000. Trimming discretionary spending could nearly "
+                        "eliminate withdrawals in a bad year."
                     ),
                 },
                 "visualization": {
                     "kind": "stacked_bar",
                     "title": "Essential and discretionary spending versus guaranteed income",
                     "description": (
-                        "A bar of $72,000 spending split into $48,000 essential "
-                        "and $24,000 discretionary, beside a $45,000 guaranteed "
-                        "income bar, with both gaps labeled."
+                        "Spending split versus guaranteed income; gaps labeled."
                     ),
                     "alt_text": (
-                        "Spending is $72,000: $48,000 essential plus $24,000 "
-                        "discretionary. Guaranteed income is $45,000, leaving a "
-                        "$27,000 total gap but only a $3,000 essential gap."
+                        "Spending $72,000: $48,000 essential, $24,000 discretionary. Guaranteed "
+                        "income $45,000. Total gap $27,000; essential gap $3,000."
                     ),
                 },
                 "experiment": {
                     "title": "Find your essential gap",
                     "instructions": (
-                        "Enter essential spending, discretionary spending, and "
-                        "guaranteed income. Then cut discretionary spending by "
-                        "a quarter and see the withdrawal need fall."
+                        "Enter essential/discretionary spending and guaranteed income; cut "
+                        "discretionary by a quarter."
                     ),
                     "inputs": [
                         {
@@ -1131,24 +982,26 @@ MODULES = [
                             "maximum": 300000,
                         },
                     ],
-                    "observe": "Flexibility in discretionary spending is a shock absorber for the "
-                    "portfolio.",
+                    "observe": "Discretionary flexibility absorbs shocks.",
                 },
                 "connect": {
-                    "prompt": "Split your own spending into essential and discretionary, monthly "
-                    "and annually, and compare essentials with guaranteed income.",
+                    "prompt": (
+                        "Split spending monthly/annually; compare essentials with guaranteed "
+                        "income."
+                    ),
                     "profile_concepts": [
                         "essential spending",
                         "discretionary spending",
                         "guaranteed income",
                     ],
-                    "fallback": "Classify the example household's $72,000 and decide which items "
-                    "you would trim first.",
+                    "fallback": "Classify the $72,000 example; choose what to trim first.",
                 },
                 "knowledge_checks": [
                     {
-                        "question": "Essential spending is $48,000, total spending is $72,000, and "
-                        "guaranteed income is $45,000. The essential income gap is:",
+                        "question": (
+                            "Essentials $48,000; total $72,000; guaranteed income $45,000. "
+                            "Essential gap:"
+                        ),
                         "options": [
                             "$27,000",
                             "$3,000",
@@ -1156,33 +1009,30 @@ MODULES = [
                             "$0",
                         ],
                         "correct_index": 1,
-                        "explanation": "$48,000 minus $45,000 is $3,000. The $27,000 figure is the "
-                        "gap against total spending, most of which is flexible.",
+                        "explanation": (
+                            "$48,000 − $45,000 = $3,000; $27,000 is the mostly flexible total "
+                            "gap."
+                        ),
                     },
                     {
-                        "question": "Why view cash flow both monthly and annually?",
+                        "question": "Why view cash flow monthly and annually?",
                         "options": [
-                            "Monthly figures are always larger",
-                            "Annual cash flow excludes spending",
-                            "It is required by the IRS",
-                            "Bills and benefits are monthly, while taxes "
-                            "and irregular costs are easier to see annually",
+                            "Monthly figures are larger",
+                            "Annual excludes spending",
+                            "IRS requires it",
+                            "Bills/benefits monthly; taxes/irregular costs clearer annually",
                         ],
                         "correct_index": 3,
                         "explanation": (
-                            "Monthly views catch timing problems; annual views "
-                            "catch irregular expenses that monthly budgets miss, "
-                            "such as property tax, insurance, and travel."
+                            "Monthly catches timing; annual catches property tax, insurance, "
+                            "travel."
                         ),
                     },
                 ],
                 "summary": {
-                    "learned": "Spending has an essential floor and a discretionary layer; gaps "
-                    "against each mean different things.",
-                    "why_it_matters": "The essential gap sets your need for dependable income; the "
-                    "discretionary layer is your flexibility.",
-                    "can_evaluate": "You can state your essential floor, your total gap, and what "
-                    "you could trim in a bad year.",
+                    "learned": "Essential floor; discretionary layer; distinct gaps.",
+                    "why_it_matters": "Essential gap sets dependable-income needs.",
+                    "can_evaluate": "State floor, total gap, possible trims.",
                 },
                 "glossary_terms": [
                     "Cash flow",
@@ -1198,63 +1048,47 @@ MODULES = [
                 "minutes": 8,
                 "covers": ["Required minimum distributions"],
                 "concept": (
-                    'A required minimum distribution, or RMD, is the smallest amount the tax '
-                    'rules require you to withdraw each year from most traditional retirement '
-                    'accounts once you reach a specified age. Under current law that age is 73 if '
-                    'you were born from 1951 through 1959, and 75 if you were born in 1960 or '
-                    'later. The amount is based on your prior year-end balance and an IRS life- '
-                    'expectancy table, and it is generally taxed as ordinary income. Roth IRAs '
-                    'and designated Roth workplace accounts (such as a Roth 401(k)) have no RMDs '
-                    "during the owner's lifetime, though beneficiaries face distribution rules. "
-                    'The first RMD may be delayed until April 1 of the following year, but then '
-                    'two RMDs fall in that year; a shortfall can draw a 25 percent excise tax, '
-                    'reduced to 10 percent if timely corrected. An RMD is a tax rule, not a '
-                    'spending instruction: you may reinvest what you do not need in a taxable '
-                    'account, but the tax is still due.'
+                    "A required minimum distribution (RMD) is the yearly minimum required from "
+                    "most traditional accounts after a specified age: currently 73 (born "
+                    "1951–1959) or 75 (born 1960 or later). Based on prior year-end balance and "
+                    "an IRS life-expectancy table; generally ordinary income. Roth IRAs and "
+                    "designated Roth workplace accounts (e.g., Roth 401(k)) have no "
+                    "owner-lifetime RMDs; beneficiaries face distribution rules. Delaying the "
+                    "first RMD to April 1 of the next year causes two that year. Shortfalls can "
+                    "incur 25 percent excise tax, 10 percent if timely corrected. Spending is "
+                    "optional; reinvesting in a taxable account does not avoid tax."
                 ),
                 "why_it_matters": (
-                    "RMDs can force taxable income you did not choose, raising "
-                    "taxes and sometimes Medicare premiums, and missing one "
-                    "carries a penalty tax. Planning withdrawals and possible "
-                    "Roth conversions before RMD age is partly about smoothing "
-                    "this forced income; the detailed tax module comes later "
-                    "in the curriculum."
+                    "RMDs force taxable income, potentially raising taxes/Medicare premiums; "
+                    "missing one is penalized. Earlier withdrawals/Roth conversions can smooth "
+                    "income; detail comes later. Advance planning has more effect than reacting "
+                    "later."
                 ),
                 "example": {
                     "title": "A first RMD, roughly",
                     "body": (
-                        "A retiree with a $600,000 traditional IRA at the prior "
-                        "year-end, taking a first RMD at age 73, divides by an "
-                        "IRS table factor of roughly 26 to 27, giving an RMD of "
-                        "about $22,000 to $23,000. That amount is added to "
-                        "taxable income whether or not it is spent. The exact "
-                        "factor depends on age and which IRS table applies, so "
-                        "use the IRS worksheet or your custodian's calculation "
-                        "for a real figure."
+                        "Prior year-end traditional IRA $600,000; first RMD at 73. Dividing by "
+                        "an IRS factor of roughly 26–27 gives ~$22,000–$23,000 taxable income, "
+                        "spent or not. Exact factor depends on age/applicable IRS table; use the "
+                        "IRS worksheet or custodian calculation."
                     ),
                 },
                 "visualization": {
                     "kind": "line",
                     "title": "RMDs as a share of the account over time",
                     "description": (
-                        "A line showing the required percentage of the prior "
-                        "year-end balance rising with age, from under 4 percent "
-                        "in the early seventies to higher percentages later, "
-                        "with ages labeled."
+                        "Required percentage rising with age."
                     ),
                     "alt_text": (
-                        "The required percentage rises with age because the IRS "
-                        "life-expectancy divisor shrinks: roughly 3.8 percent "
-                        "at 73 and a larger share each year after."
+                        "Required percentage rises as the IRS divisor shrinks: roughly 3.8 "
+                        "percent at 73, then a larger share yearly."
                     ),
                 },
                 "experiment": {
                     "title": "Estimate an RMD",
                     "instructions": (
-                        "Enter a traditional account balance and an age; the "
-                        "exercise applies an approximate IRS divisor to estimate "
-                        "the required amount and its share of the balance. "
-                        "Treat the result as an estimate, not a tax calculation."
+                        "Enter balance/age for an approximate-divisor estimate—not a tax "
+                        "calculation."
                     ),
                     "inputs": [
                         {
@@ -1274,38 +1108,39 @@ MODULES = [
                             "maximum": 100,
                         },
                     ],
-                    "observe": "The required share grows with age even if the balance does not.",
+                    "observe": "Required share rises with age regardless of balance.",
                 },
                 "connect": {
-                    "prompt": "Note your birth year, your RMD start age under current law, and "
-                    "roughly how large your traditional balances may be by then.",
+                    "prompt": "Note birth year, start age, likely traditional balance then.",
                     "profile_concepts": [
                         "birth year",
                         "traditional account balance",
                         "Roth account balance",
                     ],
-                    "fallback": "Use the $600,000 example and estimate the RMD at ages 73 and 85.",
+                    "fallback": "Estimate RMDs at 73 and 85 for the $600,000 example.",
                 },
                 "knowledge_checks": [
                     {
                         "question": "What is an RMD?",
                         "options": [
-                            "A suggestion for how much to spend",
-                            "A tax-free withdrawal from a Roth IRA",
-                            "The minimum the tax rules require you to withdraw "
-                            "from most traditional accounts after a specified age",
+                            "A spending suggestion",
+                            "A tax-free Roth withdrawal",
+                            (
+                            "Minimum tax rules require withdrawn from most traditional accounts "
+                            "after a specified age"
+                        ),
                             "A Social Security claiming rule",
                         ],
                         "correct_index": 2,
                         "explanation": (
-                            "RMDs are a tax requirement on traditional accounts. "
-                            "You need not spend the money, but you must withdraw "
-                            "it and generally pay tax on it."
+                            "A tax requirement: withdraw and generally pay tax; spending is "
+                            "optional."
                         ),
                     },
                     {
-                        "question": "Under current law, someone born in 1962 generally starts RMDs "
-                        "at age:",
+                        "question": (
+                            "Under current law, someone born in 1962 generally starts RMDs at:"
+                        ),
                         "options": [
                             "75",
                             "59 and a half",
@@ -1314,19 +1149,15 @@ MODULES = [
                         ],
                         "correct_index": 0,
                         "explanation": (
-                            "The start age is 73 for those born 1951-1959 and 75 "
-                            "for those born in 1960 or later. Check the IRS page "
-                            "for your birth year, as Congress can change the rule."
+                            "73 for 1951–1959 births; 75 for 1960 or later. Check IRS guidance; "
+                            "Congress can change it."
                         ),
                     },
                 ],
                 "summary": {
-                    "learned": "RMDs force minimum taxable withdrawals from traditional accounts "
-                    "starting at 73 or 75 depending on birth year.",
-                    "why_it_matters": "Forced income affects taxes and Medicare premiums and "
-                    "rewards planning before it begins.",
-                    "can_evaluate": "You can state your RMD start age and roughly estimate your "
-                    "first required amount.",
+                    "learned": "Forced taxable withdrawals from 73/75 by birth year.",
+                    "why_it_matters": "Affects taxes/Medicare premiums; plan early.",
+                    "can_evaluate": "State start age; estimate first RMD.",
                 },
                 "glossary_terms": [
                     "Required minimum distribution (RMD)",
@@ -1342,10 +1173,9 @@ MODULES = [
         "id": "understanding-investments",
         "number": 3,
         "title": "Understanding Investments",
-        "tagline": "What stocks, bonds, cash, and funds actually are, and why you might hold each.",
+        "tagline": "Stocks, bonds, cash, funds: what they are, why hold each.",
         "learning_outcome": (
-            "You understand what your investments actually represent and why "
-            "you may hold different types of assets."
+            "Understand what you own and why hold different assets."
         ),
         "topics": [
             "Stocks",
@@ -1375,58 +1205,43 @@ MODULES = [
                 "minutes": 8,
                 "covers": ["Stocks", "Bonds", "Cash"],
                 "concept": (
-                    "A stock is a share of ownership in a company; its value "
-                    "rises and falls with the company's prospects and investor "
-                    "sentiment, and some stocks pay dividends. A bond is a "
-                    "loan: you lend money to a government or company, receive "
-                    "interest, and expect principal back at maturity, though "
-                    "bond prices move before then and issuers can default. "
-                    "Cash and cash-like holdings (savings accounts, money "
-                    "market funds, Treasury bills) aim to preserve nominal "
-                    "value and be available immediately, at the cost of low "
-                    "returns that may trail inflation."
+                    "Stocks are company ownership; value moves with prospects and sentiment, and "
+                    "some pay dividends. Bonds are loans to governments or companies: interest "
+                    "is paid, principal expected at maturity, but prices move beforehand and "
+                    "issuers can default. Cash—savings, money market funds, Treasury "
+                    "bills—offers nominal stability and immediate access, with low returns that "
+                    "may trail inflation."
                 ),
                 "why_it_matters": (
-                    'Almost every retirement portfolio is a mixture of these three. Stocks have '
-                    'historically provided growth above inflation over long periods with large '
-                    'swings; bonds and cash generally swing less and grow less. The mixture, not '
-                    'any single holding, determines how your savings behave. Money market funds '
-                    'are investments, not FDIC-insured deposits, even though they aim for '
-                    'stability.'
+                    "Mix determines behavior: stocks have historically beaten inflation "
+                    "long-term, with large swings; bonds/cash generally swing and grow less. "
+                    "Money market funds are investments, not FDIC-insured deposits."
                 ),
                 "example": {
                     "title": "One bad year, three behaviors",
                     "body": (
-                        "In a hypothetical bad year, $100,000 in stocks falls "
-                        "20 percent to $80,000, $100,000 in bonds falls 3 "
-                        "percent to $97,000, and $100,000 in cash stays near "
-                        "$100,000 plus a little interest. In a strong year the "
-                        "order usually reverses, with stocks gaining most. "
-                        "These are illustrations, not historical claims: in "
-                        "some years bonds fall more, and cash loses purchasing "
-                        "power whenever inflation exceeds its interest rate."
+                        "Bad year (hypothetical): stocks $100,000 to $80,000 (down 20 percent); "
+                        "bonds $100,000 to $97,000 (down 3 percent); cash near $100,000 plus "
+                        "slight interest. Strong years usually reverse the order. Illustrative: "
+                        "some years bonds fall more; cash loses purchasing power when inflation "
+                        "exceeds interest."
                     ),
                 },
                 "visualization": {
                     "kind": "bar",
                     "title": "A hypothetical bad year by asset type",
                     "description": (
-                        "Three labeled bars starting at $100,000: stocks at "
-                        "$80,000, bonds at $97,000, and cash at about $100,000 "
-                        "after the hypothetical year."
+                        "$100,000 bars: stocks $80,000; bonds $97,000; cash about $100,000."
                     ),
                     "alt_text": (
-                        "After the hypothetical bad year, $100,000 becomes "
-                        "$80,000 in stocks, $97,000 in bonds, and about "
-                        "$100,000 in cash."
+                        "Hypothetical bad year: $100,000 becomes $80,000 in stocks, $97,000 in "
+                        "bonds, about $100,000 in cash."
                     ),
                 },
                 "experiment": {
                     "title": "Mix the building blocks",
                     "instructions": (
-                        "Set the share in stocks, bonds, and cash for a "
-                        "hypothetical portfolio and apply the bad-year and a "
-                        "good-year scenario to see the combined result."
+                        "Set stock/bond/cash shares; apply bad/good years."
                     ),
                     "inputs": [
                         {
@@ -1454,55 +1269,45 @@ MODULES = [
                             "maximum": 100,
                         },
                     ],
-                    "observe": "The portfolio's swing is a weighted average of its parts; more "
-                    "cash "
-                    "and bonds dampen both falls and gains.",
+                    "observe": "More bonds/cash dampen falls and gains.",
                 },
                 "connect": {
-                    "prompt": "Estimate your own mix across stocks, bonds, and cash, including "
-                    "what "
-                    "is inside your funds.",
+                    "prompt": "Estimate your mix, including inside funds.",
                     "profile_concepts": ["stock allocation", "bond allocation", "cash balance"],
-                    "fallback": "Classify the example holdings and try a 40/40/20 mix against the "
-                    "same bad year.",
+                    "fallback": "Classify examples; test 40/40/20 in the same bad year.",
                 },
                 "knowledge_checks": [
                     {
                         "question": "Owning a stock means:",
                         "options": [
-                            "Lending money to a company",
-                            "Holding a government guarantee",
-                            "Owning a share of a company",
-                            "Earning a fixed interest rate",
+                            "Lending to a company",
+                            "A government guarantee",
+                            "Owning part of a company",
+                            "Fixed interest",
                         ],
                         "correct_index": 2,
-                        "explanation": "Stocks are ownership; bonds are loans. Neither stock "
-                        "returns nor dividends are guaranteed.",
+                        "explanation": (
+                            "Stocks: ownership. Bonds: loans. Returns/dividends: not guaranteed."
+                        ),
                     },
                     {
-                        "question": "What is the main risk of holding large amounts of cash for "
-                        "decades?",
+                        "question": "Main risk of much cash for decades?",
                         "options": [
-                            "It can be taxed twice",
-                            "It fluctuates more than stocks",
-                            "It cannot be spent",
-                            "Inflation can outpace its interest, shrinking purchasing power",
+                            "Double taxation",
+                            "More volatility than stocks",
+                            "Cannot be spent",
+                            "Inflation outpaces interest, shrinking purchasing power",
                         ],
                         "correct_index": 3,
                         "explanation": (
-                            "Cash is stable in nominal terms but can lose real "
-                            "value steadily when inflation exceeds the interest "
-                            "it earns."
+                            "Nominally stable; loses real value when inflation exceeds interest."
                         ),
                     },
                 ],
                 "summary": {
-                    "learned": "Stocks are ownership, bonds are loans, cash is stability; each "
-                    "trades growth against steadiness.",
-                    "why_it_matters": "Your mixture of the three drives both your returns and your "
-                    "swings.",
-                    "can_evaluate": "You can describe what each holding in your portfolio is and "
-                    "what job it does.",
+                    "learned": "Stocks own; bonds lend; cash stabilizes.",
+                    "why_it_matters": "Mix drives returns and swings.",
+                    "can_evaluate": "Describe each holding and its role.",
                 },
                 "glossary_terms": ["Stock", "Bond", "Dividend", "Interest"],
                 "source_ids": ["sec-investor-basics", "finra-bonds"],
@@ -1513,57 +1318,42 @@ MODULES = [
                 "minutes": 9,
                 "covers": ["Mutual funds", "ETFs", "Index funds", "Investment fees"],
                 "concept": (
-                    "A mutual fund pools many investors' money to hold a "
-                    "basket of stocks, bonds, or both, priced once a day. An "
-                    "exchange-traded fund (ETF) is a similar basket that trades "
-                    "on an exchange throughout the day. An index fund, which "
-                    "can be either structure, aims to track a market index "
-                    "such as a broad stock-market index rather than pick "
-                    "winners. Every fund charges an expense ratio, an annual "
-                    "percentage of assets deducted from returns; other costs "
-                    "can include advisory fees and trading spreads."
+                    "Mutual funds pool money into stock, bond, or mixed baskets, priced once "
+                    "daily. ETFs are similar baskets traded on exchanges throughout the day. "
+                    "Index funds, either structure, track a market index—such as broad "
+                    "stocks—rather than pick winners. All charge expense ratios: annual asset "
+                    "percentages deducted from returns. Advisory fees/spreads may add cost."
                 ),
                 "why_it_matters": (
-                    "Funds are how most retirees own diversified portfolios, "
-                    "and fees compound just as returns do. A fee that looks "
-                    "small each year can consume a large share of lifetime "
-                    "growth, and it is one of the few investment variables "
-                    "you directly control."
+                    "Most retirees diversify via funds. Fees compound like returns, can consume "
+                    "much lifetime growth over decades, and are among the few variables you "
+                    "directly control."
                 ),
                 "example": {
-                    "title": "What a 1 percent fee does over 25 years",
+                    "title": "A 1 percent fee over 25 years",
                     "body": (
-                        "Take $500,000 growing at a hypothetical 6 percent a "
-                        "year before fees for 25 years, with no withdrawals. At "
-                        "a 0.05 percent expense ratio the balance reaches about "
-                        "$2.12 million; at a 1 percent expense ratio, about "
-                        "$1.69 million. The roughly $430,000 difference is the "
-                        "compounded cost of the higher fee. Returns are "
-                        "illustrative, not a forecast."
+                        "$500,000 at hypothetical 6 percent before fees, 25 years, no "
+                        "withdrawals: about $2.12 million at 0.05 percent expense ratio; about "
+                        "$1.69 million at 1 percent. Compounded difference: roughly $430,000. "
+                        "Illustrative, not a forecast."
                     ),
                 },
                 "visualization": {
                     "kind": "line",
                     "title": "Growth with low versus high fund fees",
                     "description": (
-                        "Two labeled lines from $500,000 over 25 years at a "
-                        "hypothetical 6 percent gross return: the 0.05 percent "
-                        "fee line ends near $2.12 million, the 1 percent fee "
-                        "line near $1.69 million."
+                        "$500,000, 25 years, 6 percent gross: 0.05 percent fee, about $2.12 "
+                        "million; 1 percent, about $1.69 million."
                     ),
                     "alt_text": (
-                        "After 25 years at a hypothetical 6 percent gross "
-                        "return, $500,000 grows to about $2.12 million with a "
-                        "0.05 percent annual fee and about $1.69 million with "
-                        "a 1 percent fee."
+                        "25 years, hypothetical 6 percent gross: $500,000 to about $2.12 million "
+                        "(0.05 percent fee), about $1.69 million (1 percent)."
                     ),
                 },
                 "experiment": {
                     "title": "Fee drag explorer",
                     "instructions": (
-                        "Vary the balance, years, hypothetical return, and "
-                        "expense ratio, and compare ending balances at two fee "
-                        "levels."
+                        "Vary balance, years, return, expense ratio; compare two fees."
                     ),
                     "inputs": [
                         {
@@ -1599,32 +1389,27 @@ MODULES = [
                             "maximum": 3,
                         },
                     ],
-                    "observe": "Fees are charged in bad years too, and their cost grows with time "
-                    "and balance.",
+                    "observe": "Fees apply in down years; cost grows with time/balance.",
                 },
                 "connect": {
-                    "prompt": "Find the expense ratio of each fund you own and estimate your "
-                    "portfolio's weighted-average fee.",
+                    "prompt": "Find your funds' expense ratios; estimate the weighted average.",
                     "profile_concepts": ["fund holdings", "expense ratios", "advisory fees"],
-                    "fallback": "Compare the two fee levels in the example on your approximate "
-                    "balance.",
+                    "fallback": "Apply both example fees to your approximate balance.",
                 },
                 "knowledge_checks": [
                     {
-                        "question": "An index fund's goal is to:",
+                        "question": "An index fund aims to:",
                         "options": [
-                            "Track a market index's return, minus small costs",
-                            "Beat the market every year",
-                            "Guarantee a fixed return",
+                            "Track an index, minus small costs",
+                            "Beat the market yearly",
+                            "Guarantee fixed returns",
                             "Hold only cash",
                         ],
                         "correct_index": 0,
-                        "explanation": "Index funds replicate an index rather than select "
-                        "securities, which usually keeps their expense ratios low.",
+                        "explanation": "It replicates an index, usually at low expense ratios.",
                     },
                     {
-                        "question": "A 1 percent expense ratio on a $500,000 fund costs about how "
-                        "much in the first year?",
+                        "question": "1 percent expense ratio on $500,000: first-year cost?",
                         "options": [
                             "$50",
                             "$5,000",
@@ -1632,17 +1417,16 @@ MODULES = [
                             "$50,000",
                         ],
                         "correct_index": 1,
-                        "explanation": "One percent of $500,000 is $5,000, deducted gradually from "
-                        "the fund's assets rather than billed separately.",
+                        "explanation": (
+                            "1 percent of $500,000 is $5,000, deducted gradually, not billed "
+                            "separately."
+                        ),
                     },
                 ],
                 "summary": {
-                    "learned": "Mutual funds and ETFs are baskets; index funds track an index; "
-                    "expense ratios are an annual percentage drag.",
-                    "why_it_matters": "Fees compound against you for decades and are largely under "
-                    "your control.",
-                    "can_evaluate": "You can identify each fund's type and cost and judge whether "
-                    "the cost is justified.",
+                    "learned": "Funds are baskets; index funds track indexes; fees drag annually.",
+                    "why_it_matters": "Fees compound for decades; largely controllable.",
+                    "can_evaluate": "Identify fund type/cost; judge justification.",
                 },
                 "glossary_terms": [
                     "Mutual fund",
@@ -1658,55 +1442,42 @@ MODULES = [
                 "minutes": 9,
                 "covers": ["Diversification", "Asset allocation", "Rebalancing"],
                 "concept": (
-                    "Diversification means spreading money across many "
-                    "investments so no single company's or sector's failure "
-                    "can ruin the plan. Asset allocation is the target mixture "
-                    "among stocks, bonds, and cash, and it is the main driver "
-                    "of a portfolio's risk and return. Rebalancing is "
-                    "periodically trimming what has grown above target and "
-                    "adding to what has fallen below, restoring the chosen "
-                    "mixture; it enforces discipline but does not guarantee "
-                    "higher returns."
+                    "Diversification spreads money across many different investments so one "
+                    "company or sector cannot ruin the plan. Asset allocation—the target "
+                    "stock/bond/cash mix—is the main driver of portfolio risk and return. "
+                    "Rebalancing trims above-target holdings, adds below-target, restoring the "
+                    "chosen mix. It enforces discipline; it does not guarantee higher returns."
                 ),
                 "why_it_matters": (
-                    "Without rebalancing, a rising stock market quietly makes "
-                    "a portfolio riskier than intended, just as retirement "
-                    "spending makes stability more valuable. Allocation should "
-                    "be a decision, not an accident of recent returns."
+                    "Without rebalancing, rising stocks quietly increase portfolio risk, just as "
+                    "retirement spending raises stability's value. Allocation should be "
+                    "deliberately chosen, not set by recent returns."
                 ),
                 "example": {
-                    "title": "Drift away from a 60/40 target",
+                    "title": "Drift from 60/40",
                     "body": (
-                        "A $1,000,000 portfolio targeted at 60 percent stocks "
-                        "and 40 percent bonds sees stocks rise 25 percent while "
-                        "bonds are flat. Stocks become $750,000 and bonds "
-                        "$400,000, a total of $1,150,000 that is now about 65 "
-                        "percent stocks. Rebalancing to target means moving "
-                        "about $60,000 from stocks to bonds. In a taxable "
-                        "account, selling can create capital gains, so where "
-                        "you rebalance matters for taxes."
+                        "$1,000,000 at 60 percent stocks/40 percent bonds. Stocks rise 25 "
+                        "percent; bonds flat: $750,000/$400,000, total $1,150,000, about 65 "
+                        "percent stocks. Rebalancing moves about $60,000 from stocks to bonds. "
+                        "Taxable sales can create capital gains; location matters."
                     ),
                 },
                 "visualization": {
                     "kind": "stacked_bar",
                     "title": "Allocation drift and rebalancing",
                     "description": (
-                        "Three labeled stacked bars: the 60/40 target on "
-                        "$1,000,000, the drifted roughly 65/35 mix on "
-                        "$1,150,000, and the rebalanced 60/40 mix on $1,150,000."
+                        "60/40 on $1,000,000; drifted about 65/35 on $1,150,000; rebalanced "
+                        "60/40 on $1,150,000."
                     ),
                     "alt_text": (
-                        "The portfolio drifts from 60 percent stocks to about "
-                        "65 percent after stocks rise 25 percent. Moving about "
-                        "$60,000 from stocks to bonds restores the 60/40 target."
+                        "60 percent stocks to about 65 percent after stocks rise 25 percent; "
+                        "move about $60,000 to bonds, restoring 60/40."
                     ),
                 },
                 "experiment": {
-                    "title": "Construct a hypothetical portfolio",
+                    "title": "Build a hypothetical portfolio",
                     "instructions": (
-                        "Build an allocation, apply a strong stock year and a "
-                        "weak stock year, and see the drift and the rebalancing "
-                        "trade each scenario implies."
+                        "Set allocation; apply strong/weak stock years; note drift/trades."
                     ),
                     "inputs": [
                         {
@@ -1734,58 +1505,58 @@ MODULES = [
                             "maximum": 20,
                         },
                     ],
-                    "observe": "Good years for stocks increase portfolio risk unless you rebalance "
-                    "or spend from stocks.",
+                    "observe": (
+                        "Strong stock years raise risk unless you rebalance or spend from "
+                        "stocks."
+                    ),
                 },
                 "connect": {
-                    "prompt": "Compare your current allocation with the target you intend, and "
-                    "note "
-                    "in which accounts rebalancing would create taxes.",
+                    "prompt": (
+                        "Compare allocation with target; note where rebalancing creates taxes."
+                    ),
                     "profile_concepts": [
                         "current allocation",
                         "target allocation",
                         "taxable holdings",
                     ],
-                    "fallback": "Use the 60/40 example and compute the drift after a 20 percent "
-                    "stock decline instead.",
+                    "fallback": (
+                        "With the 60/40 example, compute drift after a 20 percent stock decline."
+                    ),
                 },
                 "knowledge_checks": [
                     {
-                        "question": "Diversification primarily protects against:",
+                        "question": "Diversification mainly protects against:",
                         "options": [
                             "All market declines",
                             "Inflation",
                             "Taxes",
-                            "The failure of any single investment dominating your outcome",
+                            "One failure dominating your outcome",
                         ],
                         "correct_index": 3,
                         "explanation": (
-                            "Diversification reduces single-company and sector "
-                            "risk. It cannot prevent broad market declines, "
-                            "inflation, or taxes."
+                            "It cuts single-company/sector risk, not broad declines, inflation, "
+                            "or taxes."
                         ),
                     },
                     {
-                        "question": "After stocks surge, a 60/40 portfolio drifts to 65/35. "
-                        "Rebalancing means:",
+                        "question": "60/40 drifts to 65/35. Rebalancing means:",
                         "options": [
-                            "Buying more stocks",
-                            "Moving everything to cash",
-                            "Selling some stocks and buying bonds to restore 60/40",
-                            "Doing nothing ever again",
+                            "Buy more stocks",
+                            "Move all to cash",
+                            "Sell stocks, buy bonds, restore 60/40",
+                            "Never act again",
                         ],
                         "correct_index": 2,
-                        "explanation": "Rebalancing restores the chosen target mixture, trimming "
-                        "what outgrew it.",
+                        "explanation": "Restore the target; trim what outgrew it.",
                     },
                 ],
                 "summary": {
-                    "learned": "Diversification spreads single-investment risk; allocation sets "
-                    "overall risk; rebalancing maintains the choice.",
-                    "why_it_matters": "Unrebalanced portfolios drift riskier after good markets, "
-                    "often unnoticed.",
-                    "can_evaluate": "You can state your target allocation, measure drift, and plan "
-                    "rebalancing with taxes in mind.",
+                    "learned": (
+                        "Diversification spreads single-investment risk; allocation sets risk; "
+                        "rebalancing maintains it."
+                    ),
+                    "why_it_matters": "Unrebalanced portfolios drift riskier after good markets.",
+                    "can_evaluate": "State target, measure drift, rebalance tax-aware.",
                 },
                 "glossary_terms": [
                     "Diversification",
@@ -1811,63 +1582,46 @@ MODULES = [
                     "Risk management",
                 ],
                 "concept": (
-                    'Return is what an investment earns; one common measure of risk is '
-                    'volatility, how widely returns swing around their average, but retirees also '
-                    'face inflation, longevity, and sequence risk, which volatility alone does '
-                    'not capture. Compound growth means earnings themselves earn returns, so '
-                    'growth accelerates over long periods. An inflation-adjusted, or real, return '
-                    'subtracts inflation: 7 percent nominal with 3 percent inflation is about 3.9 '
-                    'percent real. Investing in retirement differs from investing while working '
-                    'because you are withdrawing rather than contributing, so early losses '
-                    'combined with withdrawals do lasting damage. A retired portfolio must '
-                    'balance four needs: enough growth to outpace inflation over a long life, '
-                    'liquidity for near-term spending, capital preservation for money needed '
-                    'soon, and risk management so a bad sequence cannot force ruinous sales.'
+                    "Return is earnings. Volatility—swing around the average—is one risk "
+                    "measure; inflation, longevity, and sequence risk also matter. Compounding "
+                    "lets earnings earn returns, accelerating growth. Real return adjusts for "
+                    "inflation: 7 percent nominal at 3 percent inflation is about 3.9 percent "
+                    "real. Retirees withdraw, not contribute, so early losses plus withdrawals "
+                    "do lasting damage. Balance growth, liquidity, preservation for imminent "
+                    "spending, and protection against forced sales after bad sequences."
                 ),
                 "why_it_matters": (
-                    "Retirement can last 30 years, so abandoning growth "
-                    "entirely invites inflation to erode the plan, while "
-                    "maximizing growth invites a crash at the wrong moment. "
-                    "The allocation decision is how those competing needs are "
-                    "balanced."
+                    "Retirement can last 30 years. No growth lets inflation erode the plan; "
+                    "maximum growth risks a crash at the wrong time. Allocation balances these "
+                    "needs."
                 ),
                 "example": {
-                    "title": "Compounding and the real return",
+                    "title": "Compounding and real return",
                     "body": (
-                        "$100,000 growing at a steady hypothetical 6 percent a "
-                        "year becomes about $179,000 in 10 years and about "
-                        "$321,000 in 20 years; the second decade adds more "
-                        "than the first because earnings compound. If inflation "
-                        "averaged 3 percent over those 20 years, the $321,000 "
-                        "buys roughly what $178,000 buys today, so the real "
-                        "gain is much smaller than the nominal one. Real "
-                        "markets do not grow steadily; the smooth path is an "
-                        "illustration."
+                        "$100,000 at steady hypothetical 6 percent yearly: about $179,000 in 10 "
+                        "years, about $321,000 in 20; decade two adds more as earnings compound. "
+                        "At 3 percent average inflation, $321,000 buys roughly what $178,000 "
+                        "buys today. Markets are not steady; illustrative only."
                     ),
                 },
                 "visualization": {
                     "kind": "line",
                     "title": "Nominal growth versus purchasing power",
                     "description": (
-                        "Two labeled lines over 20 years from $100,000: nominal "
-                        "value at a hypothetical 6 percent reaching about "
-                        "$321,000, and its purchasing power in today's dollars "
-                        "at 3 percent inflation reaching about $178,000."
+                        "$100,000 over 20 years: nominal, hypothetical 6 percent, about "
+                        "$321,000; purchasing power at 3 percent inflation, about $178,000 "
+                        "today."
                     ),
                     "alt_text": (
-                        "At a hypothetical steady 6 percent, $100,000 becomes "
-                        "about $321,000 in 20 years, which at 3 percent "
-                        "inflation has the purchasing power of about $178,000 "
-                        "today."
+                        "Hypothetical steady 6 percent: $100,000 to about $321,000 in 20 years; "
+                        "at 3 percent inflation, purchasing power about $178,000 today."
                     ),
                 },
                 "experiment": {
-                    "title": "Allocations under different markets",
+                    "title": "Allocations, different markets",
                     "instructions": (
-                        "Choose an allocation and run it through a strong "
-                        "decade, a flat decade, and an early-crash scenario "
-                        "while withdrawing a fixed amount, then compare ending "
-                        "balances and the worst year experienced."
+                        "Choose allocation; run strong/flat/early-crash decades, fixed "
+                        "withdrawals; compare endings/worst years."
                     ),
                     "inputs": [
                         {
@@ -1895,26 +1649,27 @@ MODULES = [
                             "maximum": 10000000,
                         },
                     ],
-                    "observe": "Higher stock shares end higher in strong scenarios and lower, "
-                    "sometimes much lower, when crashes come early.",
+                    "observe": (
+                        "More stocks: higher endings in strong markets, lower—sometimes much "
+                        "lower—after early crashes."
+                    ),
                 },
                 "connect": {
-                    "prompt": "Weigh your growth need (years to fund, inflation) against your "
-                    "liquidity need (spending in the next few years) and your tolerance "
-                    "for swings.",
+                    "prompt": (
+                        "Weigh growth need (years, inflation) against near-term spending/swing "
+                        "tolerance."
+                    ),
                     "profile_concepts": [
                         "allocation",
                         "annual withdrawal need",
                         "planning horizon",
                         "cash reserves",
                     ],
-                    "fallback": "Use the $1,000,000 and $40,000 withdrawal example at 40, 60, and "
-                    "80 percent stocks.",
+                    "fallback": "Test $1,000,000, $40,000 withdrawals, at 40/60/80 percent stocks.",
                 },
                 "knowledge_checks": [
                     {
-                        "question": "An investment returns 7 percent in a year when inflation is 3 "
-                        "percent. Its approximate real return is:",
+                        "question": "7 percent return, 3 percent inflation: real return?",
                         "options": [
                             "10 percent",
                             "About 3.9 percent",
@@ -1923,36 +1678,34 @@ MODULES = [
                         ],
                         "correct_index": 1,
                         "explanation": (
-                            "Real return is roughly nominal minus inflation, "
-                            "more precisely 1.07 divided by 1.03 minus 1, about "
-                            "3.9 percent."
+                            "About nominal minus inflation; precisely 1.07/1.03 minus 1: 3.9 "
+                            "percent."
                         ),
                     },
                     {
-                        "question": "Why is an early-retirement market crash more dangerous than "
-                        "the same crash while working?",
+                        "question": "Why are early-retirement crashes especially dangerous?",
                         "options": [
-                            "Withdrawals during the decline sell more "
-                            "shares at low prices, leaving fewer to recover",
-                            "Taxes are higher in retirement",
-                            "Stocks cannot recover after retirement",
-                            "It is not more dangerous",
+                            "Withdrawals sell more shares cheaply, leaving fewer to recover",
+                            "Retirement taxes are higher",
+                            "Stocks cannot recover",
+                            "They are not",
                         ],
                         "correct_index": 0,
                         "explanation": (
-                            "Contributions while working buy cheap shares; "
-                            "withdrawals while retired sell them. This is "
-                            "sequence-of-returns risk, developed in Module 5."
+                            "Contributions buy cheap shares; withdrawals sell them. Sequence "
+                            "risk: Module 5."
                         ),
                     },
                 ],
                 "summary": {
-                    "learned": "Volatility is the price of growth; compounding rewards time; real "
-                    "returns are what buy groceries.",
-                    "why_it_matters": "A retired portfolio must fund decades of inflation while "
-                    "surviving early crashes.",
-                    "can_evaluate": "You can judge an allocation against growth, liquidity, "
-                    "preservation, and risk needs together.",
+                    "learned": (
+                        "Volatility is growth's price; compounding rewards time; real returns "
+                        "buy goods."
+                    ),
+                    "why_it_matters": "Fund decades of inflation; survive early crashes.",
+                    "can_evaluate": (
+                        "Judge allocation: growth, liquidity, preservation, risk—together."
+                    ),
                 },
                 "glossary_terms": [
                     "Volatility",
@@ -1969,9 +1722,8 @@ MODULES = [
         "id": "inflation-and-purchasing-power",
         "number": 4,
         "title": "Inflation and Purchasing Power",
-        "tagline": "Why a dollar decades from now will not buy what it buys today.",
-        "learning_outcome": "You understand why your future cost of living may be significantly "
-        "higher than today's.",
+        "tagline": "Why future dollars buy less than today's.",
+        "learning_outcome": "Why future living costs may far exceed today's.",
         "topics": [
             "What inflation means",
             "Why inflation compounds",
@@ -1992,52 +1744,42 @@ MODULES = [
                     "Purchasing power",
                 ],
                 "concept": (
-                    "Inflation is a general rise in prices over time, measured "
-                    "in the United States by indexes such as the Bureau of "
-                    "Labor Statistics Consumer Price Index (CPI), which tracks "
-                    "prices of a basket of goods and services. A nominal "
-                    "amount is the number of dollars; a real amount expresses "
-                    "purchasing power, what those dollars buy, usually in "
-                    "today's dollars. Your personal inflation rate can differ "
-                    "from the CPI because your basket, heavy on housing and "
-                    "healthcare, differs from the average."
+                    "Inflation is a general rise in prices. In the U.S., the Bureau of Labor "
+                    "Statistics Consumer Price Index (CPI) tracks a basket of goods and "
+                    "services. Nominal amounts are dollar counts; real amounts measure "
+                    "purchasing power, usually in today's dollars. Personal inflation differs "
+                    "from CPI when your spending—especially housing and "
+                    "healthcare—differs from the average basket."
                 ),
                 "why_it_matters": (
-                    "Retirement plans succeed or fail in real terms. A "
-                    "portfolio that grows 4 percent while prices rise 4 "
-                    "percent has stood still, and a fixed pension check buys "
-                    "less every year even though the number never changes."
+                    "Plans succeed or fail in real terms. A 4% portfolio gain with 4% inflation "
+                    "is no gain; a fixed pension buys less each year despite an unchanged "
+                    "payment."
                 ),
                 "example": {
                     "title": "The shrinking $1,000",
                     "body": (
-                        "At 3 percent annual inflation, something costing "
-                        "$1,000 today costs about $1,344 in 10 years. "
-                        "Equivalently, $1,000 received in 10 years buys about "
-                        "what $744 buys today. The nominal amount is unchanged; "
-                        "the purchasing power fell by about a quarter."
+                        "At 3% inflation, $1,000 today costs about $1,344 in 10 years. "
+                        "Conversely, $1,000 then buys about $744 worth today—roughly one-quarter "
+                        "less purchasing power."
                     ),
                 },
                 "visualization": {
                     "kind": "bar",
                     "title": "Purchasing power of $1,000 over time at 3 percent inflation",
                     "description": (
-                        "Labeled bars showing $1,000 today, about $744 of "
-                        "today's purchasing power in 10 years, and about $554 "
-                        "in 20 years, at 3 percent inflation."
+                        "Bars: $1,000 today; $744 purchasing power at 10 years, $554 at 20 (3% "
+                        "inflation)."
                     ),
                     "alt_text": (
-                        "At 3 percent inflation, $1,000 has the purchasing "
-                        "power of about $744 in today's dollars after 10 years "
-                        "and about $554 after 20 years."
+                        "$1,000 at 3% inflation: about $744 in today's dollars after 10 years, "
+                        "$554 after 20."
                     ),
                 },
                 "experiment": {
                     "title": "Purchasing-power converter",
                     "instructions": (
-                        "Enter an amount, an inflation rate, and a number of "
-                        "years; see both the future cost of today's basket and "
-                        "the today's-dollars value of that future amount."
+                        "Enter amount, inflation, years; see future cost and today's-dollar value."
                     ),
                     "inputs": [
                         {
@@ -2065,51 +1807,43 @@ MODULES = [
                             "maximum": 40,
                         },
                     ],
-                    "observe": "Even moderate inflation removes a large share of purchasing power "
-                    "over retirement-length periods.",
+                    "observe": "Moderate inflation erodes much purchasing power over decades.",
                 },
                 "connect": {
-                    "prompt": "Think about which of your own costs have risen fastest, and whether "
-                    "your personal inflation rate is above or below the CPI.",
+                    "prompt": "Which costs rise fastest for you—above or below CPI?",
                     "profile_concepts": ["annual spending", "housing costs", "healthcare spending"],
-                    "fallback": "Apply the converter to a $60,000 annual budget over 20 years.",
+                    "fallback": "Try a $60,000 budget over 20 years.",
                 },
                 "knowledge_checks": [
                     {
-                        "question": "Prices rise 3 percent and your income rises 3 percent. Your "
-                        "purchasing power:",
+                        "question": "Prices and income both rise 3%. Purchasing power:",
                         "options": [
-                            "Stayed about the same",
-                            "Rose 6 percent",
-                            "Fell 3 percent",
+                            "About unchanged",
+                            "Rose 6%",
+                            "Fell 3%",
                             "Doubled",
                         ],
                         "correct_index": 0,
-                        "explanation": "Nominal income kept pace with prices, so real purchasing "
-                        "power is roughly unchanged.",
+                        "explanation": "Income kept pace with prices.",
                     },
                     {
-                        "question": "The Consumer Price Index measures:",
+                        "question": "CPI measures:",
                         "options": [
-                            "Stock market returns",
-                            "Your personal spending",
+                            "Stock returns",
+                            "Your spending",
                             "Interest rates",
-                            "Price changes for a basket of goods and services",
+                            "Basket price changes",
                         ],
                         "correct_index": 3,
                         "explanation": (
-                            "The CPI tracks a representative basket. Your own "
-                            "inflation differs with your spending mix."
+                            "A representative basket; personal inflation varies."
                         ),
                     },
                 ],
                 "summary": {
-                    "learned": "Inflation raises prices generally; nominal dollars must be "
-                    "translated into purchasing power.",
-                    "why_it_matters": "Plans judged in nominal dollars flatter themselves; real "
-                    "dollars pay the bills.",
-                    "can_evaluate": "You can convert a future amount into today's dollars at an "
-                    "assumed inflation rate.",
+                    "learned": "Convert nominal dollars to purchasing power.",
+                    "why_it_matters": "Real dollars, not nominal, pay bills.",
+                    "can_evaluate": "Convert future amounts to today's dollars.",
                 },
                 "glossary_terms": [
                     "Inflation",
@@ -2125,50 +1859,40 @@ MODULES = [
                 "minutes": 8,
                 "covers": ["Why inflation compounds"],
                 "concept": (
-                    "Inflation compounds because each year's price rise "
-                    "applies to prices already raised by earlier years. Three "
-                    "percent inflation does not mean prices rise 30 percent in "
-                    "10 years; it means they are multiplied by 1.03 ten times, "
-                    "a rise of about 34 percent. Small differences in the "
-                    "annual rate become large differences over a retirement "
-                    "that may last 30 years."
+                    "Each year's inflation applies to already-inflated prices, so it compounds. "
+                    "At 3%, prices do not rise 30% in 10 years; multiplying by 1.03 ten times "
+                    "raises them about 34%. Over a retirement lasting perhaps 30 years, small "
+                    "differences in the annual rate produce very different spending needs."
                 ),
                 "why_it_matters": (
-                    "The spending a plan must fund in year 25 is set by "
-                    "compounded inflation, not today's prices. Underestimating "
-                    "inflation by one percentage point can understate later "
+                    "Year-25 spending reflects compounded inflation, not today's prices. "
+                    "Underestimating inflation by one percentage point can understate later "
                     "spending needs by a quarter or more."
                 ),
                 "example": {
-                    "title": "$70,000 of spending, three inflation paths",
+                    "title": "$70,000 spending: three paths",
                     "body": (
-                        "Spending of $70,000 today, rising with inflation, "
-                        "becomes in 20 years about $104,000 at 2 percent, about "
-                        "$126,000 at 3 percent, and about $186,000 at 5 "
-                        "percent. The 5 percent path requires roughly $82,000 a "
-                        "year more than the 2 percent path for the same "
-                        "lifestyle. These are scenarios, not forecasts."
+                        "$70,000 today becomes in 20 years about $104,000 at 2%, $126,000 at 3%, "
+                        "$186,000 at 5%—about $82,000 more yearly at 5% than 2% for the same "
+                        "lifestyle. Scenarios, not forecasts."
                     ),
                 },
                 "visualization": {
                     "kind": "line",
                     "title": "Future cost of today's $70,000 lifestyle",
                     "description": (
-                        "Three labeled lines over 30 years from $70,000, at 2, "
-                        "3, and 5 percent inflation, with the 10-, 20-, and "
-                        "30-year values marked on each line."
+                        "Lines from $70,000 over 30 years at 2%, 3%, 5%; 10/20/30-year values "
+                        "marked."
                     ),
                     "alt_text": (
-                        "In 20 years, today's $70,000 lifestyle costs about "
-                        "$104,000 at 2 percent inflation, $126,000 at 3 "
-                        "percent, and $186,000 at 5 percent."
+                        "$70,000 lifestyle in 20 years: about $104,000 at 2%, $126,000 at 3%, "
+                        "$186,000 at 5%."
                     ),
                 },
                 "experiment": {
-                    "title": "Your spending under three inflation rates",
+                    "title": "Spending at three inflation rates",
                     "instructions": (
-                        "Enter current annual spending and compare its cost in "
-                        "10, 20, and 30 years at 2, 3, and 5 percent inflation."
+                        "Enter spending; compare costs at 10, 20, 30 years (2%, 3%, 5%)."
                     ),
                     "inputs": [
                         {
@@ -2188,52 +1912,41 @@ MODULES = [
                             "maximum": 40,
                         },
                     ],
-                    "observe": "The gap between inflation scenarios widens every year; long "
-                    "retirements amplify small rate differences.",
+                    "observe": "Gaps widen yearly; long retirements amplify small differences.",
                 },
                 "connect": {
-                    "prompt": "Run the comparison on your own spending and note what your income "
-                    "sources would need to grow to match.",
+                    "prompt": "Run your spending; what income growth matches it?",
                     "profile_concepts": ["annual spending", "planning horizon"],
-                    "fallback": "Use the $70,000 example and extend it to 30 years.",
+                    "fallback": "Extend $70,000 to 30 years.",
                 },
                 "knowledge_checks": [
                     {
-                        "question": "At 3 percent inflation, prices after 10 years are higher by "
-                        "about:",
+                        "question": "At 3% inflation, prices in 10 years rise about:",
                         "options": [
-                            "3 percent",
-                            "30 percent",
-                            "34 percent",
-                            "300 percent",
+                            "3%",
+                            "30%",
+                            "34%",
+                            "300%",
                         ],
                         "correct_index": 2,
-                        "explanation": "Compounding: 1.03 raised to the 10th power is about 1.34, "
-                        "a"
-                        "34 percent rise, more than 10 times 3 percent.",
+                        "explanation": "Compounding: 1.03^10 is about 1.34, a 34% rise.",
                     },
                     {
-                        "question": "Why does a 1-point inflation difference matter so much in "
-                        "retirement?",
+                        "question": "Why does a 1-point inflation gap matter?",
                         "options": [
                             "It does not",
-                            "It compounds over decades, changing "
-                            "later spending needs by a large share",
-                            "Taxes rise 1 percent",
-                            "Social Security stops adjusting",
+                            "It compounds, greatly changing later needs",
+                            "Taxes rise 1%",
+                            "COLAs stop",
                         ],
                         "correct_index": 1,
-                        "explanation": "Over 20-30 years, compounding turns a small annual "
-                        "difference into a large difference in required income.",
+                        "explanation": "Decades of compounding magnify small gaps.",
                     },
                 ],
                 "summary": {
-                    "learned": "Inflation multiplies; scenarios at 2, 3, and 5 percent diverge "
-                    "dramatically over decades.",
-                    "why_it_matters": "Later-retirement spending needs are set by compounded "
-                    "prices.",
-                    "can_evaluate": "You can project today's spending forward under several "
-                    "inflation scenarios.",
+                    "learned": "Inflation multiplies; rate paths diverge over decades.",
+                    "why_it_matters": "Later needs reflect compounded prices.",
+                    "can_evaluate": "Project spending under several inflation scenarios.",
                 },
                 "glossary_terms": ["Inflation", "Compound growth", "Purchasing power"],
                 "source_ids": ["bls-cpi", "federal-reserve-inflation"],
@@ -2247,59 +1960,43 @@ MODULES = [
                     "Why fixed income loses purchasing power",
                 ],
                 "concept": (
-                    "A fixed payment, such as a pension with no cost-of-living "
-                    "adjustment or a fixed annuity payment, loses purchasing "
-                    "power every year prices rise; at 3 percent inflation its "
-                    "real value halves in about 24 years. Prices also rise "
-                    "unevenly: healthcare costs have often risen faster than "
-                    "general inflation over long periods, though the gap "
-                    "varies by era and service, and retirees spend a larger "
-                    "share on healthcare than younger households. Social "
-                    "Security's COLA is tied to a general price index, not to "
-                    "healthcare costs specifically."
+                    "Fixed payments—a pension without a cost-of-living adjustment, or a fixed "
+                    "annuity—lose purchasing power as prices rise; at 3% inflation, real value "
+                    "halves in about 24 years. Healthcare costs have often risen faster than "
+                    "general inflation, though the gap varies by era and service, and retirees "
+                    "devote more spending to healthcare. Social Security's COLA follows a "
+                    "general price index, not healthcare costs."
                 ),
                 "why_it_matters": (
-                    "A plan that assumes all spending rises at general "
-                    "inflation can understate late-retirement healthcare "
-                    "costs, while fixed income that looks adequate at 65 may "
-                    "cover far less at 85. The composition of income and "
-                    "spending matters, not just the totals."
+                    "Assuming all spending rises at general inflation can understate late-life "
+                    "healthcare costs. Fixed income adequate at 65 may cover far less at 85; "
+                    "composition matters, not just totals."
                 ),
                 "example": {
-                    "title": "A fixed $2,000 pension at 85",
+                    "title": "Fixed $2,000 pension at 85",
                     "body": (
-                        "A pension paying $2,000 a month with no adjustment, at "
-                        "3 percent inflation, buys after 20 years what about "
-                        "$1,107 buys today, a loss of about 45 percent of its "
-                        "purchasing power. Meanwhile, if a $10,000 annual "
-                        "healthcare budget rose at 5 percent instead of 3 "
-                        "percent for 20 years, it would reach about $26,500 "
-                        "rather than about $18,100. Both rates are scenarios, "
-                        "not predictions."
+                        "At 3% inflation, fixed $2,000 monthly buys after 20 years about $1,107 "
+                        "today—45% less purchasing power. $10,000 healthcare growing 20 years "
+                        "reaches about $26,500 at 5%, versus $18,100 at 3%. Scenarios, not "
+                        "predictions."
                     ),
                 },
                 "visualization": {
                     "kind": "line",
                     "title": "Real value of a fixed pension; healthcare cost paths",
                     "description": (
-                        "A declining labeled line for the purchasing power of a "
-                        "fixed $2,000 monthly pension over 20 years at 3 percent "
-                        "inflation, beside rising lines for a $10,000 healthcare "
-                        "budget at 3 and 5 percent."
+                        "Fixed $2,000 pension's purchasing power over 20 years (3%); $10,000 "
+                        "healthcare at 3% vs. 5%."
                     ),
                     "alt_text": (
-                        "After 20 years at 3 percent inflation, a fixed $2,000 "
-                        "pension buys what about $1,107 buys today. A $10,000 "
-                        "healthcare budget reaches about $18,100 at 3 percent "
-                        "annual growth and about $26,500 at 5 percent."
+                        "Fixed $2,000 pension after 20 years at 3%: about $1,107 today. $10,000 "
+                        "healthcare: $18,100 at 3%, $26,500 at 5%."
                     ),
                 },
                 "experiment": {
-                    "title": "Erosion of fixed income",
+                    "title": "Fixed-income erosion",
                     "instructions": (
-                        "Enter a fixed monthly payment, inflation rate, and "
-                        "years to see its purchasing power in today's dollars; "
-                        "then compare healthcare spending growth at two rates."
+                        "Enter fixed payment, inflation, years; compare healthcare growth rates."
                     ),
                     "inputs": [
                         {
@@ -2327,58 +2024,48 @@ MODULES = [
                             "maximum": 40,
                         },
                     ],
-                    "observe": "Fixed nominal income is a declining real income; the decline is "
-                    "slow each year and large over decades.",
+                    "observe": "Fixed income declines slowly yearly, substantially over decades.",
                 },
                 "connect": {
-                    "prompt": "Identify which of your income sources have a COLA, which are fixed, "
-                    "and what share of spending is healthcare.",
+                    "prompt": "Which income has a COLA? What share of spending is healthcare?",
                     "profile_concepts": [
                         "pension COLA terms",
                         "Social Security benefit",
                         "healthcare spending",
                     ],
-                    "fallback": "Classify the example pension and a Social Security benefit by "
-                    "inflation protection.",
+                    "fallback": "Classify the pension and Social Security by protection.",
                 },
                 "knowledge_checks": [
                     {
-                        "question": "A pension with no COLA pays $2,000 a month for life. Over "
-                        "time, its purchasing power:",
+                        "question": "No-COLA pension, $2,000 monthly for life. Purchasing power:",
                         "options": [
-                            "Stays constant",
-                            "Falls whenever inflation is positive",
+                            "Constant",
+                            "Falls if inflation is positive",
                             "Rises with prices",
-                            "Depends on stock returns",
+                            "Follows stocks",
                         ],
                         "correct_index": 1,
-                        "explanation": "The nominal payment is fixed, so rising prices steadily "
-                        "reduce what it buys.",
+                        "explanation": "Fixed payments buy less as prices rise.",
                     },
                     {
-                        "question": "Why can healthcare spending outgrow a general-inflation plan?",
+                        "question": "Why can healthcare outgrow general-inflation plans?",
                         "options": [
-                            "Healthcare costs have often risen faster than "
-                            "general prices, and retirees use more healthcare",
-                            "Healthcare prices always rise exactly 5 percent",
-                            "Medicare covers everything",
+                            "It has often risen faster; retirees use more",
+                            "It always rises 5%",
+                            "Medicare covers all",
                             "It cannot",
                         ],
                         "correct_index": 0,
                         "explanation": (
-                            "The healthcare share of spending rises with age and "
-                            "its prices have often, though not always, outpaced "
-                            "general inflation."
+                            "Share rises with age; prices have often, not always, outpaced "
+                            "inflation."
                         ),
                     },
                 ],
                 "summary": {
-                    "learned": "Fixed payments erode in real terms, and healthcare costs can rise "
-                    "faster than general inflation.",
-                    "why_it_matters": "Late-retirement budgets are squeezed from both sides: fixed "
-                    "income shrinks while healthcare grows.",
-                    "can_evaluate": "You can separate COLA-protected from fixed income and "
-                    "stress-test healthcare growth.",
+                    "learned": "Fixed payments erode; healthcare may outpace inflation.",
+                    "why_it_matters": "Shrinking fixed income meets growing healthcare costs.",
+                    "can_evaluate": "Separate COLA from fixed income; stress-test healthcare.",
                 },
                 "glossary_terms": [
                     "Cost-of-living adjustment (COLA)",
@@ -2394,58 +2081,41 @@ MODULES = [
                 "minutes": 7,
                 "covers": ["Why inflation assumptions matter in retirement projections"],
                 "concept": (
-                    "Every projection embeds an inflation assumption, whether "
-                    "it shows one or not. Some tools project in nominal "
-                    "dollars, growing spending and balances with inflation; "
-                    "others work in today's dollars, using real returns so "
-                    "amounts stay comparable to current prices. Either is "
-                    "valid if applied consistently. What matters is the gap "
-                    "between investment returns and inflation, and whether "
-                    "income sources such as pensions are assumed to keep pace "
-                    "when in fact they do not."
+                    "Every projection embeds an inflation assumption, stated or not. "
+                    "Nominal-dollar tools grow spending and balances with inflation; "
+                    "today's-dollar tools use real returns, keeping amounts comparable to "
+                    "current prices. Either works if consistent. What matters is returns minus "
+                    "inflation—and whether pensions assumed to keep pace actually do."
                 ),
                 "why_it_matters": (
-                    "An optimistic inflation assumption quietly flatters every "
-                    "result: spending needs shrink, fixed income looks "
-                    "adequate, and real returns look higher. Checking the "
-                    "assumption is part of judging any projection, including "
-                    "RETpy's."
+                    "Optimistic inflation flatters results: lower spending needs, "
+                    "adequate-looking fixed income, higher real returns. Check this assumption "
+                    "in any projection, including RETpy's, before trusting its output."
                 ),
                 "example": {
-                    "title": "Same returns, different inflation, different plan",
+                    "title": "Same return, different inflation",
                     "body": (
-                        "A portfolio earning a hypothetical 6 percent nominal "
-                        "return has a real return of about 3.9 percent at 2 "
-                        "percent inflation but only about 1 percent at 5 "
-                        "percent inflation. Over 25 years, $500,000 with no "
-                        "withdrawals grows in today's dollars to roughly "
-                        "$1.31 million in the first case and roughly $635,000 "
-                        "in the second. The market return never changed; the "
-                        "inflation assumption halved the real outcome."
+                        "Hypothetical 6% nominal return: about 3.9% real at 2% inflation, about "
+                        "1% at 5%. Over 25 years, no withdrawals, $500,000 becomes roughly $1.31 "
+                        "million in today's dollars versus $635,000."
                     ),
                 },
                 "visualization": {
                     "kind": "line",
                     "title": "Real growth under two inflation assumptions",
                     "description": (
-                        "Two labeled lines in today's dollars from $500,000 "
-                        "over 25 years at a hypothetical 6 percent nominal "
-                        "return: about $1.31 million at 2 percent inflation and "
-                        "about $635,000 at 5 percent."
+                        "$500,000 over 25 years at 6% nominal: $1.31 million (2% inflation) vs. "
+                        "$635,000 (5%), today's dollars."
                     ),
                     "alt_text": (
-                        "At a hypothetical 6 percent nominal return, $500,000 "
-                        "becomes about $1.31 million in today's dollars after "
-                        "25 years if inflation is 2 percent, and about $635,000 "
-                        "if inflation is 5 percent."
+                        "$500,000 at 6% nominal, 25 years: about $1.31 million today-dollars at "
+                        "2% inflation; $635,000 at 5%."
                     ),
                 },
                 "experiment": {
                     "title": "Assumption sensitivity",
                     "instructions": (
-                        "Hold the nominal return fixed and vary inflation; "
-                        "then hold inflation fixed and vary the return. Notice "
-                        "that only the gap between them drives real growth."
+                        "Vary inflation, then returns, holding the other fixed."
                     ),
                     "inputs": [
                         {
@@ -2473,54 +2143,45 @@ MODULES = [
                             "maximum": 40,
                         },
                     ],
-                    "observe": "Raising inflation by a point has about the same real effect as "
-                    "cutting returns by a point.",
+                    "observe": "One point more inflation ≈ one point less return, really.",
                 },
                 "connect": {
-                    "prompt": "Find the inflation assumption in your own projection settings and "
-                    "rerun mentally at one point higher and lower.",
+                    "prompt": "Find your inflation assumption; test ±1 point.",
                     "profile_concepts": [
                         "inflation assumption",
                         "expected returns",
                         "planning horizon",
                     ],
-                    "fallback": "Use the example and ask what inflation rate would make the real "
-                    "return zero.",
+                    "fallback": "What inflation makes real return zero here?",
                 },
                 "knowledge_checks": [
                     {
-                        "question": "A projection in today's dollars uses:",
+                        "question": "Today's-dollar projections use:",
                         "options": [
-                            "Nominal returns with no inflation anywhere",
+                            "Nominal returns only",
                             "Only cash",
                             "Guaranteed returns",
-                            "Real returns, so amounts stay comparable to current prices",
+                            "Real returns",
                         ],
                         "correct_index": 3,
-                        "explanation": "Today's-dollars projections remove inflation from both "
-                        "spending and returns, using real returns.",
+                        "explanation": "Inflation is removed from spending and returns.",
                     },
                     {
-                        "question": "If returns are 6 percent and inflation rises from 2 to 5 "
-                        "percent, the real return:",
+                        "question": "Returns 6%, inflation 2%→5%. Real return:",
                         "options": [
                             "Rises",
-                            "Stays 6 percent",
-                            "Falls from about 3.9 to about 1 percent",
-                            "Becomes negative 5 percent",
+                            "Stays 6%",
+                            "Falls ~3.9% to ~1%",
+                            "-5%",
                         ],
                         "correct_index": 2,
-                        "explanation": "Real return is roughly nominal minus inflation, so higher "
-                        "inflation directly reduces real growth.",
+                        "explanation": "Roughly nominal minus inflation.",
                     },
                 ],
                 "summary": {
-                    "learned": "Projections embed inflation assumptions; real outcomes depend on "
-                    "returns minus inflation.",
-                    "why_it_matters": "A flattering inflation assumption can make a fragile plan "
-                    "look sound.",
-                    "can_evaluate": "You can locate and challenge the inflation assumption behind "
-                    "any projection.",
+                    "learned": "Real outcomes depend on returns minus inflation.",
+                    "why_it_matters": "Flattering assumptions mask fragile plans.",
+                    "can_evaluate": "Locate and challenge inflation assumptions.",
                 },
                 "glossary_terms": ["Inflation", "Real return", "Purchasing power"],
                 "source_ids": ["federal-reserve-inflation", "bls-cpi"],
@@ -2531,10 +2192,9 @@ MODULES = [
         "id": "withdrawing-money-in-retirement",
         "number": 5,
         "title": "Withdrawing Money in Retirement",
-        "tagline": "How much to take out, from where, and how to adapt when markets misbehave.",
+        "tagline": "Withdrawal amount, source, and adaptation to markets.",
         "learning_outcome": (
-            "You understand how portfolio withdrawals work and the tradeoffs "
-            "involved in choosing a spending strategy."
+            "How withdrawals work and the trade-offs among spending strategies."
         ),
         "topics": [
             "What a withdrawal rate is",
@@ -2561,59 +2221,40 @@ MODULES = [
                     "Why the 4% rule is not a guarantee",
                 ],
                 "concept": (
-                    "Your initial withdrawal rate is your first year's portfolio withdrawal "
-                    'divided by your portfolio value at retirement. The 4% rule comes from '
-                    'research by William Bengen in the 1990s and the Trinity study: in historical '
-                    'U.S. data, withdrawing 4 percent of the starting portfolio in year one, then '
-                    'adjusting that dollar amount for inflation each year, usually lasted 30 '
-                    'years for a balanced stock-bond portfolio. It is a historical observation '
-                    'about past U.S. markets, generally before taxes and investment fees, not a '
-                    "law of nature or a guarantee; Bengen's original work centered on 50 to 75 "
-                    'percent stocks over 30 years.'
+                    "Initial withdrawal rate is first-year withdrawals divided by portfolio "
+                    "value at retirement. The 4% rule—from William Bengen's 1990s research and "
+                    "the Trinity study—found that withdrawing 4% initially, then adjusting that "
+                    "amount for inflation, usually lasted 30 years in historical U.S. data for "
+                    "balanced portfolios. It is not a guarantee: generally before taxes and "
+                    "fees, with Bengen centered on 50–75% stocks over 30 years."
                 ),
                 "why_it_matters": (
-                    "The withdrawal rate is the single number linking your "
-                    "savings to your spending. Small rate differences imply "
-                    "large spending differences, and treating a rule of thumb "
-                    "as a promise hides the risks: longer lives, higher "
-                    "inflation, lower future returns, fees, and taxes can all "
-                    "make 4 percent too much, while flexibility can make it "
-                    "conservative."
+                    "The rate links savings to spending; small differences mean large spending "
+                    "differences. Longer lives, higher inflation, lower returns, fees, or taxes "
+                    "can make 4% excessive; flexibility can make it conservative."
                 ),
                 "example": {
-                    "title": "3, 4, and 5 percent on $1,000,000",
+                    "title": "3%, 4%, and 5% on $1,000,000",
                     "body": (
-                        "On a $1,000,000 portfolio, initial rates of 3, 4, and "
-                        "5 percent mean first-year withdrawals of $30,000, "
-                        "$40,000, and $50,000. Under the classic rule, the "
-                        "$40,000 would then rise with inflation each year "
-                        "regardless of markets: at 3 percent inflation it is "
-                        "about $53,800 in year 11. Whether the portfolio "
-                        "survives depends on the returns that actually arrive "
-                        "and in what order."
+                        "On $1,000,000, 3%, 4%, 5% withdraw $30,000, $40,000, $50,000. Classic "
+                        "rule: $40,000 rises with inflation regardless of markets—about $53,800 "
+                        "in year 11 at 3%. Survival depends on returns and order."
                     ),
                 },
                 "visualization": {
                     "kind": "bar",
                     "title": "First-year withdrawals at 3, 4, and 5 percent",
                     "description": (
-                        "Three labeled bars for a $1,000,000 portfolio: "
-                        "$30,000 at 3 percent, $40,000 at 4 percent, and "
-                        "$50,000 at 5 percent."
+                        "Bars on $1,000,000: $30,000 (3%), $40,000 (4%), $50,000 (5%)."
                     ),
                     "alt_text": (
-                        "On $1,000,000, initial withdrawal rates of 3, 4, and "
-                        "5 percent produce first-year withdrawals of $30,000, "
-                        "$40,000, and $50,000."
+                        "$1,000,000 at 3%, 4%, 5%: withdraw $30,000, $40,000, $50,000."
                     ),
                 },
                 "experiment": {
-                    "title": "Calculate and compare withdrawal rates",
+                    "title": "Compare withdrawal rates",
                     "instructions": (
-                        "Enter a portfolio value and a needed withdrawal to get "
-                        "the initial rate, then compare 3, 4, and 5 percent "
-                        "starting rates over a 30-year horizon in the sandbox "
-                        "scenarios."
+                        "Enter portfolio and withdrawal; compare 3%, 4%, 5% over 30 years."
                     ),
                     "inputs": [
                         {
@@ -2641,59 +2282,49 @@ MODULES = [
                             "maximum": 50,
                         },
                     ],
-                    "observe": "The same spending is a low rate on a large portfolio and a "
-                    "dangerous rate on a small one; horizon length matters as much as "
-                    "the rate.",
+                    "observe": (
+                        "Same spending, different portfolio: safe or dangerous. Horizon matters."
+                    ),
                 },
                 "connect": {
-                    "prompt": "Divide the withdrawal your income statement requires (Module 2) by "
-                    "your investable assets to find your own initial rate.",
+                    "prompt": "Divide required withdrawals (Module 2) by investable assets.",
                     "profile_concepts": [
                         "investable assets",
                         "required annual withdrawal",
                         "planning horizon",
                     ],
-                    "fallback": "Use the $1,000,000 example and find the rate for a $35,000 "
-                    "withdrawal.",
+                    "fallback": "Rate for $35,000 from $1,000,000?",
                 },
                 "knowledge_checks": [
                     {
-                        "question": "A retiree withdraws $40,000 in year one from a $1,000,000 "
-                        "portfolio. The initial withdrawal rate is:",
+                        "question": "$40,000 from $1,000,000 in year one: initial rate?",
                         "options": [
-                            "40 percent",
-                            "0.4 percent",
-                            "4 percent",
-                            "It cannot be determined",
+                            "40%",
+                            "0.4%",
+                            "4%",
+                            "Unknown",
                         ],
                         "correct_index": 2,
-                        "explanation": "Divide the first-year withdrawal by the starting balance: "
-                        "$40,000 divided by $1,000,000 is 0.04, or 4 percent.",
+                        "explanation": "$40,000 ÷ $1,000,000 = 4%.",
                     },
                     {
-                        "question": "The 4% rule is best described as:",
+                        "question": "The 4% rule is:",
                         "options": [
-                            "A government guarantee",
-                            "A historical finding that such withdrawals "
-                            "usually lasted 30 years in past U.S. markets",
-                            "A rule that works for any horizon and any portfolio",
+                            "Government-guaranteed",
+                            "Historical: usually lasted 30 years, past U.S. markets",
+                            "Valid any horizon/portfolio",
                             "A tax rule",
                         ],
                         "correct_index": 1,
                         "explanation": (
-                            "It summarizes historical experience under specific "
-                            "assumptions. Future returns, inflation, longevity, "
-                            "fees, and taxes can produce different outcomes."
+                            "Future returns, inflation, longevity, fees, taxes may differ."
                         ),
                     },
                 ],
                 "summary": {
-                    "learned": "The initial withdrawal rate links savings to spending; the 4% rule "
-                    "is a historical rule of thumb, not a guarantee.",
-                    "why_it_matters": "Choosing a rate is choosing a risk level for running out "
-                    "versus underspending.",
-                    "can_evaluate": "You can compute your rate and explain what the 4% rule does "
-                    "and does not promise.",
+                    "learned": "4% rule: historical rule of thumb, not guarantee.",
+                    "why_it_matters": "Rate balances depletion against underspending.",
+                    "can_evaluate": "Compute your rate; state the limits.",
                 },
                 "glossary_terms": ["Withdrawal rate", "Withdrawal", "Sequence-of-returns risk"],
                 "source_ids": ["bengen-1994", "trinity-study", "morningstar-safe-withdrawal"],
@@ -2708,58 +2339,43 @@ MODULES = [
                     "Inflation-adjusted withdrawals",
                 ],
                 "concept": (
-                    "Three basic methods turn a portfolio into spending. "
-                    "Fixed-dollar withdrawals take the same nominal amount "
-                    "each year, so purchasing power shrinks with inflation. "
-                    "Percentage-based withdrawals take a fixed share of the "
-                    "current balance each year, so spending rises and falls "
-                    "with markets and the portfolio is never mathematically "
-                    "exhausted, though spending can fall uncomfortably. "
-                    "Inflation-adjusted withdrawals, the classic 4% rule "
-                    "method, start from an initial amount and raise it with "
-                    "inflation regardless of markets, giving stable real "
-                    "spending but real depletion risk after poor returns."
+                    "Fixed-dollar withdrawals keep the nominal amount constant, so purchasing "
+                    "power shrinks. Percentage withdrawals take a fixed share of the current "
+                    "balance: spending follows markets, and the portfolio is never "
+                    "mathematically exhausted, though spending may fall sharply. "
+                    "Inflation-adjusted withdrawals—the classic 4% method—raise the initial "
+                    "amount with inflation regardless of markets: stable real spending, but "
+                    "depletion risk after poor returns."
                 ),
                 "why_it_matters": (
-                    "Each method chooses which risk you bear: shrinking "
-                    "purchasing power, fluctuating spending, or possible "
-                    "depletion. Most practical strategies blend them, which "
-                    "the next lesson covers."
+                    "Each method assigns risk differently: shrinking purchasing power, "
+                    "fluctuating spending, or possible portfolio depletion. Most practical "
+                    "strategies blend these approaches, as the next lesson shows."
                 ),
                 "example": {
-                    "title": "Three methods after a 20 percent market fall",
+                    "title": "Three methods after a 20% fall",
                     "body": (
-                        "Start with $1,000,000 and a $40,000 first withdrawal. "
-                        "The portfolio then falls so the balance is $800,000 "
-                        "before the next withdrawal. Fixed-dollar still takes "
-                        "$40,000, now 5 percent of the balance. Percentage-"
-                        "based at 4 percent takes $32,000, an $8,000 spending "
-                        "cut. Inflation-adjusted at 3 percent inflation takes "
-                        "$41,200, about 5.2 percent of the reduced balance. "
-                        "Same market, three different spending and risk paths."
+                        "Start $1,000,000, withdraw $40,000; balance falls to $800,000. "
+                        "Fixed-dollar: $40,000 (5%). 4%-of-balance: $32,000, an $8,000 cut. "
+                        "Inflation-adjusted at 3%: $41,200 (about 5.2%)."
                     ),
                 },
                 "visualization": {
                     "kind": "bar",
                     "title": "Year-two withdrawal by method after a decline",
                     "description": (
-                        "Three labeled bars on an $800,000 balance: fixed-dollar "
-                        "$40,000, percentage-based $32,000, and "
-                        "inflation-adjusted $41,200."
+                        "Bars on $800,000: $40,000 fixed, $32,000 percentage, $41,200 "
+                        "inflation-adjusted."
                     ),
                     "alt_text": (
-                        "After the balance falls to $800,000, fixed-dollar "
-                        "withdraws $40,000, 4-percent-of-balance withdraws "
-                        "$32,000, and inflation-adjusted withdraws $41,200."
+                        "$800,000 balance: fixed $40,000; 4%-of-balance $32,000; "
+                        "inflation-adjusted $41,200."
                     ),
                 },
                 "experiment": {
-                    "title": "Compare the three methods",
+                    "title": "Compare three methods",
                     "instructions": (
-                        "Run the same starting balance and spending need "
-                        "through all three methods under a decline-then-recovery "
-                        "scenario and a flat scenario, and compare spending "
-                        "stability and ending balance."
+                        "Run each method under decline-recovery and flat scenarios."
                     ),
                     "inputs": [
                         {
@@ -2787,62 +2403,52 @@ MODULES = [
                             "maximum": 15,
                         },
                     ],
-                    "observe": "Percentage-based spending absorbs market shocks immediately; "
-                    "inflation-adjusted spending ignores them and lets the balance "
-                    "absorb them.",
+                    "observe": (
+                        "Percentage spending absorbs shocks; inflation-adjusted leaves them to "
+                        "balance."
+                    ),
                 },
                 "connect": {
-                    "prompt": "Decide which risk you would rather bear: spending that fluctuates, "
-                    "or a balance that might deplete.",
+                    "prompt": "Prefer fluctuating spending, or possible depletion?",
                     "profile_concepts": [
                         "essential spending",
                         "discretionary spending",
                         "portfolio balance",
                     ],
-                    "fallback": "Use the three-method example and pick the year-two spending you "
-                    "could live with.",
+                    "fallback": "Pick acceptable example year-two spending.",
                 },
                 "knowledge_checks": [
                     {
-                        "question": "Percentage-based withdrawals (a fixed share of the current "
-                        "balance) have which property?",
+                        "question": "Percentage-of-balance withdrawals:",
                         "options": [
-                            "The portfolio is never fully exhausted "
-                            "mathematically, but spending fluctuates",
-                            "Spending is perfectly stable",
-                            "They ignore market declines",
-                            "They guarantee inflation protection",
+                            "Never mathematically exhaust portfolio; spending fluctuates",
+                            "Stabilize spending perfectly",
+                            "Ignore declines",
+                            "Guarantee inflation protection",
                         ],
                         "correct_index": 0,
                         "explanation": (
-                            "Taking a percentage of what remains always leaves "
-                            "something, but after declines the dollar amount can "
-                            "fall sharply."
+                            "Always leaves something; dollars can fall sharply."
                         ),
                     },
                     {
-                        "question": "Fixed-dollar withdrawals of $40,000 a year with 3 percent "
-                        "inflation mean:",
+                        "question": "Fixed $40,000 yearly, 3% inflation:",
                         "options": [
-                            "Purchasing power stays constant",
-                            "The withdrawal rate falls",
-                            "Taxes disappear",
-                            "Purchasing power falls about 2.9 percent a year",
+                            "Purchasing power constant",
+                            "Rate falls",
+                            "Taxes vanish",
+                            "Purchasing power falls ~2.9% yearly",
                         ],
                         "correct_index": 3,
                         "explanation": (
-                            "The nominal amount is fixed, so each "
-                            "year it buys about 2.9 percent less "
-                            'than the year before (1 divided by 1.03).'
+                            "Each year buys 1/1.03 as much—about 2.9 percent less."
                         ),
                     },
                 ],
                 "summary": {
-                    "learned": "Withdrawal methods allocate risk among purchasing power, spending "
-                    "stability, and depletion.",
-                    "why_it_matters": "The method matters as much as the starting rate.",
-                    "can_evaluate": "You can compare methods under the same market scenario and "
-                    "name the risk each one carries.",
+                    "learned": "Methods allocate purchasing-power, stability, depletion risk.",
+                    "why_it_matters": "Method matters as much as rate.",
+                    "can_evaluate": "Compare methods; name each risk.",
                 },
                 "glossary_terms": ["Withdrawal rate", "Guardrails", "Portfolio depletion"],
                 "source_ids": ["bengen-1994", "morningstar-safe-withdrawal"],
@@ -2853,63 +2459,42 @@ MODULES = [
                 "minutes": 9,
                 "covers": ["Dynamic spending", "Guardrails"],
                 "concept": (
-                    "Dynamic spending adjusts withdrawals in response to "
-                    "portfolio performance instead of following a rigid rule. "
-                    "Guardrails are a concrete version: set an initial "
-                    "withdrawal rate and upper and lower bounds around it. If "
-                    "poor returns push your current withdrawal rate above the "
-                    "upper guardrail, you trim spending by a preset amount; if "
-                    "strong returns push it below the lower guardrail, you may "
-                    "raise spending. Rules associated with Jonathan Guyton and "
-                    "William Klinger, and later research, use variations of "
-                    "this idea. Adjustments are typically modest and "
-                    "infrequent, which is the point: small early corrections "
-                    "prevent large late ones."
+                    "Dynamic spending adjusts withdrawals to portfolio performance. Guardrails "
+                    "preset bounds around the initial rate: above the upper bound, trim spending "
+                    "by a preset amount; below the lower bound, spending may rise. Jonathan "
+                    "Guyton, William Klinger, and later research use variants. Adjustments are "
+                    "typically modest and infrequent—small early corrections prevent large late "
+                    "ones."
                 ),
                 "why_it_matters": (
-                    "Real retirees do adapt, and planned adaptation is far "
-                    "less painful than forced adaptation. Guardrails convert "
-                    "'spend less if things go badly' from a vague intention "
-                    "into a pre-committed, measurable rule."
+                    "Real retirees adapt; planned adaptation is far less painful than forced "
+                    "adaptation. Guardrails turn 'spend less if needed' into a pre-committed, "
+                    "measurable rule you can actually follow."
                 ),
                 "example": {
-                    "title": "A guardrail triggers a trim",
+                    "title": "Guardrail triggers a trim",
                     "body": (
-                        "A retiree starts at 4 percent: $40,000 from "
-                        "$1,000,000, with guardrails 20 percent either side, "
-                        "that is, act if the current rate exceeds 4.8 percent "
-                        "or falls below 3.2 percent. After poor returns the "
-                        "balance is $750,000 and inflation-adjusted spending "
-                        "would be $41,200, a rate of about 5.5 percent, above "
-                        "the upper guardrail. The rule trims spending by 10 "
-                        "percent, to about $37,100, instead of waiting and "
-                        "risking a much larger cut later. The percentages here "
-                        "illustrate one common design, not a prescription."
+                        "Start 4% ($40,000/$1,000,000); guardrails ±20%: act above 4.8%, below "
+                        "3.2%. Balance $750,000, spending $41,200: about 5.5%, breaching upper "
+                        "guardrail. Trim 10% to about $37,100. One common design, not a "
+                        "prescription."
                     ),
                 },
                 "visualization": {
                     "kind": "gauge",
                     "title": "Current withdrawal rate against guardrails",
                     "description": (
-                        "A horizontal scale from 2 to 7 percent with labeled "
-                        "markers: lower guardrail 3.2 percent, starting rate 4 "
-                        "percent, upper guardrail 4.8 percent, and the current "
-                        "rate of about 5.5 percent beyond the upper guardrail. "
-                        "Zones are labeled in words, not color alone."
+                        "Scale 2–7%: 3.2% lower, 4% start, 4.8% upper, ~5.5% current. "
+                        "Word-labeled zones."
                     ),
                     "alt_text": (
-                        "The current withdrawal rate of about 5.5 percent sits "
-                        "above the 4.8 percent upper guardrail, triggering a "
-                        "spending trim under the example rule."
+                        "Current ~5.5% exceeds 4.8% upper guardrail: trim triggered."
                     ),
                 },
                 "experiment": {
-                    "title": "Flexible versus fixed spending",
+                    "title": "Flexible vs. fixed spending",
                     "instructions": (
-                        "Compare rigid inflation-adjusted spending with a "
-                        "guardrail rule under an early-decline scenario: track "
-                        "how many trims occur, their size, and the ending "
-                        "balance."
+                        "Compare rigid spending vs. guardrails after early decline."
                     ),
                     "inputs": [
                         {
@@ -2945,59 +2530,47 @@ MODULES = [
                             "maximum": 30,
                         },
                     ],
-                    "observe": "Occasional small trims can materially raise the chance the "
-                    "portfolio lasts, at the cost of some spending variability.",
+                    "observe": "Small trims can improve longevity odds; spending varies.",
                 },
                 "connect": {
-                    "prompt": "Identify the discretionary spending you could trim by 10 percent "
-                    "for "
-                    "a year or two, and what you would restore first.",
+                    "prompt": "What could you trim 10% for a year or two?",
                     "profile_concepts": [
                         "discretionary spending",
                         "essential spending",
                         "current withdrawal rate",
                     ],
-                    "fallback": "Use the guardrail example and list three trims that total about "
-                    "$4,000.",
+                    "fallback": "Three trims totaling about $4,000?",
                 },
                 "knowledge_checks": [
                     {
-                        "question": "Guardrails trigger a spending change when:",
+                        "question": "Guardrails trigger when:",
                         "options": [
-                            "Every January, regardless of markets",
-                            "Inflation is exactly 3 percent",
-                            "A neighbor retires",
-                            "The current withdrawal rate moves beyond preset upper or lower bounds",
+                            "Every January",
+                            "Inflation is 3%",
+                            "Neighbor retires",
+                            "Current rate crosses preset bounds",
                         ],
                         "correct_index": 3,
-                        "explanation": "The rule responds to the relationship between spending and "
-                        "the remaining balance, not to the calendar alone.",
+                        "explanation": "Spending relative to remaining balance.",
                     },
                     {
-                        "question": "Why make small early trims instead of waiting?",
+                        "question": "Why trim small and early?",
                         "options": [
-                            "Small corrections early can prevent much "
-                            "larger forced cuts or depletion later",
+                            "Prevents larger cuts or depletion",
                             "Taxes require it",
-                            "Spending cuts raise market returns",
-                            "Guardrails guarantee success",
+                            "Raises returns",
+                            "Guarantees success",
                         ],
                         "correct_index": 0,
                         "explanation": (
-                            "Preserving capital early leaves more invested for a "
-                            "recovery. Guardrails manage risk; they do not "
-                            "eliminate it."
+                            "Preserves capital for recovery; risk managed, not eliminated."
                         ),
                     },
                 ],
                 "summary": {
-                    "learned": "Dynamic spending adapts to markets; guardrails make adaptation a "
-                    "preset rule based on the current withdrawal rate.",
-                    "why_it_matters": "Planned flexibility is one of the strongest defenses "
-                    "against "
-                    "running out.",
-                    "can_evaluate": "You can set guardrails, compute your current rate, and say "
-                    "what adjustment a breach would trigger.",
+                    "learned": "Guardrails preset adjustments by current rate.",
+                    "why_it_matters": "Planned flexibility defends against depletion.",
+                    "can_evaluate": "Set guardrails; state breach adjustments.",
                 },
                 "glossary_terms": ["Guardrails", "Withdrawal rate", "Discretionary expenses"],
                 "source_ids": ["guyton-klinger-2006", "morningstar-safe-withdrawal"],
@@ -3008,59 +2581,43 @@ MODULES = [
                 "minutes": 10,
                 "covers": ["Sequence-of-returns risk", "Portfolio depletion"],
                 "concept": (
-                    "Sequence-of-returns risk is the danger that poor returns "
-                    "arrive early in retirement, when the balance is largest "
-                    "and withdrawals force selling at low prices, leaving fewer "
-                    "shares to participate in any recovery. The same average "
-                    "return in a different order can produce very different "
-                    "outcomes once withdrawals are involved. Portfolio "
-                    "depletion is the end state: the balance reaches zero "
-                    "while spending needs remain, after which only guaranteed "
-                    "income is left."
+                    "Sequence risk is poor returns early in retirement, when balances are "
+                    "largest and withdrawals force selling at low prices, leaving fewer shares "
+                    "for recovery. Identical average returns in different orders can yield very "
+                    "different outcomes once withdrawals begin. Depletion is a zero balance "
+                    "while spending needs remain, leaving only guaranteed income."
                 ),
                 "why_it_matters": (
-                    "Average returns do not pay bills; the actual sequence "
-                    "does. This is why retirement risk cannot be judged from "
-                    "average return alone, and why early-retirement flexibility "
-                    "and reserves matter disproportionately."
+                    "Averages do not pay bills; the actual sequence does. Early flexibility and "
+                    "reserves therefore matter disproportionately, and average return alone "
+                    "cannot judge retirement risk or spending safety."
                 ),
                 "example": {
                     "title": "Same returns, different order",
                     "body": (
-                        "Two retirees start with $1,000,000 and withdraw "
-                        "$60,000 at each year-end for three years. Returns are "
-                        "minus 20 percent, plus 10 percent, and plus 30 "
-                        "percent, in different orders. Bad-first: the balance "
-                        "goes $740,000, then $754,000, then about $920,000. "
-                        "Good-first (plus 30, plus 10, minus 20): $1,240,000, "
-                        "then $1,304,000, then about $983,000. Identical "
-                        "returns, a roughly $63,000 difference after only three "
-                        "years, which then compounds. Without withdrawals, both "
-                        "orders would end at the same balance."
+                        "Start $1,000,000, withdraw $60,000 yearly for three years; returns "
+                        "-20%, +10%, +30% in different orders. Bad-first: $740,000, $754,000, "
+                        "about $920,000. Good-first (+30%, +10%, -20%): $1,240,000, $1,304,000, "
+                        "about $983,000—roughly $63,000 apart, then compounding. Without "
+                        "withdrawals, orders end identically."
                     ),
                 },
                 "visualization": {
                     "kind": "line",
                     "title": "Bad-first versus good-first return sequences",
                     "description": (
-                        "Two labeled lines over three years from $1,000,000 "
-                        "with $60,000 annual withdrawals: bad-first ends near "
-                        "$920,000, good-first near $983,000, with each year's "
-                        "balance marked."
+                        "Three years from $1,000,000, $60,000 withdrawals: bad-first ~$920,000, "
+                        "good-first ~$983,000."
                     ),
                     "alt_text": (
-                        "With identical returns in different orders and $60,000 "
-                        "yearly withdrawals, the bad-first sequence ends near "
-                        "$920,000 and the good-first sequence near $983,000 "
-                        "after three years."
+                        "Same returns, different order, $60,000 yearly: bad-first ~$920,000, "
+                        "good-first ~$983,000."
                     ),
                 },
                 "experiment": {
-                    "title": "An early crash, then recovery",
+                    "title": "Early crash, then recovery",
                     "instructions": (
-                        "Introduce a major decline in year one or two, then "
-                        "compare fixed spending, a temporary trim, and a lower "
-                        "starting rate on the ending balance and depletion age."
+                        "Early major decline: compare fixed spending, trim, lower rate."
                     ),
                     "inputs": [
                         {
@@ -3088,57 +2645,49 @@ MODULES = [
                             "maximum": 60,
                         },
                     ],
-                    "observe": "The earlier the decline, the more damage the same withdrawal does; "
-                    "flexibility early is worth more than flexibility late.",
+                    "observe": "Earlier declines damage identical withdrawals more.",
                 },
                 "connect": {
-                    "prompt": "Ask what a 30 percent decline in your first retirement years would "
-                    "force you to change, and what you would change first.",
+                    "prompt": "What would a 30% early decline force you to change?",
                     "profile_concepts": [
                         "portfolio balance",
                         "annual withdrawal",
                         "essential spending",
                         "cash reserves",
                     ],
-                    "fallback": "Recompute the two sequences with $40,000 withdrawals and compare "
-                    "the gap.",
+                    "fallback": "Recompute with $40,000 withdrawals.",
                 },
                 "knowledge_checks": [
                     {
-                        "question": "Sequence-of-returns risk exists mainly because:",
+                        "question": "Sequence risk arises because:",
                         "options": [
                             "Averages are always wrong",
-                            "Withdrawals after early losses sell more shares at low prices",
-                            "Markets always fall first",
+                            "Early-loss withdrawals sell more shares cheaply",
+                            "Markets fall first",
                             "Inflation is constant",
                         ],
                         "correct_index": 1,
                         "explanation": (
-                            "Without withdrawals, order does not change the end "
-                            "balance. Withdrawals make early losses permanently "
-                            "remove shares before a recovery."
+                            "Withdrawals remove shares before recovery; without them, order is "
+                            "irrelevant."
                         ),
                     },
                     {
-                        "question": "Portfolio depletion means:",
+                        "question": "Depletion means:",
                         "options": [
-                            "A down year",
+                            "Down year",
                             "Rebalancing",
-                            "The balance reaches zero while spending needs remain",
+                            "Zero balance, needs remain",
                             "Taking an RMD",
                         ],
                         "correct_index": 2,
-                        "explanation": "Depletion is exhaustion of the portfolio, leaving only "
-                        "guaranteed income.",
+                        "explanation": "Only guaranteed income remains.",
                     },
                 ],
                 "summary": {
-                    "learned": "The order of returns matters once you withdraw; early losses do "
-                    "disproportionate damage.",
-                    "why_it_matters": "Plans must survive bad sequences, not just achieve good "
-                    "averages.",
-                    "can_evaluate": "You can stress-test a plan against an early crash and judge "
-                    "the response options.",
+                    "learned": "Order matters once withdrawing; early losses damage most.",
+                    "why_it_matters": "Survive bad sequences, not just average well.",
+                    "can_evaluate": "Stress-test early crashes; judge responses.",
                 },
                 "glossary_terms": ["Sequence-of-returns risk", "Portfolio depletion", "Volatility"],
                 "source_ids": ["bengen-1994", "morningstar-safe-withdrawal"],
@@ -3149,61 +2698,44 @@ MODULES = [
                 "minutes": 9,
                 "covers": ["Cash reserves", "Withdrawal ordering"],
                 "concept": (
-                    'A cash reserve is money set aside in savings or cash-like holdings to fund '
-                    'near-term spending, often one to two years of withdrawals, so a market '
-                    'decline does not force selling investments at low prices. Its cost is lower '
-                    'expected return and inflation erosion, so bigger is not automatically '
-                    'better, and a reserve is part of your overall allocation: spending it first '
-                    'leaves the remainder more stock-heavy unless you rebalance. Withdrawal '
-                    'ordering is the choice of which account to draw from each year: taxable, '
-                    'traditional, or Roth. A common starting heuristic is to spend taxable money '
-                    'first, then traditional, preserving tax-free Roth growth longest, but the '
-                    'right order depends on tax brackets, RMDs, and other income; sometimes '
-                    'drawing traditional money earlier, in low-income years, reduces later forced '
-                    'RMD income. Detailed tax ordering is a later module; here the point is that '
-                    'ordering is a decision with tax consequences, not an afterthought.'
+                    "Cash reserves—often one to two years of withdrawals in cash-like "
+                    "holdings—fund spending without forced selling in declines. Cost: lower "
+                    "expected return, inflation erosion; larger is not automatically better. "
+                    "Reserves are part of allocation: spending them first leaves the rest more "
+                    "stock-heavy unless rebalanced. Withdrawal ordering selects taxable, "
+                    "traditional, or Roth funds yearly. Taxable-first, then traditional, "
+                    "preserving tax-free Roth longest, is a common heuristic; brackets, RMDs, "
+                    "and other income can favor earlier traditional withdrawals in low-income "
+                    "years, reducing later forced RMD income. Details come later."
                 ),
                 "why_it_matters": (
-                    "Reserves buy time during declines, which is exactly when "
-                    "sequence risk bites. Ordering determines each year's "
-                    "taxable income, which affects tax brackets and "
-                    "income-based Medicare premiums, so two retirees spending "
-                    "the same amount can pay very different tax."
+                    "Reserves buy time when sequence risk bites. Ordering sets taxable income, "
+                    "affecting brackets and income-based Medicare premiums; equal spending can "
+                    "incur very different tax bills overall."
                 ),
                 "example": {
-                    "title": "Two years of withdrawals in reserve",
+                    "title": "Two years in reserve",
                     "body": (
-                        "A retiree needing $40,000 a year from investments "
-                        "holds $80,000 in cash reserves and $920,000 invested. "
-                        "If markets fall 25 percent, spending for two years can "
-                        "come from reserves while investments recover, instead "
-                        "of selling about $40,000 a year at depressed prices. "
-                        "The trade-off: if cash earns 2 percent while inflation "
-                        "is 3 percent, the reserve loses about 1 percent of "
-                        "purchasing power a year, roughly $800 on $80,000, the "
-                        "price of the insurance."
+                        "Withdraw $40,000 yearly: $80,000 cash, $920,000 invested. After a 25% "
+                        "fall, reserves fund two years, avoiding selling about $40,000 yearly at "
+                        "depressed prices. Cash at 2% with 3% inflation loses about 1% "
+                        "purchasing power yearly—roughly $800. The insurance cost."
                     ),
                 },
                 "visualization": {
                     "kind": "stacked_bar",
                     "title": "Reserve plus invested portfolio",
                     "description": (
-                        "A stacked bar of $1,000,000 split into an $80,000 cash "
-                        "reserve labeled as two years of withdrawals and "
-                        "$920,000 invested."
+                        "Stacked $1,000,000: $80,000 reserve (two years), $920,000 invested."
                     ),
                     "alt_text": (
-                        "Of $1,000,000, $80,000 is held as a cash reserve "
-                        "covering two years of $40,000 withdrawals, and $920,000 "
-                        "remains invested."
+                        "$80,000 of $1,000,000 covers two $40,000 years; $920,000 invested."
                     ),
                 },
                 "experiment": {
-                    "title": "Reserve size versus drag",
+                    "title": "Reserve size vs. drag",
                     "instructions": (
-                        "Vary reserve years from zero to five and compare "
-                        "behavior in an early-crash scenario against the "
-                        "long-run cost of holding cash in a normal scenario."
+                        "Vary reserves, zero to five years; compare crash benefit, cash drag."
                     ),
                     "inputs": [
                         {
@@ -3231,59 +2763,47 @@ MODULES = [
                             "maximum": 10,
                         },
                     ],
-                    "observe": "Reserves help most in early declines and cost most in long calm "
-                    "periods; the right size is a risk decision.",
+                    "observe": "Reserves help early declines; cost most in calm periods.",
                 },
                 "connect": {
-                    "prompt": "Count how many years of investment withdrawals your cash could "
-                    "cover, and list your accounts in the order you currently draw from "
-                    "them.",
+                    "prompt": "How many withdrawal years does your cash cover? Account order?",
                     "profile_concepts": [
                         "cash reserves",
                         "annual withdrawal",
                         "balances by account type",
                     ],
-                    "fallback": "Use the $80,000 reserve example and decide whether one, two, or "
-                    "three years fits your comfort.",
+                    "fallback": "One, two, or three years, using $80,000?",
                 },
                 "knowledge_checks": [
                     {
-                        "question": "The main purpose of a cash reserve in retirement is to:",
+                        "question": "Cash reserves mainly:",
                         "options": [
-                            "Fund spending during market declines without forced selling",
-                            "Earn the highest return",
+                            "Fund decline spending without forced selling",
+                            "Maximize return",
                             "Avoid all taxes",
                             "Replace guaranteed income",
                         ],
                         "correct_index": 0,
-                        "explanation": "Reserves buy time. Their cost is lower expected return and "
-                        "inflation erosion.",
+                        "explanation": "Buy time; cost is return and inflation erosion.",
                     },
                     {
-                        "question": "Withdrawal ordering matters mainly because:",
+                        "question": "Ordering matters because:",
                         "options": [
-                            "Accounts must be emptied alphabetically",
-                            "Roth withdrawals are always taxable",
-                            "The source account determines taxable income and future flexibility",
-                            "It has no effect",
+                            "Alphabetical emptying required",
+                            "Roth is always taxable",
+                            "Source sets taxable income, flexibility",
+                            "No effect",
                         ],
                         "correct_index": 2,
                         "explanation": (
-                            "Taxable, traditional, and Roth withdrawals are taxed "
-                            "differently and affect later RMDs, so ordering "
-                            "changes lifetime tax."
+                            "Tax treatment differs; affects RMDs, lifetime tax."
                         ),
                     },
                 ],
                 "summary": {
-                    "learned": "Cash reserves buffer sequence risk at a measurable cost; "
-                    "withdrawal "
-                    "ordering shapes taxes year by year.",
-                    "why_it_matters": "Both choices convert market and tax uncertainty into "
-                    "manageable decisions.",
-                    "can_evaluate": "You can size a reserve deliberately and explain the tax "
-                    "effect "
-                    "of drawing from each account.",
+                    "learned": "Reserves buffer sequence risk; ordering shapes taxes.",
+                    "why_it_matters": "Both make uncertainty manageable.",
+                    "can_evaluate": "Size reserves; explain account tax effects.",
                 },
                 "glossary_terms": [
                     "Cash reserve",
@@ -3304,266 +2824,252 @@ MODULES = [
 GLOSSARY = [
     {
         "term": "Asset",
-        "definition": "Something you own that has value, such as a home, savings, or investments.",
+        "definition": "Something owned with value: home, savings, investments.",
         "module_numbers": [1],
     },
     {
         "term": "Asset allocation",
-        "definition": "The target mixture of a portfolio among stocks, bonds, and cash.",
+        "definition": "Target mix of stocks, bonds, cash.",
         "module_numbers": [3],
     },
     {
         "term": "Bond",
-        "definition": "A loan to a government or company that pays interest and returns principal "
-        "at maturity, subject to the issuer's ability to pay.",
+        "definition": (
+            "Government/company loan paying interest, principal at maturity if issuer can pay."
+        ),
         "module_numbers": [3],
     },
     {
         "term": "Capital gain",
-        "definition": "Profit from selling an asset for more than its cost basis; generally taxed, "
-        "with special rates for assets held more than a year.",
+        "definition": (
+            "Profit above cost basis on sale; generally taxed, preferential rates if held over a "
+            "year."
+        ),
         "module_numbers": [1, 3],
     },
     {
         "term": "Cash flow",
-        "definition": "Money coming in minus money going out over a period, such as a month or a "
-        "year.",
+        "definition": "Inflows minus outflows over a period.",
         "module_numbers": [1, 2],
     },
     {
         "term": "Cash reserve",
-        "definition": "Cash or cash-like holdings set aside to fund near-term spending without "
-        "selling investments.",
+        "definition": "Cash for near-term spending, avoiding investment sales.",
         "module_numbers": [5],
     },
     {
         "term": "Compound growth",
-        "definition": "Growth in which earnings themselves earn returns, so growth accelerates "
-        "over "
-        "time; inflation compounds the same way.",
+        "definition": (
+            "Earnings earning returns, accelerating growth; inflation compounds similarly."
+        ),
         "module_numbers": [3, 4],
     },
     {
         "term": "Consumer Price Index (CPI)",
-        "definition": "A Bureau of Labor Statistics index tracking price changes for a basket of "
-        "goods and services.",
+        "definition": "Bureau of Labor Statistics index of goods/services basket price changes.",
         "module_numbers": [4],
     },
     {
         "term": "Cost-of-living adjustment (COLA)",
-        "definition": "A periodic increase in a benefit, such as Social Security, intended to "
-        "offset inflation.",
+        "definition": "Periodic benefit increase, e.g. Social Security, offsetting inflation.",
         "module_numbers": [1, 2, 4],
     },
     {
         "term": "Discretionary expenses",
-        "definition": "Spending you could reduce or postpone, such as travel and dining out.",
+        "definition": "Reducible/postponable spending: travel, dining out.",
         "module_numbers": [2, 5],
     },
     {
         "term": "Diversification",
-        "definition": "Spreading investments across many holdings so no single failure dominates "
-        "the outcome.",
+        "definition": "Spreading holdings so no single failure dominates.",
         "module_numbers": [3],
     },
     {
         "term": "Dividend",
-        "definition": "A payment a company or fund makes to shareholders from earnings; not "
-        "guaranteed.",
+        "definition": "Shareholder payment from earnings; not guaranteed.",
         "module_numbers": [2, 3],
     },
     {
         "term": "Essential expenses",
-        "definition": "Spending that must be covered, such as housing, food, insurance, "
-        "healthcare, "
-        "and taxes.",
+        "definition": "Must-cover spending: housing, food, insurance, healthcare, taxes.",
         "module_numbers": [2],
     },
     {
         "term": "Exchange-traded fund (ETF)",
-        "definition": "A basket of investments that trades on an exchange throughout the day.",
+        "definition": "Investment basket traded on an exchange intraday.",
         "module_numbers": [3],
     },
     {
         "term": "Expense ratio",
-        "definition": "A fund's annual operating cost expressed as a percentage of its assets, "
-        "deducted from returns.",
+        "definition": "Fund annual operating cost, percentage of assets, deducted from returns.",
         "module_numbers": [3],
     },
     {
         "term": "Gross income",
-        "definition": "Income before taxes and other deductions.",
+        "definition": "Income before taxes/deductions.",
         "module_numbers": [2],
     },
     {
         "term": "Guaranteed income",
-        "definition": "Income set by program or plan rules rather than market returns, such as "
-        "Social Security or a pension.",
+        "definition": "Rule-set, non-market income: Social Security, pensions.",
         "module_numbers": [1, 2],
     },
     {
         "term": "Guardrails",
-        "definition": "Preset upper and lower bounds on the current withdrawal rate that trigger "
-        "modest spending adjustments.",
+        "definition": "Preset withdrawal-rate bounds triggering modest spending adjustments.",
         "module_numbers": [5],
     },
     {
         "term": "Home equity",
-        "definition": "A home's value minus the debt owed against it, before selling costs.",
+        "definition": "Home value minus debt against it, before selling costs.",
         "module_numbers": [1],
     },
     {
         "term": "Income gap",
-        "definition": "Spending minus reliable income; the amount investments or other sources "
-        "must "
-        "supply.",
+        "definition": "Spending minus reliable income; remainder investments must supply.",
         "module_numbers": [2],
     },
     {
         "term": "Index fund",
-        "definition": "A fund that aims to track a market index rather than select individual "
-        "securities.",
+        "definition": "Fund tracking a market index, not selecting securities.",
         "module_numbers": [3],
     },
     {
         "term": "Inflation",
-        "definition": "A general rise in prices over time, reducing the purchasing power of a "
-        "dollar.",
+        "definition": "General price rise reducing purchasing power.",
         "module_numbers": [4],
     },
     {
         "term": "Interest",
-        "definition": "Payment for lending money, received by bondholders and savers.",
+        "definition": "Payment for lending, to bondholders/savers.",
         "module_numbers": [2, 3],
     },
     {
         "term": "Investable assets",
-        "definition": "Assets held in accounts that can fund spending, excluding a home and "
-        "belongings.",
+        "definition": "Spendable account assets, excluding home/belongings.",
         "module_numbers": [1],
     },
     {
         "term": "Liability",
-        "definition": "Something you owe, such as a mortgage, car loan, or credit-card balance.",
+        "definition": "Amount owed: mortgage, car loan, card balance.",
         "module_numbers": [1],
     },
     {
         "term": "Liquid asset",
-        "definition": "An asset convertible to cash quickly at a predictable value, such as a "
-        "savings account.",
+        "definition": "Quickly convertible to cash at predictable value, e.g. savings.",
         "module_numbers": [1],
     },
     {
         "term": "Mutual fund",
-        "definition": "A pooled basket of investments priced once a day, bought and sold through "
-        "the fund.",
+        "definition": "Pooled investments, priced daily, bought/sold through fund.",
         "module_numbers": [3],
     },
     {
         "term": "Net income",
-        "definition": "Income after taxes and deductions; the amount available to spend.",
+        "definition": "After-tax/deduction income available to spend.",
         "module_numbers": [2],
     },
     {
         "term": "Net worth",
-        "definition": "Total assets minus total liabilities at a point in time.",
+        "definition": "Assets minus liabilities at a point in time.",
         "module_numbers": [1],
     },
     {
         "term": "Ordinary income",
-        "definition": "Income taxed at regular income-tax rates, including most traditional "
-        "retirement withdrawals and pensions.",
+        "definition": "Income at regular tax rates, incl. most traditional withdrawals/pensions.",
         "module_numbers": [1, 2],
     },
     {
         "term": "Pension",
-        "definition": "A monthly retirement payment from a former employer's plan, under that "
-        "plan's terms.",
+        "definition": "Monthly former-employer payment, under plan terms.",
         "module_numbers": [1, 4],
     },
     {
         "term": "Portfolio depletion",
-        "definition": "Exhaustion of a portfolio, leaving only guaranteed income.",
+        "definition": "Portfolio exhausted; only guaranteed income remains.",
         "module_numbers": [5],
     },
     {
         "term": "Purchasing power",
-        "definition": "What an amount of money can actually buy; real value after inflation.",
+        "definition": "What money buys; real value after inflation.",
         "module_numbers": [4],
     },
     {
         "term": "Real return",
-        "definition": "Investment return after inflation; approximately nominal return minus "
-        "inflation.",
+        "definition": "After-inflation return; approx. nominal minus inflation.",
         "module_numbers": [3, 4],
     },
     {
         "term": "Rebalancing",
-        "definition": "Restoring a portfolio to its target allocation by trimming what grew and "
-        "adding to what lagged.",
+        "definition": "Restoring target allocation: trim gains, add to laggards.",
         "module_numbers": [3],
     },
     {
         "term": "Required minimum distribution (RMD)",
-        "definition": "The minimum amount tax rules require be withdrawn each year from most "
-        "traditional retirement accounts after a specified age (73 or 75 depending on "
-        "birth year under current law).",
+        "definition": (
+            "Minimum annual withdrawal from most traditional accounts after specified age (73/75 "
+            "by birth year, current law)."
+        ),
         "module_numbers": [2, 5],
     },
     {
         "term": "Roth IRA",
-        "definition": "An Individual Retirement Account funded with after-tax money; qualified "
-        "withdrawals in retirement are tax-free and owners face no lifetime RMDs.",
+        "definition": (
+            "Individual Retirement Account, after-tax funded; qualified retirement withdrawals "
+            "tax-free, no lifetime owner RMDs."
+        ),
         "module_numbers": [1, 2],
     },
     {
         "term": "Sequence-of-returns risk",
-        "definition": "The risk that poor returns early in retirement, combined with withdrawals, "
-        "permanently impair a portfolio.",
+        "definition": (
+            "Poor early-retirement returns plus withdrawals permanently impairing portfolio."
+        ),
         "module_numbers": [3, 5],
     },
-    {"term": "Stock", "definition": "A share of ownership in a company.", "module_numbers": [3]},
+    {"term": "Stock", "definition": "Ownership share in a company.", "module_numbers": [3]},
     {
         "term": "Taxable brokerage account",
-        "definition": "An investment account without a retirement tax wrapper; earnings are "
-        "generally taxed as received and gains when sold.",
+        "definition": (
+            "Account without retirement tax wrapper; earnings generally taxed as received, gains "
+            "on sale."
+        ),
         "module_numbers": [1],
     },
     {
         "term": "Traditional IRA",
-        "definition": "An Individual Retirement Account that may give a tax deduction for "
-        "contributions, grows tax-deferred, and is taxed as ordinary income on "
-        "withdrawal.",
+        "definition": (
+            "Individual Retirement Account; possibly deductible contributions, tax-deferred "
+            "growth, withdrawals taxed as ordinary income."
+        ),
         "module_numbers": [1, 2],
     },
     {
         "term": "Variable income",
-        "definition": "Income that moves with markets or choices, such as dividends and portfolio "
-        "withdrawals.",
+        "definition": "Market/choice-dependent income: dividends, portfolio withdrawals.",
         "module_numbers": [1],
     },
     {
         "term": "Volatility",
-        "definition": "How widely returns swing around their average; a common measure of "
-        "investment risk.",
+        "definition": "Width of return swings around average; common risk measure.",
         "module_numbers": [3, 5],
     },
     {
         "term": "Withdrawal",
-        "definition": "Money taken from investments to spend, whether from earnings, sales, or "
-        "both.",
+        "definition": "Investments taken to spend, from earnings/sales/both.",
         "module_numbers": [2, 5],
     },
     {
         "term": "Withdrawal ordering",
-        "definition": "The choice of which account type to draw from each year, with tax "
-        "consequences.",
+        "definition": "Annual choice of account type to draw from; tax consequences follow.",
         "module_numbers": [5],
     },
     {
         "term": "Withdrawal rate",
-        "definition": "A withdrawal divided by portfolio value; the initial rate uses the first "
-        "year and starting balance.",
+        "definition": (
+            "Withdrawal divided by portfolio value; initial: first-year withdrawal/starting "
+            "balance."
+        ),
         "module_numbers": [5],
     },
 ]
@@ -3574,65 +3080,56 @@ SOURCES = [
         "publisher": "Internal Revenue Service (IRS)",
         "title": "Traditional and Roth IRAs",
         "url": "https://www.irs.gov/retirement-plans/traditional-and-roth-iras",
-        "applies": "Tax year 2026 structure; contribution and income limits are adjusted "
-        "periodically, see the IRS page for current figures.",
+        "applies": "Tax year 2026 structure; periodically adjusted limits: see IRS.",
     },
     {
         "id": "irs-rmd",
         "publisher": "Internal Revenue Service (IRS)",
         "title": "Required minimum distributions",
         "url": "https://www.irs.gov/retirement-plans/required-minimum-distributions",
-        "applies": "Current law as of tax year 2026: RMD age 73 for those born 1951-1959 and 75 "
-        "for "
-        "those born in 1960 or later.",
+        "applies": "Tax year 2026 law: age 73 if born 1951-1959, 75 if born 1960+.",
     },
     {
         "id": "irs-capital-gains",
         "publisher": "Internal Revenue Service (IRS)",
         "title": "Topic No. 409, Capital gains and losses",
         "url": "https://www.irs.gov/taxtopics/tc409",
-        "applies": "Tax year 2026; rates and thresholds depend on income and filing status.",
+        "applies": "Tax year 2026; rates/thresholds vary by income/filing status.",
     },
     {
         "id": "irs-social-security-taxation",
         "publisher": "Internal Revenue Service (IRS)",
         "title": "Topic No. 423, Social Security and equivalent railroad retirement benefits",
         "url": "https://www.irs.gov/taxtopics/tc423",
-        "applies": "Tax year 2026; up to 85 percent of benefits may be taxable depending on "
-        "combined income.",
+        "applies": "Tax year 2026; up to 85% taxable, by combined income.",
     },
     {
         "id": "ssa-retirement-benefits",
         "publisher": "Social Security Administration (SSA)",
         "title": "Retirement benefits",
         "url": "https://www.ssa.gov/benefits/retirement/",
-        "applies": "Program rules current as of 2026; benefit amounts depend on earnings record "
-        "and "
-        "claiming age.",
+        "applies": "2026 rules; amounts vary by earnings record/claiming age.",
     },
     {
         "id": "ssa-cola",
         "publisher": "Social Security Administration (SSA)",
         "title": "Cost-of-living adjustment (COLA)",
         "url": "https://www.ssa.gov/news/cola/",
-        "applies": "Annual COLA determined from Consumer Price Index data; see the SSA page for "
-        "the "
-        "current year.",
+        "applies": "Annual COLA from Consumer Price Index; see SSA current year.",
     },
     {
         "id": "pbgc-pension-basics",
         "publisher": "Pension Benefit Guaranty Corporation (PBGC)",
         "title": "Pension basics and PBGC guarantees",
         "url": "https://www.pbgc.gov/workers-retirees/learn",
-        "applies": "Defined-benefit pension guarantees current as of 2026, subject to statutory "
-        "limits.",
+        "applies": "2026 defined-benefit guarantees, within statutory limits.",
     },
     {
         "id": "sec-investor-basics",
         "publisher": "U.S. Securities and Exchange Commission (SEC), Investor.gov",
         "title": "Introduction to investing",
         "url": "https://www.investor.gov/introduction-investing",
-        "applies": "General investor education, current as of 2026.",
+        "applies": "General investor education (2026).",
     },
     {
         "id": "sec-funds-etfs",
@@ -3641,36 +3138,35 @@ SOURCES = [
         "url": "https://www.investor.gov/introduction-investing/"
         "investing-basics/investment-products/"
         "mutual-funds-and-exchange-traded-funds-etfs",
-        "applies": "General investor education, current as of 2026.",
+        "applies": "General investor education (2026).",
     },
     {
         "id": "sec-diversification-allocation",
         "publisher": "U.S. Securities and Exchange Commission (SEC), Investor.gov",
         "title": "Asset allocation and diversification",
         "url": "https://www.investor.gov/introduction-investing/getting-started/asset-allocation",
-        "applies": "General investor education, current as of 2026.",
+        "applies": "General investor education (2026).",
     },
     {
         "id": "finra-bonds",
         "publisher": "Financial Industry Regulatory Authority (FINRA)",
         "title": "Bonds",
         "url": "https://www.finra.org/investors/investing/investment-products/bonds",
-        "applies": "General investor education, current as of 2026.",
+        "applies": "General investor education (2026).",
     },
     {
         "id": "finra-fund-fees",
         "publisher": "Financial Industry Regulatory Authority (FINRA)",
         "title": "Mutual fund fees and expenses",
         "url": "https://www.finra.org/investors/investing/investment-products/mutual-funds/fees",
-        "applies": "General investor education, current as of 2026.",
+        "applies": "General investor education (2026).",
     },
     {
         "id": "bls-cpi",
         "publisher": "U.S. Bureau of Labor Statistics (BLS)",
         "title": "Consumer Price Index",
         "url": "https://www.bls.gov/cpi/",
-        "applies": "Monthly price-index data; see the BLS page for the latest release and "
-        "methodology.",
+        "applies": "Monthly price data; see BLS latest/methodology.",
     },
     {
         "id": "federal-reserve-inflation",
@@ -3678,8 +3174,7 @@ SOURCES = [
         "title": "What is inflation and how does the Federal Reserve evaluate changes in the rate "
         "of inflation?",
         "url": "https://www.federalreserve.gov/faqs/economy_14400.htm",
-        "applies": "General explanation current as of 2026, including the 2 percent longer-run "
-        "inflation goal.",
+        "applies": "2026 explanation, incl. 2% longer-run inflation goal.",
     },
     {
         "id": "cms-healthcare-spending",
@@ -3687,31 +3182,28 @@ SOURCES = [
         "title": "National health expenditure data",
         "url": "https://www.cms.gov/data-research/"
         "statistics-trends-and-reports/national-health-expenditure-data",
-        "applies": "Historical healthcare spending data through the latest CMS release; not a "
-        "forecast for any household.",
+        "applies": "Historical spending through latest CMS release; not household forecast.",
     },
     {
         "id": "fdic-deposit-insurance",
         "publisher": "Federal Deposit Insurance Corporation (FDIC)",
         "title": "Deposit insurance",
         "url": "https://www.fdic.gov/resources/deposit-insurance",
-        "applies": "Deposit insurance rules current as of 2026, generally $250,000 per depositor, "
-        "per insured bank, per ownership category.",
+        "applies": "2026: generally $250,000 per depositor, insured bank, ownership category.",
     },
     {
         "id": "cfpb-net-worth",
         "publisher": "Consumer Financial Protection Bureau (CFPB)",
         "title": "Tools and resources for managing money and debt",
         "url": "https://www.consumerfinance.gov/consumer-tools/",
-        "applies": "General consumer education current as of 2026.",
+        "applies": "General consumer education (2026).",
     },
     {
         "id": "bengen-1994",
         "publisher": "Journal of Financial Planning (William P. Bengen)",
         "title": "Determining withdrawal rates using historical data (1994)",
         "url": "https://www.financialplanningassociation.org/learning/publications/journal",
-        "applies": "Historical U.S. market data study; the origin of the 4 percent rule of thumb, "
-        "not a guarantee.",
+        "applies": "Historical U.S. data; origin of 4% rule, not guarantee.",
     },
     {
         "id": "trinity-study",
@@ -3720,8 +3212,9 @@ SOURCES = [
         "updated "
         "later)",
         "url": "https://www.aaii.com/journal",
-        "applies": "Historical U.S. market data study of portfolio success rates; past performance "
-        "does not guarantee future results.",
+        "applies": (
+            "Historical U.S. portfolio success-rate study; past performance ≠ future results."
+        ),
     },
     {
         "id": "guyton-klinger-2006",
@@ -3729,9 +3222,9 @@ SOURCES = [
         "title": "Decision rules and maximum initial withdrawal rates (2006)",
         "url": "https://www.financialplanningassociation.org/sites/default/files/2020-05/5%20Decision%20Rules%20and%20Maximum%20Initial%20Withdrawal%20Rates.pdf",
         "applies": (
-                   'Monte Carlo research on dynamic withdrawal decision rules; the capital- '
-                   'preservation and prosperity guardrails trigger 10 percent adjustments when '
-                   'the current rate moves more than 20 percent from the initial rate.'
+                   "Monte Carlo dynamic-withdrawal research; capital-preservation/prosperity "
+                   "guardrails trigger 10% adjustments if current rate deviates >20% from "
+                   "initial."
                    ),
     },
     {
@@ -3740,9 +3233,9 @@ SOURCES = [
         "title": "State of retirement income: safe withdrawal rate research",
         "url": "https://assets.contentstack.io/v3/assets/blt9415ea4cc4157833/bltb73b87c5d0c70ead/The_State_of_Retirement_Income_2025.pdf",
         "applies": (
-                   '2025 edition (data as of September 30, 2025): 3.9 percent base-case starting '
-                   'rate for 30 years at a 90 percent modeled success target, using forward- '
-                   'looking assumptions; estimates vary by year, not a guarantee.'
+                   "2025 edition (Sep 30, 2025 data): 3.9% base-case starting rate, 30 years, "
+                   "90% modeled success, forward-looking assumptions; varies yearly, not "
+                   "guarantee."
                    ),
     },
 ]

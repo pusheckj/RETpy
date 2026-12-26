@@ -120,12 +120,12 @@ def test_combined_curriculum_is_contiguous_and_unique():
 def test_success_rate_meaning_and_unsupported_modeling_stated():
     blob = repr(MODULES)
     # Brief requirement: 85% success is a scenario share, not a guarantee.
-    assert "85 percent of the modeled scenarios" in blob
+    assert "85% success" in blob
     assert "not an 85" in blob and "guarantee" in blob
     # Unsupported modeling must be identified, not implied.
-    assert "does not yet step income down" in blob
+    assert "not yet simulated as a step-down" in blob
     assert "does not model estate" in blob
-    assert "not coverage determinations" in blob
+    assert "not a coverage determination" in blob
 
 
 def test_no_placeholder_or_prescriptive_language():
@@ -144,25 +144,42 @@ def test_no_placeholder_or_prescriptive_language():
 def test_modules_6_to_10_accuracy_review_pins():
     blob = repr(MODULES)
     # Sequence example states its full return set and computed endpoints.
-    assert "minus 15, minus 10" in blob and "$57,000 less" in blob
+    assert "-15, -10" in blob and "$57,000 more" in blob
     assert "reached double digits in 1974" in blob
     assert "inflation ran above 10" not in blob
     # Taxes: senior deduction named, RMD excise figures, Roth wording.
-    assert "enhanced senior deduction" in blob and "2025 through" in blob
-    assert "25 percent excise tax" in blob and "reducible to 10 percent" in blob
+    assert "enhanced senior deduction" in blob and "2025-2028" in blob
+    assert "25% excise tax" in blob and "10% if timely corrected" in blob
     assert "within the 12" in blob and "fill the" not in blob.split("Filling a bracket")[1][:600]
     assert "always lower than the marginal" not in blob
     # Social Security / Medicare material rules.
-    assert "82.5" in blob and "deemed filing" in blob
+    assert "82.5" in blob and "Deemed filing" in blob
     assert "three days" in blob and "100" in blob and "days 21" in blob
     assert "12-month trial right" in blob
-    assert "Roth conversion or home sale by" in blob
+    assert "not conversions or home sales alone" in blob
     assert "five-year look-back" in blob
     # Inherited accounts and survivor example composition.
-    assert "age 21 under IRS" in blob and "years one through nine" in blob
+    assert "minor child until 21" in blob and "years 1-9" in blob
     assert "consents in writing" in blob
-    assert "$54,000 of Social" in blob
+    assert "$54,000 Social Security" in blob
     # Sources point at specific pages.
     urls = {source["id"]: source["url"] for source in SOURCES}
     assert urls["irs-standard-deduction"].endswith("/taxtopics/tc551")
     assert "ask-cfpb" in urls["cfpb-estate-basics"]
+
+
+def test_modules_6_to_10_are_concise():
+    # Polish round: adult, diagram-first wording with a hard word budget.
+    core = 0
+    for module in MODULES:
+        for lesson in module["lessons"]:
+            assert len(lesson["concept"].split()) <= 80, lesson["id"]
+            assert sum(len(v.split()) for v in lesson["summary"].values()) <= 65, lesson["id"]
+            core += sum(
+                len(lesson[field].split())
+                for field in ("concept", "why_it_matters")
+            )
+            core += len(lesson["example"]["body"].split())
+            core += len(lesson["connect"]["prompt"].split())
+            core += sum(len(v.split()) for v in lesson["summary"].values())
+    assert core < 5200
