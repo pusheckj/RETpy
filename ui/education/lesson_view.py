@@ -7,6 +7,8 @@ text description so meaning never depends on seeing a chart.
 """
 from __future__ import annotations
 
+from education.md import esc
+
 STEP_TITLES = [
     ("concept", "1. The idea, in plain English"),
     ("why_it_matters", "2. Why it matters for your retirement"),
@@ -48,20 +50,34 @@ def summary_lines(summary) -> list[str]:
 
 def _render_visualization(st, viz) -> None:
     if isinstance(viz, str):
-        st.markdown(viz)
+        st.markdown(esc(viz))
         return
     if viz.get("title"):
-        st.markdown(f"**{viz['title']}**")
-    # Description first: the chart is an aid, never the only carrier of meaning.
-    for field in ("description", "alt_text"):
-        if viz.get(field):
-            st.markdown(viz[field])
-    data = viz.get("data") or viz.get("series")
-    if data:
+        st.markdown(f"**{esc(viz['title'])}**")
+    # Diagram first; alt text stays as the caption so meaning never
+    # depends on seeing the chart. The long description is not repeated
+    # when a diagram draws; it is the fallback when none does.
+    drawn = False
+    try:
+        from education.diagrams import render_diagram
+    except Exception:
         try:
-            st.bar_chart(data)
+            from diagrams import render_diagram  # type: ignore
         except Exception:
-            st.write(data)
+            render_diagram = None
+    if render_diagram is not None:
+        try:
+            drawn = render_diagram(st, viz)
+        except Exception:
+            drawn = False
+    if not drawn:
+        if viz.get("description"):
+            st.markdown(esc(viz["description"]))
+        data = viz.get("data") or viz.get("series")
+        if data:
+            st.json(data)  # data fallback; not markdown, no $ math
+    if viz.get("alt_text"):
+        st.caption(esc(viz["alt_text"]))
 
 
 # Lessons whose experiment maps onto a real exercise (exercises.py, which
@@ -87,22 +103,22 @@ def _render_body(st, body) -> None:
     (example {title, body}; connect {prompt, fallback})."""
     if isinstance(body, dict):
         if body.get("title"):
-            st.markdown(f"**{body['title']}**")
+            st.markdown(f"**{esc(body['title'])}**")
         for field in ("body", "prompt", "fallback"):
             if body.get(field):
-                st.markdown(str(body[field]))
+                st.markdown(esc(body[field]))
         return
-    st.markdown(str(body))
+    st.markdown(esc(body))
 
 
 def _render_experiment(st, lesson, experiment) -> None:
     if isinstance(experiment, str):
-        st.markdown(experiment)
+        st.markdown(esc(experiment))
         return
     if experiment.get("title"):
-        st.markdown(f"**{experiment['title']}**")
+        st.markdown(f"**{esc(experiment['title'])}**")
     if experiment.get("instructions"):
-        st.markdown(experiment["instructions"])
+        st.markdown(esc(experiment["instructions"]))
     st.caption("Hypothetical exercise. It cannot change your saved plan.")
     exercise_id = (experiment.get("exercise_id") or lesson.get("exercise_id")
                    or LESSON_EXERCISES.get(lesson.get("id")))
@@ -117,7 +133,7 @@ def _render_experiment(st, lesson, experiment) -> None:
         if render_exercise is not None:
             render_exercise(exercise_id)
             if experiment.get("observe"):
-                st.markdown(f"**What to observe:** {experiment['observe']}")
+                st.markdown(f"**What to observe:** {esc(experiment['observe'])}")
             return
     # No mapped exercise: sandbox inputs only, hypothetical, no invented math.
     for field in experiment.get("inputs", []):
@@ -129,7 +145,7 @@ def _render_experiment(st, lesson, experiment) -> None:
             key=f"exp-{lesson.get('id')}-{field.get('name')}",
         )
     if experiment.get("observe"):
-        st.markdown(f"**What to observe:** {experiment['observe']}")
+        st.markdown(f"**What to observe:** {esc(experiment['observe'])}")
 
 
 def render_lesson(lesson: dict, *, progress=None, on_complete=None, on_check=None) -> None:
@@ -137,12 +153,12 @@ def render_lesson(lesson: dict, *, progress=None, on_complete=None, on_check=Non
     lesson ids (or None); ``on_complete(lesson_id)`` records completion."""
     import streamlit as st
 
-    st.header(lesson.get("title", "Lesson"))
+    st.header(esc(lesson.get("title", "Lesson")))
     minutes = lesson.get("minutes")
     if minutes:
         st.caption(f"About {minutes} minutes. Take it at your own pace.")
     if lesson.get("covers"):
-        st.markdown("**This lesson covers:** " + ", ".join(lesson["covers"]))
+        st.markdown("**This lesson covers:** " + esc(", ".join(lesson["covers"])))
 
     for key, title, body in lesson_sections(lesson):
         st.subheader(title)
@@ -158,23 +174,24 @@ def render_lesson(lesson: dict, *, progress=None, on_complete=None, on_check=Non
             _render_experiment(st, lesson, body)
         elif key == "knowledge_checks":
             for i, check in enumerate(body):
-                st.markdown(f"**Question {i + 1}.** {check.get('question', '')}")
+                st.markdown(f"**Question {i + 1}.** {esc(check.get('question', ''))}")
+                options = [esc(o) for o in check.get("options", [])]
                 choice = st.radio(
                     "Choose one answer",
-                    check.get("options", []),
+                    options,
                     index=None,
                     key=f"check-{lesson.get('id')}-{i}",
                 )
                 if choice is not None:
                     correct, feedback = check_answer(
-                        check, check["options"].index(choice)
+                        check, options.index(choice)
                     )
-                    st.markdown(feedback)
+                    st.markdown(esc(feedback))
                     if on_check is not None:
                         on_check(lesson.get("id"), correct)
         elif key == "summary":
             for line in summary_lines(body):
-                st.markdown(line)
+                st.markdown(esc(line))
         else:
             _render_body(st, body)
 
@@ -189,11 +206,11 @@ def render_lesson(lesson: dict, *, progress=None, on_complete=None, on_check=Non
                     lines.append(f"- [{src.get('publisher', '')}: {src.get('title', '')}]"
                                  f"({src.get('url', '')}) — {src.get('applies', '')}")
             if lines:
-                st.markdown("**Sources**\n" + "\n".join(lines))
+                st.markdown(esc("**Sources**\n" + "\n".join(lines)))
         except Exception:
             pass
     if lesson.get("glossary_terms"):
-        st.markdown("**Words used here:** " + ", ".join(lesson["glossary_terms"]))
+        st.markdown("**Words used here:** " + esc(", ".join(lesson["glossary_terms"])))
     if on_complete is not None:
         done = progress is not None and lesson.get("id") in progress
         label = "Completed ✓ — mark again" if done else "Mark this lesson complete"

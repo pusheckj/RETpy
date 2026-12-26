@@ -4327,3 +4327,15 @@ a:focus-visible,
     html { scroll-behavior: auto !important; }
     [data-testid="stProgress"] * { animation: none !important; }
 }
+
+/* ==========================================================================
+   Opaque header band (2026-12-25 owner screenshot): the header was
+   transparent, so lesson text scrolled visibly under Streamlit Cloud's
+   Share/star/edit/GitHub toolbar and the two overlapped mid-scroll.
+   Painting the header with the page background turns it into a solid band
+   content slides under. Pointer events stay off (rule above); the sidebar
+   reopen control and Cloud toolbar sit on top of the band.
+   ========================================================================== */
+[data-testid="stHeader"] {
+    background: var(--mc-bg) !important;
+}

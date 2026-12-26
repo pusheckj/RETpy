@@ -4,6 +4,27 @@ All notable changes to this project will be documented in this file. Format: [Ke
 
 ## [Unreleased]
 
+### Fixed (quick CI ruff gate, curriculum PR)
+- The option-rotation edit left knowledge-check options over-indented (17 long lines), extraneous parentheses around seven rewritten lesson texts, and two lint findings in the new rendering test; one rewritten concept also repeated a sentence. Options are re-indented and wrapped, parentheses removed, the duplicated sentence dropped, and the test lint fixed. No lesson wording otherwise changed.
+
+### Fixed (Learn rendering: dollar amounts, type scale, header overlap)
+- Lesson dollar amounts rendered as green KaTeX math spans (Streamlit treats `$...$` as math, eating the dollar signs). All education text now passes through `education.md.esc()` (`\$` = literal $) at every markdown/write/label site, including knowledge-check options and exercise results.
+- Learn body text was oversized: the accessibility CSS was unscoped rem rules. It is now scoped to the education root in px (17px desktop / 16px phone body, smaller headings), keeping >=44px controls.
+- Scrolling lesson text showed through the transparent header under Streamlit Cloud's Share/star/edit/GitHub toolbar; the header is now an opaque band in the page background.
+- Tests: `tests/test_education_rendering.py`.
+
+### Fixed (Learn curriculum review, modules 1-5)
+- Detailed content review: fixed 18 missing-space joins in lesson/glossary/source text, shuffled knowledge-check options so correct answers are evenly spread across positions (was almost always the second option), corrected fixed-dollar purchasing-power erosion to about 2.9 percent a year at 3 percent inflation, and added accuracy caveats (designated Roth RMD exemption, first-RMD delay and shortfall excise tax, Roth qualification conditions, money-market funds not FDIC-insured, 4% rule before taxes/fees, cash reserve as part of allocation). Guyton-Klinger and Morningstar sources now link the specific papers (Morningstar 2025 edition noted).
+- Tests: `tests/test_education_content.py` spacing/distribution/accuracy pins.
+
+### Fixed (curriculum accuracy review, modules 6-10)
+- Detailed review of all 21 lessons: sequence example now states its full return set with computed endpoints; 1973 inflation corrected; Roth conversion, senior deduction, RMD excise tax, survivor cap (82.5%), deemed filing, COLA timing, skilled-nursing limits, Medigap trial right, SSA-44 scope, Medicaid look-back, inherited-IRA yearly distributions, and 401(k) spousal-consent rules corrected or added; effective-rate and glossary wording qualified; two generic source links replaced with specific IRS/CFPB pages.
+- Tests: `tests/test_education_content2.py` accuracy pins.
+
+### Added (lesson diagrams)
+- Every Learn lesson "See it" step now draws a real diagram (bar, stacked bar, line, guardrail/range scale, boxes, or table) from `ui/education/diagrams.py`, using the same illustrative numbers as the lesson text, phone-sized with labeled values. The alt text stays as the caption; the long text description is no longer repeated.
+- Tests: `tests/test_education_diagrams.py` (all 42 lessons covered, specs well-formed, figures build).
+
 ### Fixed (quick CI ruff gate)
 - The quick tier linted whole touched files, so pre-existing ruff findings in legacy files failed the PR (530 findings, 4 introduced). It now gates changed lines only via `tools/ci_ruff_changed.py`; the 4 introduced findings were fixed.
 - Tests: `tests/test_ci_ruff_changed.py`.

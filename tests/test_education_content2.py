@@ -139,3 +139,30 @@ def test_no_placeholder_or_prescriptive_language():
         "you should invest",
     ):
         assert banned not in blob
+
+
+def test_modules_6_to_10_accuracy_review_pins():
+    blob = repr(MODULES)
+    # Sequence example states its full return set and computed endpoints.
+    assert "minus 15, minus 10" in blob and "$57,000 less" in blob
+    assert "reached double digits in 1974" in blob
+    assert "inflation ran above 10" not in blob
+    # Taxes: senior deduction named, RMD excise figures, Roth wording.
+    assert "enhanced senior deduction" in blob and "2025 through" in blob
+    assert "25 percent excise tax" in blob and "reducible to 10 percent" in blob
+    assert "within the 12" in blob and "fill the" not in blob.split("Filling a bracket")[1][:600]
+    assert "always lower than the marginal" not in blob
+    # Social Security / Medicare material rules.
+    assert "82.5" in blob and "deemed filing" in blob
+    assert "three days" in blob and "100" in blob and "days 21" in blob
+    assert "12-month trial right" in blob
+    assert "Roth conversion or home sale by" in blob
+    assert "five-year look-back" in blob
+    # Inherited accounts and survivor example composition.
+    assert "age 21 under IRS" in blob and "years one through nine" in blob
+    assert "consents in writing" in blob
+    assert "$54,000 of Social" in blob
+    # Sources point at specific pages.
+    urls = {source["id"]: source["url"] for source in SOURCES}
+    assert urls["irs-standard-deduction"].endswith("/taxtopics/tc551")
+    assert "ask-cfpb" in urls["cfpb-estate-basics"]

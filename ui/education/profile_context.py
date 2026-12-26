@@ -9,6 +9,8 @@ present, callers fall back to the lesson's generic prompt.
 """
 from __future__ import annotations
 
+from education.md import esc
+
 import copy
 from collections.abc import Mapping
 
@@ -184,13 +186,13 @@ def render_connect(st, lesson: dict) -> None:
     """Connect step: prompt, your numbers when available, else fallback."""
     connect = lesson.get("connect") or {}
     if connect.get("prompt"):
-        st.markdown(str(connect["prompt"]))
+        st.markdown(esc(connect["prompt"]))
     lines = connect_lines(lesson, snapshot(st.session_state))
     if lines:
         st.markdown("**From your saved plan** (read-only; lessons never change it):")
-        st.markdown("\n".join(lines))
+        st.markdown(esc("\n".join(lines)))
     elif connect.get("fallback"):
-        st.markdown(str(connect["fallback"]))
+        st.markdown(esc(connect["fallback"]))
 
 
 def sandbox_seed(session_state) -> dict | None:

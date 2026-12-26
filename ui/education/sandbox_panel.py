@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import math
 
+from education.md import esc
 from education.sandbox import get_sandbox
 
 # (field, plain-English label, kind) — kind drives formatting/validation.
@@ -138,7 +139,7 @@ def render_sandbox_panel(session_state=None, profile=None,
     for index, (field, label, kind) in enumerate(FIELD_SPECS):
         if kind == "accounts":
             columns[index % 2].markdown(
-                f"**{label}:** {format_value(field, sandbox.get(field))}")
+                esc(f"**{label}:** {format_value(field, sandbox.get(field))}"))
             continue
         key = f"education-sandbox-{field}-{version}"
         if kind == "percent":
@@ -161,8 +162,8 @@ def render_sandbox_panel(session_state=None, profile=None,
         "Name for this version", key="education-scenario-name",
         placeholder="For example: Spend a little more")
     if name.strip() in sandbox.scenario_names():
-        st.caption(f"Saving will replace the saved version named "
-                   f"“{name.strip()}”.")
+        st.caption(esc(f"Saving will replace the saved version named "
+                   f"“{name.strip()}”."))
     if st.button("Save scenario", key="education-scenario-save"):
         if not name.strip():
             st.warning("Give the version a name first, then save.")
@@ -170,7 +171,7 @@ def render_sandbox_panel(session_state=None, profile=None,
             saved = sandbox.save_scenario(name)
             if on_scenario_saved is not None:
                 on_scenario_saved(saved)
-            st.success(f"Saved “{saved}”. Your saved plan was not changed.")
+            st.success(esc(f"Saved “{saved}”. Your saved plan was not changed."))
 
     saved_names = sandbox.scenario_names()
     if saved_names:
@@ -203,12 +204,12 @@ def render_sandbox_panel(session_state=None, profile=None,
             for scenario in picked:
                 differing = changed_inputs(sandbox, scenario)
                 if differing:
-                    st.markdown(
+                    st.markdown(esc(
                         f"“{scenario}” differs from your current practice "
-                        f"numbers in: {', '.join(differing)}.")
+                        f"numbers in: {', '.join(differing)}."))
                 else:
-                    st.markdown(
-                        f"“{scenario}” matches your current practice numbers.")
+                    st.markdown(esc(
+                        f"“{scenario}” matches your current practice numbers."))
         else:
             st.caption("Pick at least one saved version to compare.")
     else:
