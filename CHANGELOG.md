@@ -4,6 +4,21 @@ All notable changes to this project will be documented in this file. Format: [Ke
 
 ## [Unreleased]
 
+### Added (Learn interactive framework)
+- Shared component framework (`ui/education/framework.py`): prediction-before-reveal, knowledge checks, labelled charts, registered experiments (deep-copied/clamped inputs, assumptions always shown), decision branches with a pure session state machine, and reflection prompts. Lessons gain optional `prediction`/`branch`/`reflection`/`difficulty` fields via `plan_for_lesson`; existing lessons render unchanged. Interaction attempts are counted in progress (never answers or reflection text). Architecture/ownership: `docs/LEARN_ARCHITECTURE.md`.
+- Tests: `tests/test_education_framework.py`.
+
+### Added
+- Learn Retirement Challenge: fictional household, claiming/spending/allocation/crash/Roth/withdrawal decisions over a 30-year historical replay, isolated from the saved plan.
+
+### Added (Learn experiment laboratories)
+- Three labs on the Learn dashboard (`ui/education/labs.py`), seeded from entered values and isolated from the plan: withdrawal strategy comparison (fixed vs fixed-% vs guardrails, calm and early-crash paths), tax-efficient withdrawal explorer (four account orders taxed with the engine's 2026 federal brackets, standard deduction, and capital-gains stacking; ending balances shown after a rough deferred-tax estimate so postponing tax does not look free), and market crash/recovery simulator (hold vs cut spending vs de-risk, plus 1973/2000/2007 historical replays). Assumptions and limitations are stated in each lab.
+- Tests: `tests/test_education_labs.py`.
+
+### Added (Learn resume, difficulty, attempt tracking)
+- Continue learning now resumes the last unfinished lesson (with a Resume button), modules carry Beginner/Intermediate/Advanced levels with a level filter, and lessons have Previous/Next navigation. Progress (schema v2, legacy data still loads) records knowledge-check attempts/correct counts, experiment attempts, last lesson, and chosen level; check answers are recorded once per choice, not per rerun.
+- Tests: `tests/test_education_ux_progress.py`.
+
 ### Fixed (Learn inputs follow a profile loaded after opening Learn)
 - Lesson, mapped-exercise, and practice-area inputs created on the generic example kept those values for the whole session when a profile was loaded (or planner values entered) afterwards, because Streamlit keeps a keyed widget's first value and the sandbox ignored later profiles. Unedited inputs now reseed from the entered account values; inputs the visitor edited keep their value. The practice area also seeds from Money check-up cash/spending.
 - Tests: `tests/test_education_profile_seeding.py` AppTest regressions (generic-first then load, edit preserved, mapped exercise).

@@ -10,6 +10,34 @@ from __future__ import annotations
 from education.md import esc
 
 PROGRESS_KEY = "education_progress"
+LEVELS = ("All levels", "Beginner", "Intermediate", "Advanced")
+_MODULE_LEVEL = {1:"Beginner",2:"Beginner",3:"Intermediate",4:"Beginner",
+                 5:"Intermediate",6:"Intermediate",7:"Advanced",
+                 8:"Intermediate",9:"Advanced",10:"Advanced"}
+
+def module_level(module: dict) -> str:
+    return _MODULE_LEVEL.get(module.get("number"), "Intermediate")
+
+def filter_modules(modules, level):
+    return [m for m in modules if level=="All levels" or module_level(m)==level]
+
+def resume_target(modules, progress):
+    """(module, lesson): last viewed if unfinished, else first unfinished."""
+    last = progress.get("last_lesson_id")
+    done=set(progress.get("completed_lessons",[]))
+    for m in modules:
+        for les in m.get("lessons",[]):
+            if les.get("id")==last and last not in done:
+                return m,les
+    return next_lesson(modules, progress)
+
+def lesson_neighbors(modules, lesson_id):
+    flat=[(m,les) for m in modules for les in m.get("lessons",[])]
+    for i,(m,les) in enumerate(flat):
+        if les.get("id")==lesson_id:
+            return (flat[i-1] if i else None, flat[i+1] if i+1<len(flat) else None)
+    return None,None
+
 
 # Large type, generous spacing, strong contrast, large controls. Scoped to
 # education screens by injecting only when the dashboard renders.
@@ -43,6 +71,12 @@ ACCESSIBILITY_CSS = """
   .st-key-mc-education-root [data-testid="stMarkdownContainer"] h3 {
     font-size: 17px; margin-top: 18px; }
 }
+/* Apple-like polish: quiet cards, generous radius, no clutter. */
+.st-key-mc-education-root .stRadio label {
+  border:1px solid var(--mc-border,#d8d2c4); border-radius:14px;
+  padding:10px 14px; margin:4px 0; background:var(--mc-surface,#fffdf7); }
+.st-key-mc-education-root .stButton button { border-radius:999px; padding:0 20px; }
+.st-key-mc-education-root h1 { letter-spacing:-0.02em; }
 </style>
 """
 
@@ -135,11 +169,21 @@ def _get_progress(st):
 
 def _progress_dict(progress) -> dict:
     return {
+        "last_lesson_id": progress.last_lesson_id,
         "completed_lessons": sorted(progress.lessons_completed),
         "started_modules": [],
         "checks_done": len(progress.checks_answered),
     }
 
+
+def _module_label(m, modules, progress):
+    d,t = module_progress(m, progress)
+    return (f"Module {m.get('number','?')}: {m['title']} · {module_level(m)} "
+            f"({d} of {t} lessons done)")
+
+def _lesson_label(les, progress):
+    mark = "✓ " if les.get("id") in progress.get("completed_lessons",[]) else ""
+    return f"{mark}{les['title']} (about {les.get('minutes','?')} minutes)"
 
 def render_dashboard(modules=None) -> None:
     """Landing page: continue, explore topics, progress, glossary."""
@@ -180,21 +224,38 @@ def render_dashboard(modules=None) -> None:
         render_disclaimer()
         return
 
-    nxt = next_lesson(modules, progress)
+    attempts = sum(a.get("attempts",0) for a in stored.check_attempts.values())
+    correct = sum(a.get("correct",0) for a in stored.check_attempts.values())
+    if attempts or stored.interaction_attempts:
+        st.caption(f"Checks: {correct} of {attempts} correct · "
+                   f"Experiments tried: {sum(stored.interaction_attempts.values())}")
+    nxt = resume_target(modules, progress)
     if nxt:
         module, lesson = nxt
         st.subheader("Continue learning")
-        st.markdown(f"Next up: **{esc(lesson['title'])}** ({esc(module['title'])})")
+        resumed = stored.last_lesson_id == lesson.get("id")
+        st.markdown(f"{'Resume' if resumed else 'Next up'}: **{esc(lesson['title'])}** "
+                    f"({esc(module['title'])} · {module_level(module)})")
+        if st.button("Resume lesson" if resumed else "Start lesson",
+                     key="education-resume"):
+            st.session_state["education-module"] = _module_label(module, modules, progress)
+            st.session_state["education-lesson"] = _lesson_label(lesson, progress)
+            st.rerun()
 
     st.subheader("Explore topics")
-    st.markdown("Choose any module. You do not need to go in order.")
-    labels = [
-        f"Module {m.get('number', i + 1)}: {m['title']} "
-        f"({module_progress(m, progress)[0]} of {module_progress(m, progress)[1]} lessons done)"
-        for i, m in enumerate(modules)
-    ]
+    if st.session_state.get("education-level") not in LEVELS:
+        st.session_state["education-level"] = stored.difficulty
+    level = st.radio("Level", LEVELS, horizontal=True, key="education-level")
+    if level != stored.difficulty:
+        stored.set_difficulty(level)
+        from education.progress import save_progress as _sp
+        _sp(st.session_state, stored)
+    visible = filter_modules(modules, level)
+    labels = [_module_label(m, modules, progress) for m in visible]
+    if st.session_state.get("education-module") not in labels:
+        st.session_state.pop("education-module", None)
     chosen = st.radio("Module", labels, key="education-module")
-    module = modules[labels.index(chosen)]
+    module = visible[labels.index(chosen)]
     if module.get("tagline"):
         st.markdown(esc(module["tagline"]))
     if module.get("learning_outcome"):
@@ -202,11 +263,9 @@ def render_dashboard(modules=None) -> None:
 
     lessons = module.get("lessons", [])
     if lessons:
-        lesson_labels = [
-            f"{'✓ ' if l.get('id') in progress['completed_lessons'] else ''}"
-            f"{l['title']} (about {l.get('minutes', '?')} minutes)"
-            for l in lessons
-        ]
+        lesson_labels = [_lesson_label(les, progress) for les in lessons]
+        if st.session_state.get("education-lesson") not in lesson_labels:
+            st.session_state.pop("education-lesson", None)
         picked = st.radio("Lesson", lesson_labels, key="education-lesson")
         lesson = lessons[lesson_labels.index(picked)]
 
@@ -220,16 +279,37 @@ def render_dashboard(modules=None) -> None:
             stored.record_check(lesson_id, correct)
             save_progress(st.session_state, stored)
 
+        def _attempt(attempt):
+            stored.record_attempt(attempt)
+            save_progress(st.session_state, stored)
+
         stored.mark_viewed(lesson.get("id"))
         save_progress(st.session_state, stored)
+        def _interact(lesson_id):
+            stored.record_interaction(lesson_id)
+            save_progress(st.session_state, stored)
         render_lesson(
             lesson,
             progress=set(stored.lessons_completed),
             on_complete=_complete,
             on_check=_check,
+            on_attempt=_attempt,
+            on_interaction=_interact,
         )
+        prev, nxt_l = lesson_neighbors(modules, lesson.get("id"))
+        cols = st.columns(2)
+        for col, target, word in ((cols[0], prev, "← Previous"), (cols[1], nxt_l, "Next →")):
+            if target and col.button(f"{word}: {target[1]['title']}",
+                                     key=f"education-nav-{word}"):
+                st.session_state["education-module"] = _module_label(target[0], modules, progress)
+                st.session_state["education-lesson"] = _lesson_label(target[1], progress)
+                st.rerun()
 
+    _render_labs(st)
     _render_sandbox_panel(st, stored)
+    with st.expander("Retirement Challenge: one household, 30 years"):
+        from education.challenge import render_challenge
+        render_challenge()
     render_disclaimer()
     glossary = load_glossary()
     if glossary:
@@ -237,6 +317,21 @@ def render_dashboard(modules=None) -> None:
         query = st.text_input("Search a word or phrase", key="education-glossary")
         for entry in search_glossary(glossary, query):
             st.markdown(f"**{esc(entry['term'])}** — {esc(entry['definition'])}")
+
+
+def _render_labs(st) -> None:
+    """Experiment laboratories, seeded from entered values, isolated."""
+    from education.labs import render_labs
+
+    st.subheader("Experiment laboratories")
+    with st.expander("Open the laboratories"):
+        defaults = None
+        try:
+            from education.profile_context import exercise_defaults
+            defaults = exercise_defaults(st.session_state)
+        except Exception:
+            defaults = None
+        render_labs(defaults=defaults)
 
 
 def _render_sandbox_panel(st, stored) -> None:

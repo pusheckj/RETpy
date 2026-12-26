@@ -19,7 +19,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 SESSION_KEY = "le_education_progress"
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 _MAX_SAVED_SCENARIOS = 20
 
 
@@ -37,6 +37,12 @@ class Progress:
     checks_answered: dict[str, bool] = field(default_factory=dict)  # lesson id -> last correct
     saved_scenarios: list[str] = field(default_factory=list)
     last_lesson_id: str | None = None
+    # Framework interactions (framework.Attempt): counts only, never the
+    # chosen answer or reflection text.
+    interaction_attempts: dict[str, int] = field(default_factory=dict)
+    interaction_correct: dict[str, int] = field(default_factory=dict)
+    check_attempts: dict[str, dict[str, int]] = field(default_factory=dict)
+    difficulty: str = "All levels"
 
     # -- recording ------------------------------------------------------
     def mark_viewed(self, lesson_id: str) -> None:
@@ -57,6 +63,28 @@ class Progress:
     def record_check(self, lesson_id: str, correct: bool) -> None:
         if lesson_id:
             self.checks_answered[lesson_id] = bool(correct)
+            a = self.check_attempts.setdefault(lesson_id, {"attempts": 0, "correct": 0})
+            a["attempts"] += 1
+            a["correct"] += int(bool(correct))
+
+    def record_interaction(self, lesson_id: str) -> None:
+        if lesson_id:
+            self.interaction_attempts[lesson_id] = (
+                self.interaction_attempts.get(lesson_id, 0) + 1)
+            self.last_lesson_id = lesson_id
+
+    def set_difficulty(self, level: str) -> None:
+        if level in ("All levels", "Beginner", "Intermediate", "Advanced"):
+            self.difficulty = level
+
+    def record_attempt(self, attempt) -> None:
+        """Record a framework Attempt (duck-typed: id/kind/correct)."""
+        iid = getattr(attempt, "interaction_id", "")
+        if not iid:
+            return
+        self.interaction_attempts[iid] = self.interaction_attempts.get(iid, 0) + 1
+        if getattr(attempt, "correct", None):
+            self.interaction_correct[iid] = self.interaction_correct.get(iid, 0) + 1
 
     def remember_scenario(self, name: str) -> None:
         name = (name or "").strip()
@@ -99,6 +127,14 @@ class Progress:
             "checks_correct": sum(1 for v in self.checks_answered.values() if v),
             "saved_scenarios": list(self.saved_scenarios),
             "last_lesson_id": self.last_lesson_id,
+            "interaction_attempts": dict(sorted(self.interaction_attempts.items())),
+            "interaction_correct": dict(sorted(self.interaction_correct.items())),
+            "check_attempts_total": sum(a.get("attempts", 0)
+                                         for a in self.check_attempts.values()),
+            "check_correct_total": sum(a.get("correct", 0)
+                                        for a in self.check_attempts.values()),
+            "interaction_attempts_total": sum(self.interaction_attempts.values()),
+            "difficulty": self.difficulty,
         }
 
     def continue_lesson(self, registry):
@@ -121,6 +157,10 @@ class Progress:
             "checks_answered": dict(sorted(self.checks_answered.items())),
             "saved_scenarios": list(self.saved_scenarios),
             "last_lesson_id": self.last_lesson_id,
+            "interaction_attempts": dict(sorted(self.interaction_attempts.items())),
+            "interaction_correct": dict(sorted(self.interaction_correct.items())),
+            "check_attempts": {k: dict(v) for k, v in sorted(self.check_attempts.items())},
+            "difficulty": self.difficulty,
         }
 
     @classmethod
@@ -129,6 +169,13 @@ class Progress:
         if not isinstance(data, Mapping):
             return cls()
         checks = data.get("checks_answered")
+
+        def _counts(key):
+            raw = data.get(key)
+            return {str(k): int(v) for k, v in raw.items()
+                    if isinstance(v, int) and v > 0} \
+                if isinstance(raw, Mapping) else {}
+        attempts = data.get("check_attempts")
         return cls(
             lessons_viewed=_str_set(data.get("lessons_viewed")),
             lessons_completed=_str_set(data.get("lessons_completed")),
@@ -139,6 +186,17 @@ class Progress:
                              if isinstance(s, str)][-_MAX_SAVED_SCENARIOS:],
             last_lesson_id=data.get("last_lesson_id")
             if isinstance(data.get("last_lesson_id"), str) else None,
+            interaction_attempts=_counts("interaction_attempts"),
+            interaction_correct=_counts("interaction_correct"),
+            check_attempts={str(k): {"attempts": int(v.get("attempts", 0)),
+                                     "correct": int(v.get("correct", 0))}
+                            for k, v in attempts.items()
+                            if isinstance(v, Mapping)}
+            if isinstance(attempts, Mapping) else {},
+            difficulty=data.get("difficulty")
+            if data.get("difficulty") in ("All levels", "Beginner",
+                                          "Intermediate", "Advanced")
+            else "All levels",
         )
 
     def to_json(self) -> str:
