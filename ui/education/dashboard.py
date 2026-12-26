@@ -148,7 +148,7 @@ def render_dashboard(modules=None) -> None:
             f'aria-valuemax="100" aria-label="{done} of {total} lessons complete" '
             f'style="height:0.6rem;border-radius:0.3rem;background:rgba(120,120,120,.25);'
             f'overflow:hidden"><div style="height:100%;width:{pct}%;'
-            f'background:#0d9488"></div></div>'
+            f'background:var(--mc-teal,#0b6e63)"></div></div>'
             f'<div>{done} of {total} lessons complete</div>',
             unsafe_allow_html=True)
 

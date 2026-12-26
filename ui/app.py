@@ -47,6 +47,23 @@ _install_widget_guard(st)
 from utils.privacy import install as _install_privacy
 _install_privacy()
 
+def _fresh_sim_runner():
+    """sim_runner, reloaded if the running server still holds a pre-deploy
+    copy. Streamlit Cloud can rerun the new app.py against modules imported
+    before the deploy, so a newly added function is missing until reboot
+    ("module 'utils.sim_runner' has no attribute 'plan_primary_analysis'").
+    Reloading picks up the deployed file; caches simply start cold."""
+    from utils import sim_runner as sr
+    if not (hasattr(sr, "plan_primary_analysis") and hasattr(sr, "plan_age_scan")):
+        import importlib
+        try:
+            sr = importlib.reload(sr)
+        except Exception:
+            import logging
+            logging.getLogger("retirement_ui").exception("sim_runner reload failed")
+    return sr
+
+
 
 def _inject_css() -> None:
     css_path = UI_DIR / "styles" / "theme.css"
@@ -275,7 +292,7 @@ def _begin_run(overrides: dict, n_sims: int, target_age: int, progress_callback=
     its workers are ready (utils/browser_compute.py) -- never waiting for a
     Pyodide download -- else runs here too. When the main
     result is in, ``_finish_main`` stores it and queues the other analyses."""
-    from utils import sim_runner as sr
+    sr = _fresh_sim_runner()
     from utils import browser_compute as bc
     bc.cancel(st)                                   # a new run supersedes pending work
     st.session_state.pop("_extras_pending", None)
@@ -285,7 +302,8 @@ def _begin_run(overrides: dict, n_sims: int, target_age: int, progress_callback=
     st.session_state["_extras_gen"] = st.session_state.get("_extras_gen", 0) + 1
     st.session_state.pop("_main_pending", None)
     overrides = dict(overrides)
-    plan = sr.plan_primary_analysis(overrides, int(n_sims), int(target_age))
+    plan_fn = getattr(sr, "plan_primary_analysis", None) or sr.plan_full_analysis
+    plan = plan_fn(overrides, int(n_sims), int(target_age))
     done = functools.partial(_finish_main, overrides, int(n_sims), int(target_age))
     if plan.result is not None:
         done(plan.result)
@@ -323,7 +341,7 @@ def _queue_extras(overrides: dict, n_sims: int, target_age: int, main_result: di
     them), or, when the pool is off (RETIREMENT_SIM_BG_EXTRAS=0) or cannot start, to
     ``_server_extras_step``, which runs them here one per script run after the page
     is drawn. Either way the main result never waits for them."""
-    from utils import sim_runner as sr
+    sr = _fresh_sim_runner()
     from utils import browser_compute as bc
     # FI + SWR carry the fingerprint their own sections compute, so each renders
     # as "up to date" and its button starts inactive.
@@ -342,7 +360,7 @@ def _queue_extras(overrides: dict, n_sims: int, target_age: int, main_result: di
     plans = []
     # The success-by-age scan first: the page already shows the primary
     # result; this fills in earliest age + the by-age curve when it lands.
-    if main_result.get("scan_pending"):
+    if main_result.get("scan_pending") and hasattr(sr, "plan_age_scan"):
         def merge_scan(res):
             cur = st.session_state.get("results")
             if isinstance(cur, dict) and st.session_state.get("last_run_inputs_hash") == stamp:

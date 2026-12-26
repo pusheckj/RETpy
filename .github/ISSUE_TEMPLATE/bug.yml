@@ -1,0 +1,60 @@
+name: Bug report
+description: Something broken in the app or engine. See AGENTS.md for fix protocol.
+title: "[bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Do not paste real financial profile numbers, exports, or
+        screenshots containing them. Describe with sample/redacted values.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: Exact error text if any, and where (mode/screen/step).
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Steps to reproduce
+      description: Minimal steps, device/browser and viewport width for UI bugs, hosted vs local.
+      placeholder: |
+        1. Open Retirement planner
+        2. ...
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Money check-up
+        - Retirement planner
+        - Learn (Education Mode)
+        - Simulation engine / taxes
+        - CI / tests
+        - Docs
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Evidence
+      description: Logs, failing test names, check links, redacted screenshots. Note duplicates checked for CI timeouts.
+  - type: checkboxes
+    id: checklist
+    attributes:
+      label: Fix checklist
+      options:
+        - label: Root cause identified (not just symptom patched)
+        - label: Regression test fails before / passes after
+        - label: Financial fix verified against independent expected value

@@ -1,5 +1,5 @@
-"""Welcome: the first screen for a new visitor. Two starting points — the simple
-money check-up or the full retirement planner. The choice is kept for the
+"""Welcome: the first screen for a new visitor. Three starting points — the simple
+money check-up, the full retirement planner, or Learn. The choice is kept for the
 session (and on the visitor's device if they turn on "Remember me")."""
 from __future__ import annotations
 
@@ -14,6 +14,10 @@ PATHS = [
      "When can you retire? Thousands of market simulations of your accounts, "
      "taxes, Social Security and spending.",
      "Open the retirement planner"),
+    ("education", "Learn",
+     "Short plain-English lessons on how retirement money works, with safe "
+     "exercises that never change your saved plan.",
+     "Start learning"),
 ]
 
 
@@ -41,7 +45,7 @@ def render(st) -> Optional[str]:
         unsafe_allow_html=True,
     )
     chosen = None
-    for col, (mode, title, blurb, cta) in zip(st.columns(2), PATHS):
+    for col, (mode, title, blurb, cta) in zip(st.columns(len(PATHS)), PATHS):
         with col, st.container(border=True, key=f"mc-welcome-{mode}"):
             st.markdown(f'<div class="mc-welcome-card"><h3>{title}</h3><p>{blurb}</p></div>',
                         unsafe_allow_html=True)

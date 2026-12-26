@@ -39,6 +39,8 @@ def _radio(at, key):
 
 def _welcome(monkeypatch):
     from streamlit.testing.v1 import AppTest
+    from tests.conftest import cap_app_simulations
+    cap_app_simulations(monkeypatch)  # radios only; numbers not asserted
     monkeypatch.setenv("RETIREMENT_SIM_HOSTED", "1")
     # 300 s like the other full-app tests: the planner first draw runs the
     # full simulation and measured 212 s in CI (2026-12-20), past the old

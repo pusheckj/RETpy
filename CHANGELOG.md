@@ -4,6 +4,52 @@ All notable changes to this project will be documented in this file. Format: [Ke
 
 ## [Unreleased]
 
+### Fixed (quick CI ruff gate)
+- The quick tier linted whole touched files, so pre-existing ruff findings in legacy files failed the PR (530 findings, 4 introduced). It now gates changed lines only via `tools/ci_ruff_changed.py`; the 4 introduced findings were fixed.
+- Tests: `tests/test_ci_ruff_changed.py`.
+
+### Added (developer test commands)
+- `make check` (<30s compile+lint+smoke), `make affected`, and feature tiers `test-education|ui|engine|tax|integration|full` via cross-platform `tools/dev.py`; selection guide in `docs/TEST_SELECTION.md`, agent rules in `AGENTS.md`.
+- Tests: `tests/test_dev_commands.py`.
+
+### Changed (CI tiers: quick / standard / full, nightly regression)
+- CI now runs in three tiers (see `docs/CI_WORKFLOW.md`): a dependency-free quick job (compile + ruff on changed Python files) on every run; standard PR validation running only the diff-mapped tests in 1-6 shards sized by a plan job (docs-only PRs run no test jobs); and full regression on pushes to main, nightly, manual dispatch, and PRs labelled `full-regression`. No tests were removed; core/shared or unmappable PR changes still fall back to the full suite.
+- Tests: `tests/test_ci_affected_tests.py` plan cases.
+
+### Changed (CI: affected tests on PRs, full suite on main)
+- Pull requests now run only the tests mapped from the diff (`tools/ci_affected_tests.py`: import graph, filename topics, UI smoke set), sharded as before; docs-only PRs run no tests. Core/shared code (engine, config, app entry, persistence, dependencies, CI itself), unrecognised paths, and unreadable diffs fall back to the full suite, and every push to main still runs everything, so a mapping gap is caught at merge. Duplicate push+PR runs were also removed: PR branches run once via `pull_request`, pushes run only on `main`.
+- Tests: `tests/test_ci_affected_tests.py`.
+
+### Fixed (loaded personal data reaches Money check-up)
+- Loading a profile (or restoring from the browser/device) now seeds the Money check-up with the loaded balances, income, spending and age, including on the hosted app; loading another profile re-seeds it. Previously only the owner's local profile seeded it, once per session, and age was never carried over. Check-up answers entered or restored by the visitor are never overwritten.
+- Tests: `tests/test_checkup_from_planner.py`.
+
+### Fixed (planner results dashboard on phones)
+- Results-dashboard render at 390x844 (seeded completed profile): the mode switch was covered by the top card, only the active pill peeking out. The phone frame padding rule lost to the collapsed-sidebar rule's higher specificity, so it stayed 56px; it is now 104px `!important` and the card starts below the switch. Pad (820x1180) and desktop (1440x900) results renders were clean.
+- Tests: `tests/test_responsive_layout.py` phone header-band pin updated.
+
+### Fixed (accessibility: contrast, keyboard focus, touch targets)
+- Muted and teal text failed WCAG AA on the cream/sidebar backgrounds (3.0-3.9:1); tokens darkened to AA in light mode and teal lightened in dark mode. Keyboard focus is visible again (the outline removal also hit :focus-visible), top-card pills and tabs/expanders are 44px touch targets, the slider thumb is larger, and reduced-motion also stops smooth scrolling and progress stripes.
+- Tests: `tests/test_accessibility.py`.
+
+### Changed (hosted performance: withdrawal passes sort fewer accounts)
+- Each withdrawal step now sorts only that step's account types with a balance, instead of re-sorting every account at every step of every gross-up pass. Order and tie-breaks are unchanged, so results are identical; serial 200-simulation benchmark ~11% faster (18.1s to 15.7s average on the audit box).
+
+### Fixed (phone UI pass at 390/360px)
+- Mode-switch labels fit one row on phones ("Retirement planner" overflowed its pill and overlapped neighbours at 360px); Learn no longer starts under a tall blank band; the welcome screen now offers Learn beside the check-up and planner (new visitors could not reach it).
+- Tests: `tests/test_responsive_layout.py` phone cases.
+
+### Fixed (tablet UI)
+- iPad widths (820x1180, 1024x768): the sidebar mode switch's three labels overlapped; segments now share the sidebar width with ellipsized labels. The simulation overlay centres on the main pane instead of sitting half over the open sidebar, and main-pane gutters narrow to 24px at tablet widths.
+
+### Fixed (desktop UI: Learn width, welcome Learn card)
+- Desktop rendering at 1440x900 and 1920x1080: Learn stretched full-bleed (very long text lines) while the check-up uses a centered column; Learn now caps at 980px centered. The welcome screen offered only the check-up and planner; it now has a third card for Learn.
+
+### Fixed (stale sim_runner after deploy crashed runs)
+- Streamlit Cloud can rerun the new `app.py` against modules imported before the deploy, so `plan_primary_analysis` was missing and every run failed until reboot. The app now reloads `sim_runner` when the new functions are absent, and falls back to the full plan if they still are.
+- Tests: `tests/test_stale_sim_runner.py`.
+- Phone UI: the planner mode switch no longer overlaps Streamlit Cloud's Share/star/edit/GitHub toolbar (it sits below the header band, full width, "Learn" unclipped), and the "Simulating N futures…" overlay card now fits the phone width instead of rendering as a full-width white band.
+
 ### Added (Retirement Education Mode, Modules 6-10; profile-aware lessons; practice panel)
 - Learn now carries all ten modules (42 lessons): Market Risk and Simulations, Taxes in Retirement, Social Security and Pensions, Medicare and Healthcare Costs, and Planning for the Unexpected join Modules 1-5, same eight-step format, knowledge checks, glossary (76 terms), and cited sources. Success-rate wording is explicit: a percentage is the share of modeled scenarios that worked, not a guarantee; unsupported modeling (pension survivor step-down, estate outcomes) is stated in the lessons.
 - Lessons' "connect" steps now show the visitor's own plan numbers (balances by tax type, spending, income gap, allocation) read-only, with a generic fallback when no profile is present; hide-amounts emits only masked values. The practice sandbox panel (save/load/delete/reset/compare named scenarios) is surfaced on the Learn dashboard and seeds from the profile unless hide-amounts is on; it never modifies the saved plan.
