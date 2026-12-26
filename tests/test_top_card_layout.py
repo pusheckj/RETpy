@@ -1,7 +1,7 @@
 """The sticky top card: row 1 = title + Run / simulations / Settings, row 2 =
 metrics + the Retirement plan | Spending switch at the bottom right. The rows
 are two keyed containers (``mc-topbar-head``, ``mc-topbar-foot``) of one card;
-theme.css ("Top card layout", the last block) lays them out."""
+theme.css ("Top card layout" block) lays them out."""
 import os
 import re
 
@@ -11,7 +11,8 @@ _ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 APP_PATH = os.path.join(_ROOT, "ui", "app.py")
 APP = open(APP_PATH, encoding="utf-8").read()
 CSS = open(os.path.join(_ROOT, "ui", "styles", "theme.css"), encoding="utf-8").read()
-BLOCK = CSS[CSS.index("Top card layout. The card"):]
+_END = "/* -- end Top card layout -- */"
+BLOCK = CSS[CSS.index("Top card layout. The card"):CSS.index(_END) + len(_END)]
 
 
 @pytest.fixture(autouse=True)
@@ -28,6 +29,8 @@ def _planner_can_rerun(monkeypatch):
 
 def _planner(monkeypatch):
     from streamlit.testing.v1 import AppTest
+    from tests.conftest import cap_app_simulations
+    cap_app_simulations(monkeypatch)  # layout only; numbers not asserted
     monkeypatch.setenv("RETIREMENT_SIM_HOSTED", "1")
     # 300s like the peer full-planner fixtures: the cold-cache first draw runs
     # the full simulation and measured 168.8s total in one CI run, past the

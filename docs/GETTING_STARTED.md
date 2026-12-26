@@ -19,8 +19,8 @@ Optional but recommended: `git` for cloning the repository.
 Clone the repository, create an isolated virtual environment, and install the dependencies:
 
 ```bash
-git clone https://github.com/YOUR_USERNAME/retirement-monte-carlo.git
-cd retirement-monte-carlo
+git clone https://github.com/pusheckj/RETpy.git
+cd RETpy
 python -m venv .venv
 source .venv/bin/activate   # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
@@ -115,9 +115,9 @@ All inputs — balances, ages, income projections, expenses, tax assumptions —
 examples/
   example_config.py      # Documented template with every parameter
   basic_usage.py         # Scripted analysis walkthrough
-  profile_early_career.py
-  profile_mid_career.py
-  profile_near_retirement.py
+  young_professional.py
+  mid_career_couple.py
+  near_retirement.py
 ```
 
 Copy the template and edit it in place:
@@ -186,4 +186,4 @@ result = run_monte_carlo_detailed(retirement_age=50, n_simulations=1000, random_
 
 ---
 
-Questions or bug reports? Open an issue on GitHub. Contributions welcome — see `CONTRIBUTING.md`.
+Questions or bug reports? Open an issue on GitHub. Contributions welcome — see [`CONTRIBUTING.md`](../CONTRIBUTING.md).

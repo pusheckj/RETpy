@@ -96,9 +96,11 @@ def test_glossary_search():
 
 
 def test_accessibility_css_large_type_and_controls():
-    assert "1.15rem" in ACCESSIBILITY_CSS  # body text
+    # Scoped px scale (2026-12-25: unscoped rem rules rendered huge).
+    assert "font-size: 17px" in ACCESSIBILITY_CSS  # desktop body
+    assert "font-size: 16px" in ACCESSIBILITY_CSS  # phone body
     assert "min-height: 3rem" in ACCESSIBILITY_CSS  # large controls
-    assert "line-height: 1.65" in ACCESSIBILITY_CSS
+    assert "line-height: 1.6" in ACCESSIBILITY_CSS
 
 
 def test_dashboard_and_lesson_render():
@@ -128,7 +130,7 @@ render_dashboard(modules)
     at = AppTest.from_string(script).run(timeout=60)
     assert not at.exception, at.exception
     text = " ".join(m.value for m in at.markdown)
-    assert "Understand your retirement finances" in text or at.title
+    assert "Retirement, understood." in " ".join(t.value for t in at.title)
     assert "Assets minus liabilities" in text
     assert "Three labeled bars" in text  # visualization described in words
     assert "Hypothetical exercise" in " ".join(c.value for c in at.caption)

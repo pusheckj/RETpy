@@ -98,7 +98,7 @@ HOME_EVENTS = [
 | Field | Default | Meaning |
 |---|---|---|
 | `age`, `action` | required | `buy`, `sell_buy` or `sell_rent`. Any purchase sells the home you own first. |
-| `price`, `down_pct` | — , `0.20` | Purchase price and down payment. `loan` may be given instead of `down_pct`. |
+| `price`, `down_pct` | —, `0.20` | Purchase price and down payment. `loan` may be given instead of `down_pct`. |
 | `rate`, `years` | `MORTGAGE_RATE_FOR_PAYOFF`, `30` | The new loan. |
 | `carrying_pct` | `HOME_CARRYING_COST_PCT` | That home's property tax + insurance a year, as a share of its price (e.g. a home in another state). Used for its escrow and for its cost after payoff. |
 | `monthly` | derived | All-in payment: level P&I + `price × carrying rate / 12`. |
@@ -144,9 +144,6 @@ Take-home is **computed**, not entered: `working_year_taxes()` applies the 2026 
 | Parameter | Default | Description |
 |---|---|---|
 | `YOUR_OTHER_INCOME` | `$0` | Taxable income that isn't pay (rent, interest, side work). Taxed as ordinary income, no FICA, flat in today's dollars, received only while you work. |
-
-| Parameter | Default | Description |
-|---|---|---|
 | `YOUR_SALARY_GROWTH_RATE` | `0.04` | 4%/yr growth used beyond the last age in the table. |
 | `YOUR_BONUS_PCT` | `0.16` | Bonus as a fraction of salary beyond the table. |
 | `YOUR_RSU_PCT` | `0.85` | RSU grant as a fraction of salary beyond the table. Set to `0` if you don't get RSUs. |
@@ -167,7 +164,7 @@ Make sure the table covers every age from `YOUR_AGE` through the year you plan t
 | Parameter | Default | Description |
 |---|---|---|
 | `YOUR_401K_CONTRIBUTION` | `$24,500` | Your annual 401(k) deferral, in today's dollars. Capped by `get_401k_limit()` for your age that year and by your pay. An amount at or above today's limit means "the max" (Auto-allocate and Max out set it) and follows the limit as you age, so the 50+ and 60-63 catch-ups apply when they start. A smaller amount stays flat. The HSA, IRA and partner amounts work the same way. |
-| `YOUR_401K_MATCH_PCT` | `0.06` | Employer match: dollar for dollar on your deferral, up to this fraction of base salary. The match is `min(your 401(k) contribution, pct x base)`, so contributing less than the match % earns less match. Set in the Savings section. |
+| `YOUR_401K_MATCH_PCT` | `0.06` | Employer match: dollar for dollar on your deferral, up to this fraction of base salary. The match is `min(your 401(k) contribution, pct × base)`, so contributing less than the match % earns less match. Set in the Savings section. |
 | `YOUR_HSA_CONTRIBUTION` | `$7,550` | Your own HSA contribution, from take-home pay. It is capped at the IRS limit **less** `YOUR_HSA_MATCH` (the limit covers your amount and your employer's together) and at your pay. An amount at or above today's room (limit less employer) means "the max" and follows the limit as you age. |
 | `YOUR_HSA_MATCH` | `$750` | Your employer's HSA deposit each working year, in today's dollars. It goes into the HSA on top of your pay. It is not paid from take-home and is not federal income or FICA wages. A state that taxes HSA contributions (California, New Jersey) taxes it too. It is held to the IRS limit and is 0 in a year you do not work. The Investments section has an input for it. |
 | `YOUR_BACKDOOR_ROTH` | `$7,500` | Annual backdoor Roth IRA conversion. |
@@ -193,7 +190,7 @@ The app sets the housing rows in its *House* section and the monthly spending ro
 
 | Parameter | Default | Description |
 |---|---|---|
-| `MORTGAGE_MONTHLY` | `$0` | Principal + interest + escrow, today. The escrow part (home value × `HOME_CARRYING_COST_PCT`) stays flat in today's dollars; the fixed principal + interest shrinks with `EXPECTED_INFLATION` (METHODOLOGY §4). |
+| `MORTGAGE_MONTHLY` | `$0` | Principal + interest + escrow, today. The escrow part (home value × `HOME_CARRYING_COST_PCT`) stays flat in today's dollars; the fixed principal + interest shrinks with `EXPECTED_INFLATION` ([METHODOLOGY.md](METHODOLOGY.md) §4). |
 | `MORTGAGE_YEARS_REMAINING` | `0` | Years until payoff. When reached, mortgage drops from expenses. |
 | `UTILITIES_MONTHLY` | `$150` | Water, gas, electric, internet, etc. |
 | `YOUR_OTHER_MONTHLY` | `$2,000` | Your personal non-housing spending (food, transportation, hobbies). |
@@ -208,7 +205,7 @@ The app's *Family* section sets these.
 | `CHILDREN` | two children (below) | One entry per child, born or planned; `[]` = child-free. Each entry's fields are below; a field left out takes its `CHILD_DEFAULTS` value. |
 | `years_until_birth` | `3`, `6` | Years from now until the child is born; negative = already born (`-5` is a 5-year-old today). |
 | `monthly_cost` | `$2,100`, `$1,400` | What the child costs each month while living at home (today's dollars, grows with the childcare factor). |
-| `childcare_monthly` | `0` | Paid childcare each month while the child is under `CHILDCARE_END_AGE` (5), on top of `monthly_cost` (today's dollars, grows with the childcare factor). The Family section can suggest a figure for your area (METHODOLOGY 15.4). |
+| `childcare_monthly` | `0` | Paid childcare each month while the child is under `CHILDCARE_END_AGE` (5), on top of `monthly_cost` (today's dollars, grows with the childcare factor). The Family section can suggest a figure for your area ([METHODOLOGY.md](METHODOLOGY.md) §15.4). |
 | `leaves_home_age` | `18` | The child's age when those costs stop. Each child has their own. |
 | `college_funding_pct` | `0.0` | Share of college you pay (`0` = none, `1` = all). Saved in that child's own 529 from birth to `COLLEGE_START_AGE` (18), then college is paid from it, during working years or retirement; the budget covers anything the 529 can't. |
 | `college_annual_cost` | `$40,000` | One year of college (today's dollars). |
@@ -233,7 +230,7 @@ The app's *Debts* section sets these (the mortgage is not one of them: it stays 
 | `DEBT_EXTRA_MONTHLY` | `0` | Paid every month on top of the minimums, until the debts are gone. |
 | `DEBT_STRATEGY` | `"avalanche"` | Where the extra (and each paid-off debt's freed minimum) goes: `"avalanche"` = highest APR first, `"snowball"` = smallest balance first. |
 
-Each month the plan pays every minimum plus the extra; the total stays the same until the last debt is paid off, then stops. `debt_payment_for_age(age)` gives a plan year's payments in today's dollars (see METHODOLOGY.md §6.3). Payments are spending: in working years they reduce what is saved (in the *Auto* savings modes; *Manual amounts* invests fixed amounts, so as with any spending they only matter when spending passes take-home), and in retirement they are withdrawn. The math is in `retirement_sim/debts.py`.
+Each month the plan pays every minimum plus the extra; the total stays the same until the last debt is paid off, then stops. `debt_payment_for_age(age)` gives a plan year's payments in today's dollars (see [METHODOLOGY.md](METHODOLOGY.md) §6.3). Payments are spending: in working years they reduce what is saved (in the *Auto* savings modes; *Manual amounts* invests fixed amounts, so as with any spending they only matter when spending passes take-home), and in retirement they are withdrawn. The math is in `retirement_sim/debts.py`.
 
 ---
 
@@ -322,7 +319,7 @@ All returns are **real** (inflation-adjusted) **arithmetic** means. The simulati
 | `housing` | `0.0275` | 0.00% (flat) | Utilities, home value growth. |
 | `childcare` | `0.04` | 1.25% | Child expenses while kids are home. |
 
-> **Frozen-nominal thresholds (limitation).** Statutory amounts specified in nominal dollars that are not CPI-indexed in reality decay in this real frame, so they tighten over time: **NIIT** and the **Additional Medicare Tax** ($250k MFJ), the **Social Security taxation** provisional-income thresholds ($32k–$44k MFJ), the child-tax-credit phase-out, the $2,500 student-loan cap and the 2025–2028 **senior deduction**. IRMAA tiers are indexed and held flat. This is a conservative, realistic bias. See `METHODOLOGY.md` §4.
+> **Frozen-nominal thresholds (limitation).** Statutory amounts specified in nominal dollars that are not CPI-indexed in reality decay in this real frame, so they tighten over time: **NIIT** and the **Additional Medicare Tax** ($250k MFJ), the **Social Security taxation** provisional-income thresholds ($32k–$44k MFJ), the child-tax-credit phase-out, the $2,500 student-loan cap and the 2025–2028 **senior deduction**. IRMAA tiers are indexed and held flat. This is a conservative, realistic bias. See [METHODOLOGY.md](METHODOLOGY.md) §4.
 
 ---
 
@@ -342,7 +339,7 @@ Get personal estimates from [ssa.gov](https://www.ssa.gov) — log in and downlo
 | `PARTNER_SS_MONTHLY_FRA` | `$1,800` | Partner's monthly benefit at FRA. |
 | `EARLY_SS_AGE` | `62` | Earliest SS claim. ~30% benefit reduction vs FRA. |
 | `DELAYED_SS_AGE` | `70` | Latest SS claim. ~24% benefit increase vs FRA. |
-| `SS_EARNINGS_TEST_ENABLED` | `True` | Earnings test for a claimant under full retirement age who still earns wages: benefits withheld, credited back as a higher benefit from full retirement age (METHODOLOGY §12.4). `False` = full benefit while working. |
+| `SS_EARNINGS_TEST_ENABLED` | `True` | Earnings test for a claimant under full retirement age who still earns wages: benefits withheld, credited back as a higher benefit from full retirement age ([METHODOLOGY.md](METHODOLOGY.md) §12.4). `False` = full benefit while working. |
 | `SS_EARNINGS_TEST_LIMIT` | `$24,480` | 2026 limit: $1 withheld per $2 of wages above it, in the years before the year of full retirement age. |
 | `SS_EARNINGS_TEST_LIMIT_FRA_YEAR` | `$65,160` | 2026 limit for the year of full retirement age (the last whole age before FRA): $1 per $3 above it. |
 
@@ -364,12 +361,12 @@ The taxable part is ordinary income on the recipient's return: federal and state
 
 ## 9. Tax configuration
 
-Federal tables, IRMAA, ACA and every state table (all 50 states and DC) are 2026 figures; see [`DATA_SOURCES.md`](DATA_SOURCES.md). All are held flat in today's dollars (statutory amounts that are never indexed decay; see METHODOLOGY §4). Sources: [`data_sources/2026_verification.md`](data_sources/2026_verification.md). Every filing-status-dependent table follows `FILING_STATUS` ("Married filing jointly" / "Single" / "Head of household").
+Federal tables, IRMAA, ACA and every state table (all 50 states and DC) are 2026 figures; see [`DATA_SOURCES.md`](DATA_SOURCES.md). All are held flat in today's dollars (statutory amounts that are never indexed decay; see [METHODOLOGY.md](METHODOLOGY.md) §4). Sources: [`data_sources/2026_verification.md`](data_sources/2026_verification.md). Every filing-status-dependent table follows `FILING_STATUS` ("Married filing jointly" / "Single" / "Head of household").
 
 | Parameter | Default | Description |
 |---|---|---|
 | `FILING_STATUS` | MFJ | Selects the federal and state brackets, standard deductions, LTCG brackets, Social Security taxability thresholds, NIIT and Additional Medicare thresholds, IRMAA tiers, the Roth IRA phase-out and the Roth conversion target. |
-| `FEDERAL_BRACKETS_BY_STATUS` | 2026 (Rev. Proc. 2025-32) | 10% to $24,800 / $12,400 / $17,700 (joint / single / HOH) ... 37% above $768,700 / $640,600 / $640,600. See `TAX_MODEL.md` §2.1. |
+| `FEDERAL_BRACKETS_BY_STATUS` | 2026 (Rev. Proc. 2025-32) | 10% to $24,800 / $12,400 / $17,700 (joint / single / HOH) ... 37% above $768,700 / $640,600 / $640,600. See [TAX_MODEL.md](TAX_MODEL.md) §2.1. |
 | `STANDARD_DEDUCTION_BY_STATUS` | $32,200 / $16,100 / $24,150 | Federal standard deduction (2026). Age 65+ adds $1,650 per spouse (joint) or $2,050 (single/HOH). |
 | `MODEL_SENIOR_DEDUCTION` | `True` | OBBBA senior deduction: `SENIOR_DEDUCTION_PER_PERSON` $6,000 per person 65+, cut by 6% of MAGI above `SENIOR_DEDUCTION_PHASEOUT_START` ($150k joint / $75k others), tax years 2025 to `SENIOR_DEDUCTION_LAST_YEAR` (2028). Not indexed, so it shrinks in today's dollars. |
 | `LTCG_BRACKETS_BY_STATUS` | 0% to $98,900 / $49,450 / $66,200 | 15% to $613,700 / $545,500 / $579,600, then 20% (2026). |
@@ -409,7 +406,7 @@ Legacy values still work: `"CA"`, `"No state tax"` (zero) and `"Other"` (flat ra
 
 | Parameter | Default | Description |
 |---|---|---|
-| `EARLY_WITHDRAWAL_AGE_401K_IRA` | `59.5` | Age for penalty-free traditional 401k/IRA access. |
+| `EARLY_WITHDRAWAL_AGE_401K_IRA` | `59.5` | Age for penalty-free traditional 401(k)/IRA access. |
 | `EARLY_WITHDRAWAL_PENALTY_401K_IRA` | `0.10` | 10% penalty before that age. |
 | `EARLY_WITHDRAWAL_AGE_HSA` | `65` | Age for penalty-free HSA non-medical withdrawals. |
 | `EARLY_WITHDRAWAL_PENALTY_HSA` | `0.20` | 20% penalty for HSA non-medical before 65. |
@@ -495,8 +492,8 @@ to be zero (converted before they accrue).
 | `ACA_AREA_SILVER_MONTHLY` | `None` | Healthcare by area (2027 plan year). Benchmark Silver price a month at each age 0-64. Set by the app from a ZIP code or state (`HEALTH_AREA`, a UI-only key like `AL:3`; the ZIP is never stored). `None` = the two price inputs above and the 3:1 curve, as before. |
 | `ACA_AREA_TIERS` | `None` | New York and Vermont: `{"single", "spk", "fam"}`, one community rate and its family-tier multiples, in place of the age table. |
 | `ACA_AREA_PLAN_RATIO` | `1.0` | Plan bought / Silver price: 1.0 for Benchmark Silver, the area's Bronze-to-Silver ratio for lowest-cost Bronze (`HEALTH_PLAN`). The credit always follows Silver. |
-| `ACA_AREA_OOP_ANNUAL` | `None` | Out-of-pocket a year at each age 0-64 (Bronze x1.30 included). `None` = `ACA_OOP_PER_PERSON_ANNUAL` per member. |
-| `ACA_PREMIUM_GROWTH_NOMINAL` | `0.06` | Pre-65 marketplace premium growth, nominal, with or without an area (3.25%/yr above inflation, `METHODOLOGY.md` §11). The full price grows before the credit. `None` = premiums grow with healthcare (1.75%/yr above inflation). Medicare, care and out-of-pocket are not affected. |
+| `ACA_AREA_OOP_ANNUAL` | `None` | Out-of-pocket a year at each age 0-64 (Bronze ×1.30 included). `None` = `ACA_OOP_PER_PERSON_ANNUAL` per member. |
+| `ACA_PREMIUM_GROWTH_NOMINAL` | `0.06` | Pre-65 marketplace premium growth, nominal, with or without an area (3.25%/yr above inflation, [METHODOLOGY.md](METHODOLOGY.md) §11). The full price grows before the credit. `None` = premiums grow with healthcare (1.75%/yr above inflation). Medicare, care and out-of-pocket are not affected. |
 | (with an area) | | The app also sets `ACA_APPLICABLE_PCT_BANDS` (Rev. Proc. 2026-26) and `ACA_FPL_FIRST_PERSON` / `ACA_FPL_PER_ADDITIONAL_PERSON` (2026 HHS guidelines; Alaska and Hawaii differ), so the credit table and poverty line move to the 2027 plan year with the prices. |
 
 ### Long-term care
@@ -542,6 +539,6 @@ Shift from stocks to bonds over retirement.
 
 ## Further reading
 
-- `retirement_sim/config.py` — authoritative source with helper functions (`get_401k_limit`, `calculate_social_security`, `calculate_aca_premium`, etc.).
-- `examples/example_config.py` — sanitized template to copy.
-- `README.md` — getting started and run commands.
+- [`retirement_sim/config.py`](../retirement_sim/config.py) — authoritative source with helper functions (`get_401k_limit`, `calculate_social_security`, `calculate_aca_premium`, etc.).
+- [`examples/example_config.py`](../examples/example_config.py) — sanitized template to copy.
+- [`README.md`](../README.md) — getting started and run commands.

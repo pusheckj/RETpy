@@ -1,10 +1,27 @@
 name: CI
 
+# Three validation tiers (docs/CI_WORKFLOW.md):
+#   quick    -- every run: syntax/compile + ruff on changed Python files.
+#               No app dependencies, so it answers in ~1-2 minutes.
+#   standard -- pull requests: only the tests mapped from the diff
+#               (tools/ci_affected_tests.py), in as many fast shards as
+#               the selection warrants (1-6), plus the selected files'
+#               slow/integration tests. Docs-only PRs run no test jobs.
+#   full     -- pushes to main, the nightly schedule, manual dispatch,
+#               and PRs labelled `full-regression`: every test file in
+#               6 fast shards plus the whole slow/integration tier.
+# Core/shared or unmappable PR changes also fall back to full, so a
+# mapping gap is caught before merge, and main/nightly catch the rest.
 on:
   push:
+    branches: [main]  # PR branches run via pull_request only (no duplicates)
   pull_request:
+    types: [opened, synchronize, reopened, labeled]
+  schedule:
+    - cron: "0 7 * * *"  # nightly full regression (~2am US Central)
+  workflow_dispatch:  # manual run = full suite
 
-# A new push to a PR supersedes the old run; pushes to main always finish.
+# A new push to a PR supersedes the old run; main and nightly always finish.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
@@ -16,21 +33,101 @@ env:
   PYTHONHASHSEED: "0"          # reproducible set/dict iteration in tests
   RETIREMENT_SIM_BG_EXTRAS: "0"  # AppTests step follow-ups synchronously (conftest default too)
   RETIREMENT_SIM_DISK_CACHE: "0" # no repo-root .sim_cache: cold/warm must not depend on order
+  BASE_SHA: ${{ github.event.pull_request.base.sha }}
+  HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+  # Full tier unless this is an ordinary PR (see header).
+  IS_FULL: ${{ github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'full-regression') }}
 
 jobs:
-  # Ordinary CI: everything except the slow full-Monte-Carlo tests and the
-  # integration tests (real process pools, real Streamlit Runtime), split
-  # into file shards that run in parallel, each in a fresh process.
+  # Decide the tier shape once, with no dependencies installed: mode,
+  # how many fast shards the selection warrants, and whether the slow
+  # tier has anything to run. Test jobs below consume this plan, so a
+  # docs-only PR pays for zero test jobs instead of seven empty ones.
+  plan:
+    name: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      mode: ${{ steps.plan.outputs.mode }}
+      shards: ${{ steps.plan.outputs.shards }}
+      shard_count: ${{ steps.plan.outputs.shard_count }}
+      slow: ${{ steps.plan.outputs.slow }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0  # selector diffs PR head against its base
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"   # same as the hosted app
+      - name: Select tests
+        id: plan
+        run: |
+          if [ "$IS_FULL" = "true" ]; then
+            PLAN=$(python tools/ci_affected_tests.py --explain --full --plan)
+          else
+            PLAN=$(python tools/ci_affected_tests.py --explain --plan \
+              --base "$BASE_SHA" --head "$HEAD_SHA")
+          fi
+          echo "$PLAN"
+          echo "mode=$(echo "$PLAN" | python -c 'import json,sys; print(json.load(sys.stdin)["mode"])')" >> "$GITHUB_OUTPUT"
+          echo "shards=$(echo "$PLAN" | python -c 'import json,sys; print(json.dumps(json.load(sys.stdin)["shards"]))')" >> "$GITHUB_OUTPUT"
+          echo "shard_count=$(echo "$PLAN" | python -c 'import json,sys; print(json.load(sys.stdin)["shard_count"])')" >> "$GITHUB_OUTPUT"
+          echo "slow=$(echo "$PLAN" | python -c 'import json,sys; print(str(json.load(sys.stdin)["slow"]).lower())')" >> "$GITHUB_OUTPUT"
+
+  # Quick tier: syntax for the whole tree plus ruff on the Python files
+  # this change touched (ruff has pre-existing findings tree-wide, so it
+  # gates changed files only; see CONTRIBUTING.md). No app dependencies.
+  quick:
+    name: quick
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install ruff
+        run: pip install ruff==0.6.9
+      - name: Compile and lint changed files
+        run: |
+          python -m compileall -q retirement_sim ui tools tests
+          # Ruff gates changed LINES only: touched legacy files carry
+          # pre-existing findings, so whole-file lint fails every PR
+          # that edits one (PR #20: 530 findings, 4 introduced).
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            python tools/ci_ruff_changed.py --base "$BASE_SHA" --head "$HEAD_SHA"
+          elif [ "${{ github.event_name }}" = "push" ]; then
+            if git rev-parse -q --verify 'HEAD~1' >/dev/null; then
+              python tools/ci_ruff_changed.py --diff-range 'HEAD~1...HEAD'
+            else
+              echo "No parent commit to diff; skipping ruff."
+            fi
+          else
+            echo "No diff for this event; skipping ruff."
+          fi
+
+  # Standard/full fast tier: everything except the slow full-Monte-Carlo
+  # tests and the integration tests (real process pools, real Streamlit
+  # Runtime), split into duration-balanced file shards that run in
+  # parallel, each in a fresh process. The plan job picks the shard
+  # count; docs-only PRs skip this job entirely.
   fast:
-    name: fast (shard ${{ matrix.shard }}/6)
+    name: fast (shard ${{ matrix.shard }})
+    needs: plan
+    if: needs.plan.outputs.shard_count != '0'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        shard: [0, 1, 2, 3, 4, 5]
+        shard: ${{ fromJSON(needs.plan.outputs.shards) }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0  # selector diffs PR head against its base
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"   # same as the hosted app
@@ -39,11 +136,24 @@ jobs:
       - name: Install dependencies
         run: pip install -r ui/requirements.txt pytest==8.3.4 pytest-timeout==2.3.1
       - name: Run tests
-        run: >-
-          pytest $(python tools/ci_test_shard.py ${{ matrix.shard }} 6)
-          -q -ra --durations=50 --timeout=900
-          -m "not slow and not integration and not e2e"
-          --junitxml=junit-fast-${{ matrix.shard }}.xml
+        run: |
+          if [ "$IS_FULL" = "true" ]; then
+            FILES=$(python tools/ci_affected_tests.py --explain --full \
+              --shard ${{ matrix.shard }} ${{ needs.plan.outputs.shard_count }})
+          else
+            FILES=$(python tools/ci_affected_tests.py --explain \
+              --base "$BASE_SHA" --head "$HEAD_SHA" \
+              --shard ${{ matrix.shard }} ${{ needs.plan.outputs.shard_count }})
+          fi
+          if [ -z "$FILES" ]; then
+            echo "No affected tests in this shard; skipping."
+            exit 0
+          fi
+          echo "$FILES"
+          pytest $FILES \
+            -q -ra --durations=50 --timeout=900 \
+            -m "not slow and not integration and not e2e" \
+            --junitxml=junit-fast-${{ matrix.shard }}.xml
       - name: Upload JUnit results
         if: failure()
         uses: actions/upload-artifact@v4
@@ -52,16 +162,22 @@ jobs:
           path: junit-fast-${{ matrix.shard }}.xml
           retention-days: 7
 
-  # The expensive tier, still on every push/PR but in parallel with the fast
-  # shards instead of serially after them: slow full-Monte-Carlo tests plus
-  # integration tests (real worker pools, real Streamlit Runtime lifecycle).
+  # The expensive tier, in parallel with the fast shards instead of
+  # serially after them: slow full-Monte-Carlo tests plus integration
+  # tests (real worker pools, real Streamlit Runtime lifecycle). On PRs
+  # only the selected files' slow/integration tests run, and the job is
+  # skipped when the selection has none; full runs them all.
   # Browser e2e tests stay opt-in via RUN_E2E=1 (see tests/e2e/).
   slow-integration:
     name: slow + integration
+    needs: plan
+    if: needs.plan.outputs.slow == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0  # selector diffs PR head against its base
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
@@ -70,10 +186,23 @@ jobs:
       - name: Install dependencies
         run: pip install -r ui/requirements.txt pytest==8.3.4 pytest-timeout==2.3.1
       - name: Run tests
-        run: >-
-          pytest tests/ -q -ra --durations=50 --timeout=1200
-          -m "(slow or integration) and not e2e"
-          --junitxml=junit-slow-integration.xml
+        run: |
+          if [ "$IS_FULL" = "true" ]; then
+            FILES=$(python tools/ci_affected_tests.py --explain --full \
+              --tier slow)
+          else
+            FILES=$(python tools/ci_affected_tests.py --explain --tier slow \
+              --base "$BASE_SHA" --head "$HEAD_SHA")
+          fi
+          if [ -z "$FILES" ]; then
+            echo "No affected slow/integration tests; skipping."
+            exit 0
+          fi
+          echo "$FILES"
+          pytest $FILES \
+            -q -ra --durations=50 --timeout=1200 \
+            -m "(slow or integration) and not e2e" \
+            --junitxml=junit-slow-integration.xml
       - name: Upload JUnit results
         if: failure()
         uses: actions/upload-artifact@v4

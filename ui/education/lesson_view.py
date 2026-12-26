@@ -7,6 +7,8 @@ text description so meaning never depends on seeing a chart.
 """
 from __future__ import annotations
 
+from education.md import esc
+
 STEP_TITLES = [
     ("concept", "1. The idea, in plain English"),
     ("why_it_matters", "2. Why it matters for your retirement"),
@@ -46,22 +48,47 @@ def summary_lines(summary) -> list[str]:
     return [f"**{label}:** {summary[key]}" for key, label in labels if summary.get(key)]
 
 
-def _render_visualization(st, viz) -> None:
+def _seed(st):
+    try:
+        from education.profile_context import exercise_defaults
+        return exercise_defaults(st.session_state)
+    except Exception:
+        return None
+
+
+def _render_visualization(st, viz, seed=None) -> None:
     if isinstance(viz, str):
-        st.markdown(viz)
+        st.markdown(esc(viz))
         return
     if viz.get("title"):
-        st.markdown(f"**{viz['title']}**")
-    # Description first: the chart is an aid, never the only carrier of meaning.
-    for field in ("description", "alt_text"):
-        if viz.get(field):
-            st.markdown(viz[field])
-    data = viz.get("data") or viz.get("series")
-    if data:
+        st.markdown(f"**{esc(viz['title'])}**")
+    # Diagram first; alt text stays as the caption so meaning never
+    # depends on seeing the chart. The long description is not repeated
+    # when a diagram draws; it is the fallback when none does.
+    drawn = False
+    try:
+        from education.diagrams import render_diagram
+    except Exception:
         try:
-            st.bar_chart(data)
+            from diagrams import render_diagram  # type: ignore
         except Exception:
-            st.write(data)
+            render_diagram = None
+    if render_diagram is not None:
+        try:
+            try:
+                drawn = render_diagram(st, viz, seed=seed)
+            except TypeError:
+                drawn = render_diagram(st, viz)
+        except Exception:
+            drawn = False
+    if not drawn:
+        if viz.get("description"):
+            st.markdown(esc(viz["description"]))
+        data = viz.get("data") or viz.get("series")
+        if data:
+            st.json(data)  # data fallback; not markdown, no $ math
+    if viz.get("alt_text") and not (seed and drawn):
+        st.caption(esc(viz["alt_text"]))
 
 
 # Lessons whose experiment maps onto a real exercise (exercises.py, which
@@ -87,22 +114,22 @@ def _render_body(st, body) -> None:
     (example {title, body}; connect {prompt, fallback})."""
     if isinstance(body, dict):
         if body.get("title"):
-            st.markdown(f"**{body['title']}**")
+            st.markdown(f"**{esc(body['title'])}**")
         for field in ("body", "prompt", "fallback"):
             if body.get(field):
-                st.markdown(str(body[field]))
+                st.markdown(esc(body[field]))
         return
-    st.markdown(str(body))
+    st.markdown(esc(body))
 
 
 def _render_experiment(st, lesson, experiment) -> None:
     if isinstance(experiment, str):
-        st.markdown(experiment)
+        st.markdown(esc(experiment))
         return
     if experiment.get("title"):
-        st.markdown(f"**{experiment['title']}**")
+        st.markdown(f"**{esc(experiment['title'])}**")
     if experiment.get("instructions"):
-        st.markdown(experiment["instructions"])
+        st.markdown(esc(experiment["instructions"]))
     st.caption("Hypothetical exercise. It cannot change your saved plan.")
     exercise_id = (experiment.get("exercise_id") or lesson.get("exercise_id")
                    or LESSON_EXERCISES.get(lesson.get("id")))
@@ -115,66 +142,140 @@ def _render_experiment(st, lesson, experiment) -> None:
             except Exception:
                 render_exercise = None
         if render_exercise is not None:
-            render_exercise(exercise_id)
+            seed = _seed(st)
+            if seed:
+                st.caption("Starting from your entered values — "
+                           "change them freely; your plan is untouched.")
+            render_exercise(exercise_id, defaults=seed)
             if experiment.get("observe"):
-                st.markdown(f"**What to observe:** {experiment['observe']}")
+                st.markdown(f"**What to observe:** {esc(experiment['observe'])}")
             return
-    # No mapped exercise: sandbox inputs only, hypothetical, no invented math.
+    # No mapped exercise: live calculator seeded from entered values
+    # (exercise_defaults, via interactive.seeded_defaults).
+    try:
+        from education.interactive import render_interactive
+        if render_interactive(st, lesson, experiment):
+            if experiment.get("observe"):
+                st.markdown(f"**What to observe:** {esc(experiment['observe'])}")
+            return
+    except Exception:
+        pass
+    seed = _seed(st) or {}
     for field in experiment.get("inputs", []):
+        value = float(seed.get(field.get("name"), field.get("default", 0)) or 0)
+        if field.get("minimum") is not None:
+            value = max(float(field["minimum"]), value)
+        if field.get("maximum") is not None:
+            value = min(float(field["maximum"]), value)
+        key = f"exp-{lesson.get('id')}-{field.get('name')}"
+        try:
+            from education.profile_context import sync_seeded_widget
+            value = sync_seeded_widget(st.session_state, key, value)
+        except Exception:
+            pass
         st.number_input(
             field.get("label", field.get("name", "Value")),
-            value=float(field.get("default", 0)),
+            value=value,
             min_value=float(field["minimum"]) if field.get("minimum") is not None else None,
             max_value=float(field["maximum"]) if field.get("maximum") is not None else None,
-            key=f"exp-{lesson.get('id')}-{field.get('name')}",
+            key=key,
         )
     if experiment.get("observe"):
-        st.markdown(f"**What to observe:** {experiment['observe']}")
+        st.markdown(f"**What to observe:** {esc(experiment['observe'])}")
 
 
-def render_lesson(lesson: dict, *, progress=None, on_complete=None, on_check=None) -> None:
+def render_lesson(lesson: dict, *, progress=None, on_complete=None, on_check=None,
+                  on_attempt=None, on_interaction=None) -> None:
     """Render one lesson. ``progress`` is a mutable set-like of completed
     lesson ids (or None); ``on_complete(lesson_id)`` records completion."""
     import streamlit as st
 
-    st.header(lesson.get("title", "Lesson"))
+    st.header(esc(lesson.get("title", "Lesson")))
     minutes = lesson.get("minutes")
     if minutes:
         st.caption(f"About {minutes} minutes. Take it at your own pace.")
     if lesson.get("covers"):
-        st.markdown("**This lesson covers:** " + ", ".join(lesson["covers"]))
+        st.markdown("**This lesson covers:** " + esc(", ".join(lesson["covers"])))
+
+    plan = None
+    try:
+        from education.framework import plan_for_lesson
+        plan = plan_for_lesson(lesson)
+    except Exception:
+        plan = None
 
     for key, title, body in lesson_sections(lesson):
         st.subheader(title)
+        if key == "visualization" and plan is not None and plan.prediction:
+            # Predict before the reveal (diagram/example outcome).
+            try:
+                from education.framework import render_prediction
+                render_prediction(st, plan.prediction, on_attempt=on_attempt)
+            except Exception:
+                pass
         if key == "visualization":
-            _render_visualization(st, body)
+            _render_visualization(st, body, seed=_seed(st))
         elif key == "connect":
             try:
                 from education.profile_context import render_connect
                 render_connect(st, lesson)
             except Exception:
                 _render_body(st, body)
+        elif key == "example":
+            _render_body(st, body)
+            seed = _seed(st)
+            f = (seed or {}).get("_facts") or {}
+            bits = []
+            if f.get("investable"):
+                bits.append(f"investable ${f['investable']:,.0f}")
+            if f.get("annual_spending"):
+                bits.append(f"spending ${f['annual_spending']:,.0f}/yr")
+            if f.get("income_gap"):
+                bits.append(f"gap ${f['income_gap']:,.0f}/yr from savings")
+            if bits:
+                st.caption(esc("Your starting point: " + " · ".join(bits) + "."))
         elif key == "experiment":
             _render_experiment(st, lesson, body)
+            if plan is not None and plan.branch:
+                try:
+                    from education.framework import render_branch
+                    render_branch(st, plan.branch, on_attempt=on_attempt)
+                except Exception:
+                    pass
+            if on_interaction is not None:
+                marker = f"_edu_interacted_{lesson.get('id')}"
+                if not st.session_state.get(marker):
+                    st.session_state[marker] = True
+                    on_interaction(lesson.get("id"))
         elif key == "knowledge_checks":
             for i, check in enumerate(body):
-                st.markdown(f"**Question {i + 1}.** {check.get('question', '')}")
+                st.markdown(f"**Question {i + 1}.** {esc(check.get('question', ''))}")
+                options = [esc(o) for o in check.get("options", [])]
                 choice = st.radio(
                     "Choose one answer",
-                    check.get("options", []),
+                    options,
                     index=None,
                     key=f"check-{lesson.get('id')}-{i}",
                 )
                 if choice is not None:
                     correct, feedback = check_answer(
-                        check, check["options"].index(choice)
+                        check, options.index(choice)
                     )
-                    st.markdown(feedback)
-                    if on_check is not None:
+                    st.markdown(esc(feedback))
+                    marker = f"_edu_check_recorded_{lesson.get('id')}-{i}"
+                    if on_check is not None and st.session_state.get(marker) != choice:
+                        st.session_state[marker] = choice
                         on_check(lesson.get("id"), correct)
         elif key == "summary":
+            if plan is not None and plan.reflection:
+                try:
+                    from education.framework import render_reflection
+                    render_reflection(st, plan.reflection,
+                                      on_attempt=on_attempt)
+                except Exception:
+                    pass
             for line in summary_lines(body):
-                st.markdown(line)
+                st.markdown(esc(line))
         else:
             _render_body(st, body)
 
@@ -189,11 +290,11 @@ def render_lesson(lesson: dict, *, progress=None, on_complete=None, on_check=Non
                     lines.append(f"- [{src.get('publisher', '')}: {src.get('title', '')}]"
                                  f"({src.get('url', '')}) — {src.get('applies', '')}")
             if lines:
-                st.markdown("**Sources**\n" + "\n".join(lines))
+                st.markdown(esc("**Sources**\n" + "\n".join(lines)))
         except Exception:
             pass
     if lesson.get("glossary_terms"):
-        st.markdown("**Words used here:** " + ", ".join(lesson["glossary_terms"]))
+        st.markdown("**Words used here:** " + esc(", ".join(lesson["glossary_terms"])))
     if on_complete is not None:
         done = progress is not None and lesson.get("id") in progress
         label = "Completed ✓ — mark again" if done else "Mark this lesson complete"

@@ -9,6 +9,8 @@ present, callers fall back to the lesson's generic prompt.
 """
 from __future__ import annotations
 
+from education.md import esc
+
 import copy
 from collections.abc import Mapping
 
@@ -74,6 +76,11 @@ def facts(overrides: Mapping) -> dict:
         cola = _num(overrides, "YOUR_PENSION_COLA_PCT", "PARTNER_PENSION_COLA_PCT")
         if cola is not None:
             out["pension_cola_pct"] = cola
+    # YOUR/PARTNER_OTHER_INCOME stops at retirement in the engine, so it
+    # is deliberately not seeded as recurring retirement income.
+    discretionary = _num(overrides, "SPEND_DISCRETIONARY_MONTHLY")
+    if discretionary:
+        out["discretionary_annual"] = discretionary * 12
     spending = _num(overrides, "CURRENT_ANNUAL_EXPENSES",
                     "RETIREMENT_ANNUAL_EXPENSES")
     if spending is None:
@@ -184,13 +191,13 @@ def render_connect(st, lesson: dict) -> None:
     """Connect step: prompt, your numbers when available, else fallback."""
     connect = lesson.get("connect") or {}
     if connect.get("prompt"):
-        st.markdown(str(connect["prompt"]))
+        st.markdown(esc(connect["prompt"]))
     lines = connect_lines(lesson, snapshot(st.session_state))
     if lines:
         st.markdown("**From your saved plan** (read-only; lessons never change it):")
-        st.markdown("\n".join(lines))
+        st.markdown(esc("\n".join(lines)))
     elif connect.get("fallback"):
-        st.markdown(str(connect["fallback"]))
+        st.markdown(esc(connect["fallback"]))
 
 
 def sandbox_seed(session_state) -> dict | None:
@@ -217,4 +224,138 @@ def sandbox_seed(session_state) -> dict | None:
         seed["annual_withdrawal"] = f["income_gap"]
     if f.get("stock_allocation") is not None:
         seed["stock_alloc"] = min(1.0, max(0.0, float(f["stock_allocation"])))
+    accounts = account_rows(snap["overrides"])
+    if accounts:
+        seed["accounts"] = accounts
     return seed or None
+
+
+# Override key -> (display name, exercise account kind).
+_ACCOUNT_ROWS = (
+    ("YOUR_CASH", "Your cash", "savings"),
+    ("PARTNER_CASH", "Partner cash", "savings"),
+    ("YOUR_401K", "Your 401(k)", "401k"),
+    ("PARTNER_401K", "Partner 401(k)", "401k"),
+    ("YOUR_TRADITIONAL_IRA", "Your traditional IRA", "traditional_ira"),
+    ("PARTNER_TRADITIONAL_IRA", "Partner traditional IRA", "traditional_ira"),
+    ("YOUR_ROTH_IRA", "Your Roth IRA", "roth_ira"),
+    ("PARTNER_ROTH_IRA", "Partner Roth IRA", "roth_ira"),
+    ("YOUR_ROTH_401K", "Your Roth 401(k)", "roth_401k"),
+    ("PARTNER_ROTH_401K", "Partner Roth 401(k)", "roth_401k"),
+    ("YOUR_BROKERAGE", "Your brokerage", "brokerage"),
+    ("PARTNER_BROKERAGE", "Partner brokerage", "brokerage"),
+    ("YOUR_HSA", "Your HSA", "hsa"),
+    ("PARTNER_HSA", "Partner HSA", "hsa"),
+    ("HOME_VALUE", "Home", "home"),
+)
+
+
+def account_rows(overrides: Mapping) -> list[dict]:
+    """Entered account balances as exercise rows (nonzero only, copied)."""
+    rows = []
+    for key, name, kind in _ACCOUNT_ROWS:
+        value = _num(overrides, key)
+        if value:
+            rows.append({"name": name, "kind": kind, "balance": float(value)})
+    return rows
+
+
+def exercise_defaults(session_state) -> dict | None:
+    """Starting values for lesson exercises/diagrams from entered data.
+
+    Planner overrides first; Money check-up answers fill gaps (cash and
+    spending) when the planner has none. Returns None when hide-amounts
+    is on (editable widgets would expose raw values) or nothing was
+    entered, so callers keep the generic example. Never mutates state.
+    """
+    snap = snapshot(session_state)
+    if snap["hide_amounts"]:
+        return None
+    seed = sandbox_seed(session_state) or {}
+    f = facts(snap["overrides"])
+    # Check-up fallback: only when it differs from the fictional example.
+    try:
+        simple = session_state.get("simple_inputs") or {}
+    except Exception:
+        simple = {}
+    if isinstance(simple, Mapping) and simple:
+        cash = _num(simple, "cash_savings")
+        monthly = (_num(simple, "needs_monthly") or 0) + (_num(simple, "wants_monthly") or 0)
+        entered = (cash not in (None, 3500.0) or monthly not in (0, 3300.0))
+        if entered:
+            if cash and "cash" not in f:
+                f["cash"] = cash
+                seed.setdefault("accounts", [{"name": "Cash savings",
+                                              "kind": "savings",
+                                              "balance": float(cash)}])
+                seed.setdefault("starting_balance", float(cash))
+            if monthly and "annual_spending" not in f:
+                f["annual_spending"] = monthly * 12
+                seed.setdefault("annual_spending", monthly * 12)
+                seed.setdefault("annual_expenses", monthly * 12)
+                wants = _num(simple, "wants_monthly")
+                if wants and "discretionary_annual" not in f:
+                    f["discretionary_annual"] = wants * 12
+    if not seed and not f:
+        return None
+    # Aliases matching content experiment field names (percent = 0-100).
+    aliases = {
+        "traditional_balance": f.get("traditional"),
+        "roth_balance": f.get("roth"),
+        "brokerage_balance": f.get("brokerage"),
+        "cash_savings": f.get("cash"),
+        "savings_balance": f.get("cash"),
+        "home_value": f.get("home_value"),
+        "total_debts": f.get("mortgage"),
+        "investable_assets": f.get("investable"),
+        "portfolio_value": f.get("investable"),
+        "essential_spending": f.get("annual_spending"),
+        "guaranteed_income": (f.get("social_security_annual", 0)
+                              + f.get("pension_annual", 0)) or None,
+        "monthly_gap": (f["income_gap"] / 12) if f.get("income_gap") else None,
+        "initial_withdrawal": f.get("income_gap"),
+        "first_year_withdrawal": f.get("income_gap"),
+        "horizon_years": f.get("planning_horizon_years"),
+        "years": f.get("planning_horizon_years"),
+    }
+    for key, value in aliases.items():
+        if value:
+            seed.setdefault(key, float(value))
+    if f.get("stock_allocation") is not None:
+        seed["stock_share"] = seed["stock_target"] = round(
+            min(1.0, max(0.0, f["stock_allocation"])) * 100)
+    if f.get("inflation") is not None:
+        seed["inflation_rate"] = round(f["inflation"] * 100, 2)
+    if f.get("investable") and not seed.get("annual_withdrawal"):
+        seed["annual_withdrawal"] = round(f["investable"] * 0.04)
+    seed["_facts"] = f
+    return seed
+
+
+_SEEDED_WIDGETS_KEY = "_education_seeded_widgets"
+
+
+def sync_seeded_widget(session_state, key, default):
+    """Reseed a lesson widget when the entered profile arrives/changes.
+
+    Streamlit keeps a keyed widget's first value for the whole session and
+    ignores later ``value=`` defaults, so a lesson opened before a profile
+    was loaded (or before planner values were entered) stayed on the
+    generic example forever. Track the last value we seeded per key: if
+    the widget still holds it, the visitor never edited it, so follow the
+    new seed; if it differs, they edited it and their value wins.
+    Call before creating the widget. Returns the value to pass as default.
+    """
+    try:
+        seeded = session_state.get(_SEEDED_WIDGETS_KEY)
+        if not isinstance(seeded, dict):
+            seeded = {}
+            session_state[_SEEDED_WIDGETS_KEY] = seeded
+        if key in session_state and key in seeded \
+                and session_state[key] != seeded[key]:
+            return session_state[key]  # visitor's own edit; keep it
+        session_state[key] = default
+        seeded[key] = default
+    except Exception:
+        pass
+    return default

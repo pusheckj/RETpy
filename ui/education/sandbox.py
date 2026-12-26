@@ -79,6 +79,26 @@ class Sandbox:
         """Restore the seeded inputs; saved scenarios are kept."""
         self.inputs = copy.deepcopy(self._seed)
 
+    def reseed(self, profile=None) -> bool:
+        """Follow a profile loaded/entered after the sandbox was created.
+
+        Fields the visitor has not edited (still at the old seed) take the
+        new profile values; edited fields keep the visitor's numbers.
+        The seed itself always moves, so Reset returns to the new profile.
+        Returns True when any current input changed.
+        """
+        if not profile:
+            return False
+        new_seed = Sandbox.from_profile(profile).inputs
+        changed = False
+        for name in SEED_FIELDS:
+            if self.inputs.get(name) == self._seed.get(name) \
+                    and self.inputs.get(name) != new_seed.get(name):
+                self.inputs[name] = copy.deepcopy(new_seed[name])
+                changed = True
+        self._seed = new_seed
+        return changed
+
     def snapshot(self):
         return copy.deepcopy(self.inputs)
 
@@ -133,6 +153,10 @@ def get_sandbox(session_state, profile=None):
     if not isinstance(sandbox, Sandbox):
         sandbox = Sandbox.from_profile(profile)
         session_state[SESSION_KEY] = sandbox
+    else:
+        # Created on generic defaults before a profile was loaded/entered:
+        # follow it now instead of ignoring the profile forever.
+        sandbox.reseed(profile)
     return sandbox
 
 

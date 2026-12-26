@@ -50,6 +50,7 @@ def test_auto_allocate_uses_the_amounts_the_planner_works_out():
 
 def test_pay_and_retirement_answers_are_yours():
     r = s2f.from_planner(PLANNER)
+    assert r["age"] == 35
     assert r["gross_salary_annual"] == 130_000
     assert abs(r["retirement_contrib_pct"] - 10.0) < 1e-6
     assert abs(r["employer_match_pct"] - 4.0) < 1e-9
@@ -132,5 +133,44 @@ def test_own_checkup_answers_are_never_overwritten(monkeypatch):
     ss2 = {"user_overrides": dict(PLANNER)}
     sm._open_on_own_numbers(ss2)
     ss2[sm.STATE_KEY]["cash_savings"] = 5.0
-    sm._open_on_own_numbers(ss2)                                   # once per session
+    sm._open_on_own_numbers(ss2)                                   # edited answers win
     assert ss2[sm.STATE_KEY]["cash_savings"] == 5.0
+
+
+def test_loaded_profile_seeds_checkup_even_hosted(monkeypatch):
+    # A profile file / device restore sets _full_touched: its balances, income,
+    # spending and age reach the check-up even on the hosted app.
+    import utils.hosting as hosting
+    monkeypatch.setattr(hosting, "is_hosted", lambda: True)
+    ss = {"user_overrides": dict(PLANNER), "_full_touched": True}
+    sm._open_on_own_numbers(ss)
+    got = ss[sm.STATE_KEY]
+    assert got["age"] == 35 and got["cash_savings"] == 30_000
+    assert got["gross_salary_annual"] == 130_000
+    assert got["needs_monthly"] + got["wants_monthly"] > 0
+    assert ss[sm._SYNC_KEY] is None                                # widgets reseed
+
+
+def test_loading_another_profile_reseeds_checkup(monkeypatch):
+    import utils.hosting as hosting
+    monkeypatch.setattr(hosting, "is_hosted", lambda: True)
+    ss = {"user_overrides": dict(PLANNER), "_full_touched": True}
+    sm._open_on_own_numbers(ss)
+    assert ss[sm.STATE_KEY]["gross_salary_annual"] == 130_000
+    # A second profile load replaces overrides and clears the simple section.
+    ss["user_overrides"] = {**PLANNER, "YOUR_AGE": 52, "YOUR_BASE_SALARY": 90_000,
+                            "YOUR_BONUS_AMOUNT": 0, "YOUR_CASH": 7_500, "PARTNER_CASH": 0}
+    ss.pop(sm.STATE_KEY)
+    sm._open_on_own_numbers(ss)
+    assert ss[sm.STATE_KEY]["age"] == 52
+    assert ss[sm.STATE_KEY]["gross_salary_annual"] == 90_000
+    assert ss[sm.STATE_KEY]["cash_savings"] == 7_500
+
+
+def test_restored_checkup_answers_survive_a_loaded_profile(monkeypatch):
+    import utils.hosting as hosting
+    monkeypatch.setattr(hosting, "is_hosted", lambda: True)
+    mine = normalize_inputs({**DEFAULT_INPUTS, "cash_savings": 1_234.0})
+    ss = {"user_overrides": dict(PLANNER), "_full_touched": True, sm.STATE_KEY: mine}
+    sm._open_on_own_numbers(ss)
+    assert ss[sm.STATE_KEY] == mine

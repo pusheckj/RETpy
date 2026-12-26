@@ -114,6 +114,50 @@ def sample_household() -> dict:
     return load_sample_household()
 
 
+def cap_app_simulations(monkeypatch, cap=40):
+    """For full-app AppTests that assert layout/widgets, not numbers.
+
+    The planner's first draw autoruns the primary analysis at production
+    size (500 hosted / 1,000 local paths) and then queues follow-up sweeps
+    (age scan, FI, SWR, mortgage, goal levers) that drain one per rerun.
+    A layout test pays minutes for numbers it never reads. This caps the
+    primary/full analyses at ``cap`` real engine paths -- same result
+    shape, same rendering paths, seeded as usual -- and stubs the
+    follow-up plans as already done with an empty result (their own
+    tests cover them: test_deferred_scan, test_fi_number,
+    test_results_tiles_wording, test_goal_levers_card, test_bg_extras).
+
+    Do NOT use in a test that asserts a success rate, an earliest age, or
+    any follow-up result: those keep production-size runs.
+    """
+    if _UI not in sys.path:
+        sys.path.insert(0, _UI)
+    from utils import sim_runner as sr
+
+    original = getattr(sr, "plan_primary_analysis", None)
+    if original is not None:
+        def capped(overrides, n_simulations=1000, *args, _orig=original, **kwargs):
+            return _orig(overrides, min(int(n_simulations), cap), *args, **kwargs)
+
+        monkeypatch.setattr(sr, "plan_primary_analysis", capped)
+    # plan_full_analysis is the what-if baseline follow-up in the app (it
+    # carries its own 51-age scan, so capping its path count barely helps);
+    # stub it with the other follow-ups.
+    for name in ("plan_full_analysis", "plan_age_scan", "plan_networth_analysis",
+                 "plan_swr_analysis", "plan_mortgage_paydown"):
+        if hasattr(sr, name):
+            monkeypatch.setattr(
+                sr, name,
+                lambda *a, _kind=name, **k: sr.Plan(_kind, (), {}, result={}))
+    try:
+        from utils import goal_levers
+        monkeypatch.setattr(
+            goal_levers, "plan_goal_levers",
+            lambda *a, **k: sr.Plan("levers", (), {}, result={}))
+    except Exception:  # pragma: no cover - goal levers always present today
+        pass
+
+
 def _side_panel():
     import importlib
     import os

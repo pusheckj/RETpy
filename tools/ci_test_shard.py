@@ -39,11 +39,11 @@ WEIGHTS = {
     # Restore autorun AppTests, split three ways 2026-12-24: at 4 shards the
     # estimated 25.7m/shard still timed shard 0 out twice on PR #18 (weights
     # understated post-validation sim cost), so CI now runs 6 fast shards.
-    "test_persist_apptest.py": 380,
-    "test_persist_apptest_b.py": 520,   # shard 2 cancelled at 30m 2026-12-25; was 380
-    "test_persist_apptest_c.py": 380,
-    "test_persist_tiles.py": 300,       # same shard-2 timeout; was 180         # view/tile tests; income-tile AppTest split out below
-    "test_persist_income_tile.py": 420,   # one full-app restore+autorun run (309s on a slow VM)
+    "test_persist_apptest.py": 90,    # capped sims (conftest.cap_app_simulations) 2026-12-25
+    "test_persist_apptest_b.py": 90,  # capped sims 2026-12-25; was 520
+    "test_persist_apptest_c.py": 90,  # capped sims 2026-12-25
+    "test_persist_tiles.py": 120,     # capped sims 2026-12-25; was 300
+    "test_persist_income_tile.py": 90,  # capped sims 2026-12-25; was 420
     "test_education_ux.py": 60,           # dashboard/lesson AppTests (no simulation)
     "test_education_integration.py": 60,  # Learn-mode AppTests (no simulation)
     "test_education_sandbox_panel.py": 60,  # dashboard/panel AppTests (no simulation)
@@ -55,14 +55,14 @@ WEIGHTS = {
     "test_fi_number.py": 170,           # was 110
     "test_assumption_presets_ui.py": 60,  # planner AppTest is integration now
     "test_autorun_once.py": 30,           # stopped-run AppTest is integration now
-    "test_mode_switch_sidebar.py": 220,  # planner-radios test measured 212s
-    "test_collapsible_tiles.py": 200,
+    "test_mode_switch_sidebar.py": 60,  # capped sims 2026-12-25; was 220
+    "test_collapsible_tiles.py": 60,  # capped sims 2026-12-25
     "test_debts_ui.py": 120,
-    "test_top_card_layout.py": 210,       # cold planner draw 168.8s pre-validation, +25% sim cost
+    "test_top_card_layout.py": 60,    # capped sims 2026-12-25; was 210
     "test_freedom_milestones_section.py": 70,
     "test_bg_extras.py": 20,              # lifecycle tests are tiny-plan unit tests now
     "test_welcome_routing.py": 20,        # welcome screen only, no simulation
-    "test_theme_persistence.py": 80,  # dark-mode test measured 71.1s/79.2s in CI
+    "test_theme_persistence.py": 40,  # capped sims 2026-12-25; was 80
     "test_guided_setup.py": 40,
     "test_r2_debts_flows.py": 60,     # check-up trip test: 20.2s one run, >120s a run the next
     "test_privacy.py": 150,
@@ -70,7 +70,7 @@ WEIGHTS = {
     "test_stable_slots.py": 120,
     "test_page_script.py": 180,         # cold planner AppTest; was 60
     "test_profile_selectbox_echo.py": 60,
-    "test_investments_section.py": 150,   # planner sidebar test measured 200.6s total in CI (slow runner)
+    "test_investments_section.py": 60,  # capped sims 2026-12-25; was 150
     "test_consistent_numbers.py": 80,
     "test_ui_seam.py": 60,
 }

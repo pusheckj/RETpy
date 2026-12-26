@@ -4,6 +4,138 @@ All notable changes to this project will be documented in this file. Format: [Ke
 
 ## [Unreleased]
 
+### Added (Learn rebuild architecture: 6 sections, 15 topics, 5 tools)
+- New Learn navigation ("Retirement, understood."): Start here, Continue exploring, Explore by subject (Income planning / Investing / Taxes / Healthcare / Financial protection / All topics), and a standard topic template (question, why it matters, explore, what to examine, interpretation, further detail, related topics) with no quiz, score, or required order. Catalog, tool registry, and shared tool layout (assumptions / analysis / key results / methodology, input provenance and nominal-vs-real labelling) in `ui/education/topics.py`, `topic_view.py`, `tool_layout.py`; progress schema v3 remembers the last topic/tool. All 42 previous lessons stay reachable in a reference library and are mapped onto topics. Flagship tool analysis slots register as Agents 3-5 land them; until then topics state inputs/outputs with no illustrative results.
+- Tests: `tests/test_education_topics.py`.
+
+
+### Added (Learn 15-topic curriculum content)
+- New data-only topic curriculum (`ui/education/topics_content.py`, overlaid onto the catalog): six sections and fifteen decision topics in the standard question/context/analysis/assumptions/interpretation/further-detail/related template, each linked to one of the five flagship analytical tools, with input-provenance labels (your input / RETpy-derived / illustrative default), stated dollar basis, limitations, and authoritative sources. No quizzes, scores, or completion gates. Every existing lesson is mapped to exactly one topic (`legacy_lesson_ids`) so the reorganization discards nothing.
+- Tests: `tests/test_education_topics_content.py`.
+
+
+### Added (Learn Financial Overview + Income Planner)
+- Two flagship analytical tools on the Learn dashboard (`ui/education/income_planner.py`), seeded from entered values in both entry orders (hide-amounts shows the labelled illustrative example) and isolated from the plan. Financial Overview: balance sheet, account structure by tax treatment, essential/discretionary spending, recurring income vs portfolio gap, withdrawal rate, cash-reserve months. Income Planner: income by source over time, inflation-adjusted or fixed-nominal spending, Social Security/pension COLA handling, required withdrawals and balance path with today's-dollars and nominal series always labelled separately, sensitivity table (spending/return/inflation), and a seeded Monte Carlo share of modelled paths that lasted (engine return parameters, simulation count and assumptions shown, never presented as certainty). Before tax; RMD/claiming/tax/Medicare effects remain in the planner and their own topics.
+- Tests: `tests/test_education_income_planner.py` (hand-checked values, nominal/real reconciliation, both seeding orders).
+
+
+### Added (Learn Portfolio Stress Tester)
+- Flagship analytical tool for investing/sequence/inflation topics (`ui/education/stress_tester.py`), seeded from entered values and isolated from the plan: historical replays (1929/1966/1973/2000/2007 and any start year) at a stock/bond/cash allocation, the same returns in forward vs reverse order under identical starting conditions, allocation comparison over identical markets, and seeded Monte Carlo using the engine's return parameters and correlated draws with simulation count, assumptions, success-rate confidence interval, and percentile paths. Every path reports ending/lowest balance, total withdrawn, maximum balance drawdown, and recovery year; dollars are real (today's) unless fixed-nominal withdrawals are chosen, and cash's real return is a stated illustrative assumption.
+- Tests: `tests/test_education_stress_tester.py`.
+
+
+### Added (Learn flagship tax, healthcare, resilience tools)
+- Tax & Withdrawal Laboratory (`ui/education/flagship_tax_health.py`): six strategies (taxable/traditional/Roth first, proportional, bracket-managed, Roth conversion to top of 12% before RMD age) at identical net spending, with RMDs (SECURE 2.0 start age, Uniform Lifetime Table), taxable Social Security, NIIT, optional simplified state tax, Medicare IRMAA premiums on the two-year MAGI lookback, effective/marginal rates, and explicit omissions. Healthcare & Longevity Planner: engine Medicare/IRMAA and ACA premium pricing, out-of-pocket trajectories, stated LTC scenario, outcomes by planning horizon (85/90/95/100). Financial Resilience Analyzer: one-time expense, asset loss, LTC, and survivor (larger Social Security benefit, pension survivor share, Single-filer tax illustration) versus baseline. All seeded from entered values, isolated from the plan, assumptions stated.
+- Tests: `tests/test_education_flagship_tax_health.py`.
+
+
+
+### Changed (Learn integration)
+- Five flagship tools wired into the standard topic template (topics 1-3 Financial Overview, 4-6 Income Planner, 7-9 Stress Tester, 10-12 Tax Laboratory, 13-14 Healthcare & Longevity, 15 + protection Resilience); earlier experiment labs folded into the flagship tools and no longer shown separately. Topic prose from the content curriculum overlays the architecture catalog.
+
+
+### Added (Learn interactive framework)
+- Shared component framework (`ui/education/framework.py`): prediction-before-reveal, knowledge checks, labelled charts, registered experiments (deep-copied/clamped inputs, assumptions always shown), decision branches with a pure session state machine, and reflection prompts. Lessons gain optional `prediction`/`branch`/`reflection`/`difficulty` fields via `plan_for_lesson`; existing lessons render unchanged. Interaction attempts are counted in progress (never answers or reflection text). Architecture/ownership: `docs/LEARN_ARCHITECTURE.md`.
+- Tests: `tests/test_education_framework.py`.
+
+### Added
+- Learn Retirement Challenge: fictional household, claiming/spending/allocation/crash/Roth/withdrawal decisions over a 30-year historical replay, isolated from the saved plan.
+
+### Added (Learn experiment laboratories)
+- Three labs on the Learn dashboard (`ui/education/labs.py`), seeded from entered values and isolated from the plan: withdrawal strategy comparison (fixed vs fixed-% vs guardrails, calm and early-crash paths), tax-efficient withdrawal explorer (four account orders taxed with the engine's 2026 federal brackets, standard deduction, and capital-gains stacking; ending balances shown after a rough deferred-tax estimate so postponing tax does not look free), and market crash/recovery simulator (hold vs cut spending vs de-risk, plus 1973/2000/2007 historical replays). Assumptions and limitations are stated in each lab.
+- Tests: `tests/test_education_labs.py`.
+
+### Added (Learn resume, difficulty, attempt tracking)
+- Continue learning now resumes the last unfinished lesson (with a Resume button), modules carry Beginner/Intermediate/Advanced levels with a level filter, and lessons have Previous/Next navigation. Progress (schema v2, legacy data still loads) records knowledge-check attempts/correct counts, experiment attempts, last lesson, and chosen level; check answers are recorded once per choice, not per rerun.
+- Tests: `tests/test_education_ux_progress.py`.
+
+### Fixed (Learn inputs follow a profile loaded after opening Learn)
+- Lesson, mapped-exercise, and practice-area inputs created on the generic example kept those values for the whole session when a profile was loaded (or planner values entered) afterwards, because Streamlit keeps a keyed widget's first value and the sandbox ignored later profiles. Unedited inputs now reseed from the entered account values; inputs the visitor edited keep their value. The practice area also seeds from Money check-up cash/spending.
+- Tests: `tests/test_education_profile_seeding.py` AppTest regressions (generic-first then load, edit preserved, mapped exercise).
+
+### Added (interactive calculators in every lesson)
+- The 31 lessons without a mapped exercise rendered dead number inputs with no result. They now have live calculators (`ui/education/interactive.py`): sliders/inputs seeded from the entered profile (hide-amounts disables seeding) update metrics and a chart immediately. Mapped exercises also receive profile-seeded defaults now. Formulas are labelled teaching arithmetic, not the planner engine.
+- Tests: `tests/test_education_interactive.py` (every lesson interactive, known values).
+
+### Changed (Learn starts from your entered values)
+- Lesson exercises, sandbox inputs, key diagrams, and the example's starting-point line now seed from the account values already entered in the planner (per-account balances, spending, Social Security, pension, allocation), with Money check-up cash/spending filling gaps. Generic examples remain the fallback, hide-amounts disables seeding entirely, and lessons never mutate the profile.
+- Tests: `tests/test_education_profile_seeding.py`.
+
+### Changed (Learn wording, modules 1-5)
+- Curriculum prose rewritten shorter and plainer: 11,114 to about 6,130 words (-45%) across lessons, glossary, and source notes. Numbers, caveats, knowledge-check answers, and diagram titles unchanged.
+- Tests: `tests/test_education_content.py` length floors lowered for the concise format, plus a word-count ceiling guard.
+
+### Changed (Learn wording, modules 6-10)
+- All 21 lessons rewritten shorter and in a plainer adult tone: core lesson prose cut from about 7,050 to about 4,760 words, lesson times reduced, accuracy figures and caveats retained. Knowledge-check answer order unchanged.
+- Tests: `tests/test_education_content2.py` conciseness ceiling and updated accuracy pins.
+
+### Fixed (quick CI ruff gate, curriculum PR)
+- The option-rotation edit left knowledge-check options over-indented (17 long lines), extraneous parentheses around seven rewritten lesson texts, and two lint findings in the new rendering test; one rewritten concept also repeated a sentence. Options are re-indented and wrapped, parentheses removed, the duplicated sentence dropped, and the test lint fixed. No lesson wording otherwise changed.
+
+### Fixed (Learn rendering: dollar amounts, type scale, header overlap)
+- Lesson dollar amounts rendered as green KaTeX math spans (Streamlit treats `$...$` as math, eating the dollar signs). All education text now passes through `education.md.esc()` (`\$` = literal $) at every markdown/write/label site, including knowledge-check options and exercise results.
+- Learn body text was oversized: the accessibility CSS was unscoped rem rules. It is now scoped to the education root in px (17px desktop / 16px phone body, smaller headings), keeping >=44px controls.
+- Scrolling lesson text showed through the transparent header under Streamlit Cloud's Share/star/edit/GitHub toolbar; the header is now an opaque band in the page background.
+- Tests: `tests/test_education_rendering.py`.
+
+### Fixed (Learn curriculum review, modules 1-5)
+- Detailed content review: fixed 18 missing-space joins in lesson/glossary/source text, shuffled knowledge-check options so correct answers are evenly spread across positions (was almost always the second option), corrected fixed-dollar purchasing-power erosion to about 2.9 percent a year at 3 percent inflation, and added accuracy caveats (designated Roth RMD exemption, first-RMD delay and shortfall excise tax, Roth qualification conditions, money-market funds not FDIC-insured, 4% rule before taxes/fees, cash reserve as part of allocation). Guyton-Klinger and Morningstar sources now link the specific papers (Morningstar 2025 edition noted).
+- Tests: `tests/test_education_content.py` spacing/distribution/accuracy pins.
+
+### Fixed (curriculum accuracy review, modules 6-10)
+- Detailed review of all 21 lessons: sequence example now states its full return set with computed endpoints; 1973 inflation corrected; Roth conversion, senior deduction, RMD excise tax, survivor cap (82.5%), deemed filing, COLA timing, skilled-nursing limits, Medigap trial right, SSA-44 scope, Medicaid look-back, inherited-IRA yearly distributions, and 401(k) spousal-consent rules corrected or added; effective-rate and glossary wording qualified; two generic source links replaced with specific IRS/CFPB pages.
+- Tests: `tests/test_education_content2.py` accuracy pins.
+
+### Added (lesson diagrams)
+- Every Learn lesson "See it" step now draws a real diagram (bar, stacked bar, line, guardrail/range scale, boxes, or table) from `ui/education/diagrams.py`, using the same illustrative numbers as the lesson text, phone-sized with labeled values. The alt text stays as the caption; the long text description is no longer repeated.
+- Tests: `tests/test_education_diagrams.py` (all 42 lessons covered, specs well-formed, figures build).
+
+### Fixed (quick CI ruff gate)
+- The quick tier linted whole touched files, so pre-existing ruff findings in legacy files failed the PR (530 findings, 4 introduced). It now gates changed lines only via `tools/ci_ruff_changed.py`; the 4 introduced findings were fixed.
+- Tests: `tests/test_ci_ruff_changed.py`.
+
+### Added (developer test commands)
+- `make check` (<30s compile+lint+smoke), `make affected`, and feature tiers `test-education|ui|engine|tax|integration|full` via cross-platform `tools/dev.py`; selection guide in `docs/TEST_SELECTION.md`, agent rules in `AGENTS.md`.
+- Tests: `tests/test_dev_commands.py`.
+
+### Changed (CI tiers: quick / standard / full, nightly regression)
+- CI now runs in three tiers (see `docs/CI_WORKFLOW.md`): a dependency-free quick job (compile + ruff on changed Python files) on every run; standard PR validation running only the diff-mapped tests in 1-6 shards sized by a plan job (docs-only PRs run no test jobs); and full regression on pushes to main, nightly, manual dispatch, and PRs labelled `full-regression`. No tests were removed; core/shared or unmappable PR changes still fall back to the full suite.
+- Tests: `tests/test_ci_affected_tests.py` plan cases.
+
+### Changed (CI: affected tests on PRs, full suite on main)
+- Pull requests now run only the tests mapped from the diff (`tools/ci_affected_tests.py`: import graph, filename topics, UI smoke set), sharded as before; docs-only PRs run no tests. Core/shared code (engine, config, app entry, persistence, dependencies, CI itself), unrecognised paths, and unreadable diffs fall back to the full suite, and every push to main still runs everything, so a mapping gap is caught at merge. Duplicate push+PR runs were also removed: PR branches run once via `pull_request`, pushes run only on `main`.
+- Tests: `tests/test_ci_affected_tests.py`.
+
+### Fixed (loaded personal data reaches Money check-up)
+- Loading a profile (or restoring from the browser/device) now seeds the Money check-up with the loaded balances, income, spending and age, including on the hosted app; loading another profile re-seeds it. Previously only the owner's local profile seeded it, once per session, and age was never carried over. Check-up answers entered or restored by the visitor are never overwritten.
+- Tests: `tests/test_checkup_from_planner.py`.
+
+### Fixed (planner results dashboard on phones)
+- Results-dashboard render at 390x844 (seeded completed profile): the mode switch was covered by the top card, only the active pill peeking out. The phone frame padding rule lost to the collapsed-sidebar rule's higher specificity, so it stayed 56px; it is now 104px `!important` and the card starts below the switch. Pad (820x1180) and desktop (1440x900) results renders were clean.
+- Tests: `tests/test_responsive_layout.py` phone header-band pin updated.
+
+### Fixed (accessibility: contrast, keyboard focus, touch targets)
+- Muted and teal text failed WCAG AA on the cream/sidebar backgrounds (3.0-3.9:1); tokens darkened to AA in light mode and teal lightened in dark mode. Keyboard focus is visible again (the outline removal also hit :focus-visible), top-card pills and tabs/expanders are 44px touch targets, the slider thumb is larger, and reduced-motion also stops smooth scrolling and progress stripes.
+- Tests: `tests/test_accessibility.py`.
+
+### Changed (hosted performance: withdrawal passes sort fewer accounts)
+- Each withdrawal step now sorts only that step's account types with a balance, instead of re-sorting every account at every step of every gross-up pass. Order and tie-breaks are unchanged, so results are identical; serial 200-simulation benchmark ~11% faster (18.1s to 15.7s average on the audit box).
+
+### Fixed (phone UI pass at 390/360px)
+- Mode-switch labels fit one row on phones ("Retirement planner" overflowed its pill and overlapped neighbours at 360px); Learn no longer starts under a tall blank band; the welcome screen now offers Learn beside the check-up and planner (new visitors could not reach it).
+- Tests: `tests/test_responsive_layout.py` phone cases.
+
+### Fixed (tablet UI)
+- iPad widths (820x1180, 1024x768): the sidebar mode switch's three labels overlapped; segments now share the sidebar width with ellipsized labels. The simulation overlay centres on the main pane instead of sitting half over the open sidebar, and main-pane gutters narrow to 24px at tablet widths.
+
+### Fixed (desktop UI: Learn width, welcome Learn card)
+- Desktop rendering at 1440x900 and 1920x1080: Learn stretched full-bleed (very long text lines) while the check-up uses a centered column; Learn now caps at 980px centered. The welcome screen offered only the check-up and planner; it now has a third card for Learn.
+
+### Fixed (stale sim_runner after deploy crashed runs)
+- Streamlit Cloud can rerun the new `app.py` against modules imported before the deploy, so `plan_primary_analysis` was missing and every run failed until reboot. The app now reloads `sim_runner` when the new functions are absent, and falls back to the full plan if they still are.
+- Tests: `tests/test_stale_sim_runner.py`.
+- Phone UI: the planner mode switch no longer overlaps Streamlit Cloud's Share/star/edit/GitHub toolbar (it sits below the header band, full width, "Learn" unclipped), and the "Simulating N futures…" overlay card now fits the phone width instead of rendering as a full-width white band.
+
 ### Added (Retirement Education Mode, Modules 6-10; profile-aware lessons; practice panel)
 - Learn now carries all ten modules (42 lessons): Market Risk and Simulations, Taxes in Retirement, Social Security and Pensions, Medicare and Healthcare Costs, and Planning for the Unexpected join Modules 1-5, same eight-step format, knowledge checks, glossary (76 terms), and cited sources. Success-rate wording is explicit: a percentage is the share of modeled scenarios that worked, not a guarantee; unsupported modeling (pension survivor step-down, estate outcomes) is stated in the lessons.
 - Lessons' "connect" steps now show the visitor's own plan numbers (balances by tax type, spending, income gap, allocation) read-only, with a generic fallback when no profile is present; hide-amounts emits only masked values. The practice sandbox panel (save/load/delete/reset/compare named scenarios) is surfaced on the Learn dashboard and seeds from the profile unless hide-amounts is on; it never modifies the saved plan.
