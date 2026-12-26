@@ -322,3 +322,32 @@ def exercise_defaults(session_state) -> dict | None:
         seed["annual_withdrawal"] = round(f["investable"] * 0.04)
     seed["_facts"] = f
     return seed
+
+
+_SEEDED_WIDGETS_KEY = "_education_seeded_widgets"
+
+
+def sync_seeded_widget(session_state, key, default):
+    """Reseed a lesson widget when the entered profile arrives/changes.
+
+    Streamlit keeps a keyed widget's first value for the whole session and
+    ignores later ``value=`` defaults, so a lesson opened before a profile
+    was loaded (or before planner values were entered) stayed on the
+    generic example forever. Track the last value we seeded per key: if
+    the widget still holds it, the visitor never edited it, so follow the
+    new seed; if it differs, they edited it and their value wins.
+    Call before creating the widget. Returns the value to pass as default.
+    """
+    try:
+        seeded = session_state.get(_SEEDED_WIDGETS_KEY)
+        if not isinstance(seeded, dict):
+            seeded = {}
+            session_state[_SEEDED_WIDGETS_KEY] = seeded
+        if key in session_state and key in seeded \
+                and session_state[key] != seeded[key]:
+            return session_state[key]  # visitor's own edit; keep it
+        session_state[key] = default
+        seeded[key] = default
+    except Exception:
+        pass
+    return default

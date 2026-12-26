@@ -10,6 +10,9 @@ your finances, knowledge check, summary) and take roughly 5–10 minutes.
 
 ## Architecture
 
+Interactive components (predictions, experiments, decision branches,
+reflections) share one framework; see `docs/LEARN_ARCHITECTURE.md`.
+
 The educational layer lives in `ui/education/` and follows existing repo
 conventions (Streamlit UI in `ui/`, engine in `retirement_sim/`, pure
 helpers unit-testable without Streamlit). It contains **no duplicate

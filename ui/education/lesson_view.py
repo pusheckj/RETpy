@@ -167,18 +167,25 @@ def _render_experiment(st, lesson, experiment) -> None:
             value = max(float(field["minimum"]), value)
         if field.get("maximum") is not None:
             value = min(float(field["maximum"]), value)
+        key = f"exp-{lesson.get('id')}-{field.get('name')}"
+        try:
+            from education.profile_context import sync_seeded_widget
+            value = sync_seeded_widget(st.session_state, key, value)
+        except Exception:
+            pass
         st.number_input(
             field.get("label", field.get("name", "Value")),
             value=value,
             min_value=float(field["minimum"]) if field.get("minimum") is not None else None,
             max_value=float(field["maximum"]) if field.get("maximum") is not None else None,
-            key=f"exp-{lesson.get('id')}-{field.get('name')}",
+            key=key,
         )
     if experiment.get("observe"):
         st.markdown(f"**What to observe:** {esc(experiment['observe'])}")
 
 
-def render_lesson(lesson: dict, *, progress=None, on_complete=None, on_check=None) -> None:
+def render_lesson(lesson: dict, *, progress=None, on_complete=None, on_check=None,
+                  on_attempt=None, on_interaction=None) -> None:
     """Render one lesson. ``progress`` is a mutable set-like of completed
     lesson ids (or None); ``on_complete(lesson_id)`` records completion."""
     import streamlit as st
@@ -190,8 +197,22 @@ def render_lesson(lesson: dict, *, progress=None, on_complete=None, on_check=Non
     if lesson.get("covers"):
         st.markdown("**This lesson covers:** " + esc(", ".join(lesson["covers"])))
 
+    plan = None
+    try:
+        from education.framework import plan_for_lesson
+        plan = plan_for_lesson(lesson)
+    except Exception:
+        plan = None
+
     for key, title, body in lesson_sections(lesson):
         st.subheader(title)
+        if key == "visualization" and plan is not None and plan.prediction:
+            # Predict before the reveal (diagram/example outcome).
+            try:
+                from education.framework import render_prediction
+                render_prediction(st, plan.prediction, on_attempt=on_attempt)
+            except Exception:
+                pass
         if key == "visualization":
             _render_visualization(st, body, seed=_seed(st))
         elif key == "connect":
@@ -215,6 +236,17 @@ def render_lesson(lesson: dict, *, progress=None, on_complete=None, on_check=Non
                 st.caption(esc("Your starting point: " + " · ".join(bits) + "."))
         elif key == "experiment":
             _render_experiment(st, lesson, body)
+            if plan is not None and plan.branch:
+                try:
+                    from education.framework import render_branch
+                    render_branch(st, plan.branch, on_attempt=on_attempt)
+                except Exception:
+                    pass
+            if on_interaction is not None:
+                marker = f"_edu_interacted_{lesson.get('id')}"
+                if not st.session_state.get(marker):
+                    st.session_state[marker] = True
+                    on_interaction(lesson.get("id"))
         elif key == "knowledge_checks":
             for i, check in enumerate(body):
                 st.markdown(f"**Question {i + 1}.** {esc(check.get('question', ''))}")
@@ -230,9 +262,18 @@ def render_lesson(lesson: dict, *, progress=None, on_complete=None, on_check=Non
                         check, options.index(choice)
                     )
                     st.markdown(esc(feedback))
-                    if on_check is not None:
+                    marker = f"_edu_check_recorded_{lesson.get('id')}-{i}"
+                    if on_check is not None and st.session_state.get(marker) != choice:
+                        st.session_state[marker] = choice
                         on_check(lesson.get("id"), correct)
         elif key == "summary":
+            if plan is not None and plan.reflection:
+                try:
+                    from education.framework import render_reflection
+                    render_reflection(st, plan.reflection,
+                                      on_attempt=on_attempt)
+                except Exception:
+                    pass
             for line in summary_lines(body):
                 st.markdown(esc(line))
         else:
