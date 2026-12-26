@@ -6,6 +6,8 @@ is lazy so the module imports in tests without a running app.
 """
 from __future__ import annotations
 
+from education.md import esc
+
 EXPLANATIONS = {
     "success-rate": {
         "question": "What does this percentage mean?",
@@ -112,9 +114,9 @@ def render_explanation(topic: str, *, lesson_link=None) -> None:
 
     item = get_explanation(topic)
     with st.expander(item["question"]):
-        st.markdown(f"**In short:** {item['short']}")
-        st.markdown(item["expanded"])
-        st.markdown(f"**Example:** {item['example']}")
+        st.markdown(f"**In short:** {esc(item['short'])}")
+        st.markdown(esc(item["expanded"]))
+        st.markdown(f"**Example:** {esc(item['example'])}")
         if lesson_link is not None:
             if st.button("Open the full lesson", key=f"explain-{topic}"):
                 lesson_link(item["module_id"], item["lesson_id"])

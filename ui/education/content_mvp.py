@@ -228,12 +228,12 @@ MODULES = [
                         "home with a $200,000 mortgage. Which figure best describes the "
                         "pool retirement withdrawals can come from?",
                         "options": [
-                            "Total net worth, $1,040,000",
-                            "Investable assets, about $750,000",
-                            "Home equity, $300,000",
-                            "Total assets, $1,250,000",
-                        ],
-                        "correct_index": 1,
+                                       "Total net worth, $1,040,000",
+                                       "Home equity, $300,000",
+                                       "Investable assets, about $750,000",
+                                       "Total assets, $1,250,000",
+                                   ],
+                        "correct_index": 2,
                         "explanation": (
                             "Withdrawals come from accounts and savings, the "
                             "investable assets. Net worth includes home equity, "
@@ -243,8 +243,13 @@ MODULES = [
                     },
                     {
                         "question": "Which of these is the most liquid asset?",
-                        "options": ["A house", "A savings account", "A collectible car", "Land"],
-                        "correct_index": 1,
+                        "options": [
+                                       "A savings account",
+                                       "A house",
+                                       "A collectible car",
+                                       "Land",
+                                   ],
+                        "correct_index": 0,
                         "explanation": (
                             "A savings account converts to cash immediately at a "
                             "known value. Houses, land, and collectibles take "
@@ -344,7 +349,7 @@ MODULES = [
                 },
                 "connect": {
                     "prompt": "Compare your monthly income with your monthly spending, and note "
-                    "how"
+                    "how "
                     "many months your savings could cover any gap.",
                     "profile_concepts": [
                         "monthly income",
@@ -358,12 +363,12 @@ MODULES = [
                     {
                         "question": "Which statement is true?",
                         "options": [
-                            "Net worth and cash flow measure the same thing",
-                            "A high net worth guarantees positive monthly cash flow",
-                            "Net worth is a snapshot; cash flow is movement over time",
-                            "Cash flow only matters before retirement",
-                        ],
-                        "correct_index": 2,
+                                       "Net worth and cash flow measure the same thing",
+                                       "A high net worth guarantees positive monthly cash flow",
+                                       "Cash flow only matters before retirement",
+                                       "Net worth is a snapshot; cash flow is movement over time",
+                                   ],
+                        "correct_index": 3,
                         "explanation": (
                             "Net worth is measured at a moment; cash flow is "
                             "inflows minus outflows over a period. Wealth held in "
@@ -373,11 +378,11 @@ MODULES = [
                     {
                         "question": "What is the main job of a savings account in retirement?",
                         "options": [
-                            "Maximize long-term growth",
-                            "Hold liquid cash for near-term spending and surprises",
-                            "Avoid all taxes",
-                            "Replace Social Security",
-                        ],
+                                       "Maximize long-term growth",
+                                       "Hold liquid cash for near-term spending and surprises",
+                                       "Avoid all taxes",
+                                       "Replace Social Security",
+                                   ],
                         "correct_index": 1,
                         "explanation": (
                             "Savings accounts offer liquidity and stability for "
@@ -408,20 +413,26 @@ MODULES = [
                     "Taxable brokerage accounts",
                 ],
                 "concept": (
-                    "Retirement money usually sits in three kinds of accounts, "
-                    "distinguished by when tax is paid. In a traditional account "
-                    "(a traditional Individual Retirement Account, or IRA, or a "
-                    "401(k) workplace plan) contributions often reduced tax "
-                    "when made, growth is not taxed each year, and withdrawals "
-                    "are taxed as ordinary income. In a Roth account, "
-                    "contributions were made with after-tax money, growth is "
-                    "not taxed each year, and qualified withdrawals in "
-                    "retirement are tax-free. In a taxable brokerage account "
-                    "there is no special retirement wrapper: dividends and "
-                    "interest are generally taxed in the year received, and "
-                    "selling an investment for more than you paid creates a "
-                    "capital gain, which may be taxed at special rates if you "
-                    "held it more than a year."
+                    (
+                    (
+                    'Retirement money usually sits in three kinds of accounts, distinguished by '
+                    'when tax is paid. In a traditional account (a traditional Individual '
+                    'Retirement Account, or IRA, or a 401(k) workplace plan) contributions often '
+                    'reduced tax when made, growth is not taxed each year, and withdrawals are '
+                    'taxed as ordinary income. In a Roth account, contributions were made with '
+                    'after-tax money, growth is not taxed each year, and qualified withdrawals in '
+                    'retirement are tax-free. In a taxable brokerage account there is no special '
+                    'retirement wrapper: dividends and interest are generally taxed in the year '
+                    'received, and selling an investment for more than you paid creates a capital '
+                    'gain, which may be taxed at special rates if you held it more than a year. '
+                    'Qualified Roth treatment generally requires the five-year rule plus age 59 '
+                    'and a half or another qualifying condition, and traditional IRA deductions '
+                    'can be limited by income and workplace-plan coverage. Qualified Roth '
+                    'treatment generally requires the five-year rule plus age 59 and a half or '
+                    'another qualifying condition, and traditional IRA deductions can be limited '
+                    'by income and workplace-plan coverage.'
+                    )
+                    )
                 ),
                 "why_it_matters": (
                     "A dollar in each account is not worth the same after tax. "
@@ -523,13 +534,12 @@ MODULES = [
                         "question": "Why is $100,000 in a Roth IRA usually worth more after tax "
                         "than $100,000 in a traditional IRA?",
                         "options": [
-                            "Roth accounts always earn higher returns",
-                            "Qualified Roth withdrawals are tax-free, while traditional "
-                            "withdrawals are taxed as ordinary income",
-                            "Traditional accounts cannot hold investments",
-                            "Roth accounts are insured against market losses",
-                        ],
-                        "correct_index": 1,
+                                       "Qualified Roth withdrawals are tax-free, while traditional withdrawals are taxed as ordinary income",
+                                       "Roth accounts always earn higher returns",
+                                       "Traditional accounts cannot hold investments",
+                                       "Roth accounts are insured against market losses",
+                                   ],
+                        "correct_index": 0,
                         "explanation": (
                             "The investments inside can be identical; the "
                             "difference is tax timing. Traditional withdrawals "
@@ -539,14 +549,14 @@ MODULES = [
                     },
                     {
                         "question": "You sell a brokerage holding for $10,000 that cost you "
-                        "$7,000."
+                        "$7,000. "
                         "What amount is generally subject to capital-gains tax?",
                         "options": [
-                            "The full $10,000",
-                            "Nothing",
-                            "The $3,000 gain",
-                            "The $7,000 cost",
-                        ],
+                                       "The full $10,000",
+                                       "Nothing",
+                                       "The $3,000 gain",
+                                       "The $7,000 cost",
+                                   ],
                         "correct_index": 2,
                         "explanation": (
                             "Capital-gains tax applies to the profit, sale price "
@@ -558,7 +568,7 @@ MODULES = [
                 ],
                 "summary": {
                     "learned": "Traditional, Roth, and taxable accounts differ in when tax is "
-                    "paid,"
+                    "paid, "
                     "so equal balances have unequal after-tax value.",
                     "why_it_matters": "Withdrawal choices among accounts change taxes and taxable "
                     "income every year of retirement.",
@@ -585,19 +595,19 @@ MODULES = [
                     "Guaranteed versus variable income",
                 ],
                 "concept": (
-                    "Some retirement income is promised rather than drawn from "
-                    "markets. Social Security pays a monthly benefit based on "
-                    "your earnings record and claiming age, generally adjusted "
-                    "for inflation through a cost-of-living adjustment (COLA). "
-                    "A pension is a monthly payment from a former employer, "
-                    "sometimes with its own COLA and survivor options. Income "
-                    "like these is often called guaranteed income because the "
-                    "amount does not depend on market returns, though rules and "
-                    "plan terms still matter. Variable income, such as "
-                    "portfolio withdrawals, rises and falls with markets and "
-                    "your choices. Home equity is your home's value minus what "
-                    "you owe on it; it is wealth, but it only becomes spendable "
-                    "by selling or borrowing."
+                    (
+                    'Some retirement income is promised rather than drawn from markets. Social '
+                    'Security pays a monthly benefit based on your earnings record and claiming '
+                    'age, generally adjusted for inflation through a cost-of-living adjustment '
+                    '(COLA). A pension is a monthly payment from a former employer, sometimes '
+                    'with its own COLA and survivor options. Income like these is often called '
+                    'guaranteed income because the amount does not depend on market returns, '
+                    'though rules and plan terms still matter. Variable income, such as portfolio '
+                    'withdrawals, rises and falls with markets and your choices. Home equity is '
+                    "your home's value minus what you owe on it; it is wealth, but it only "
+                    'becomes spendable by selling or borrowing, each with costs and risks; '
+                    'guaranteed also does not mean inflation-proof unless a COLA applies.'
+                    )
                 ),
                 "why_it_matters": (
                     "The more of your essential spending that guaranteed income "
@@ -686,11 +696,11 @@ MODULES = [
                         "question": "What makes Social Security and most pensions 'guaranteed' "
                         "income in this lesson's sense?",
                         "options": [
-                            "They can never change under any circumstances",
-                            "The payment does not depend on market returns",
-                            "They are tax-free",
-                            "They increase with stock prices",
-                        ],
+                                       "They can never change under any circumstances",
+                                       "The payment does not depend on market returns",
+                                       "They are tax-free",
+                                       "They increase with stock prices",
+                                   ],
                         "correct_index": 1,
                         "explanation": (
                             "The payment follows program or plan rules rather "
@@ -702,8 +712,13 @@ MODULES = [
                     {
                         "question": "Your home is worth $500,000 and you owe $200,000 on the "
                         "mortgage. Your home equity is:",
-                        "options": ["$500,000", "$200,000", "$300,000", "$700,000"],
-                        "correct_index": 2,
+                        "options": [
+                                       "$500,000",
+                                       "$200,000",
+                                       "$700,000",
+                                       "$300,000",
+                                   ],
+                        "correct_index": 3,
                         "explanation": "Home equity is value minus debt: $500,000 minus $200,000 "
                         "equals $300,000, before selling costs.",
                     },
@@ -712,7 +727,7 @@ MODULES = [
                     "learned": "Guaranteed income comes from promises (Social Security, pensions); "
                     "variable income comes from markets; home equity is illiquid wealth.",
                     "why_it_matters": "The guaranteed share of your spending determines how "
-                    "exposed"
+                    "exposed "
                     "your lifestyle is to market declines.",
                     "can_evaluate": "You can state how much of your spending guaranteed income "
                     "covers and how much markets must fund.",
@@ -861,20 +876,24 @@ MODULES = [
                         "question": "Expenses are $75,000, Social Security is $30,000, and a "
                         "pension is $15,000. Ignoring taxes, how much must investments "
                         "provide?",
-                        "options": ["$15,000", "$30,000", "$45,000", "$75,000"],
-                        "correct_index": 1,
+                        "options": [
+                                       "$15,000",
+                                       "$45,000",
+                                       "$75,000",
+                                       "$30,000",
+                                   ],
+                        "correct_index": 3,
                         "explanation": "$75,000 minus $30,000 minus $15,000 leaves a $30,000 gap "
                         "for investments, whether from earnings, sales, or both.",
                     },
                     {
                         "question": "Which statement about dividends is correct?",
                         "options": [
-                            "Spending dividends never reduces your portfolio",
-                            "Dividends are earnings paid out; spending them is part of total "
-                            "withdrawals",
-                            "Dividends are guaranteed by the government",
-                            "Only retirees receive dividends",
-                        ],
+                                       "Spending dividends never reduces your portfolio",
+                                       "Dividends are earnings paid out; spending them is part of total withdrawals",
+                                       "Dividends are guaranteed by the government",
+                                       "Only retirees receive dividends",
+                                   ],
                         "correct_index": 1,
                         "explanation": (
                             "A dividend moves value from the investment to cash. "
@@ -986,12 +1005,12 @@ MODULES = [
                         "question": "Why can two households with the same gross income have "
                         "different spendable income?",
                         "options": [
-                            "Gross income is always tax-free",
-                            "The mix of taxable and tax-free sources differs",
-                            "Net income only depends on age",
-                            "They cannot; gross equals net in retirement",
-                        ],
-                        "correct_index": 1,
+                                       "The mix of taxable and tax-free sources differs",
+                                       "Gross income is always tax-free",
+                                       "Net income only depends on age",
+                                       "They cannot; gross equals net in retirement",
+                                   ],
+                        "correct_index": 0,
                         "explanation": (
                             "Roth withdrawals are generally tax-free, traditional "
                             "withdrawals and pensions are generally taxable, and "
@@ -1001,15 +1020,15 @@ MODULES = [
                     },
                     {
                         "question": "A pension that pays the same $1,500 every month for life, "
-                        "with"
+                        "with "
                         "no adjustment, is best described as:",
                         "options": [
-                            "Variable income that keeps up with inflation",
-                            "Fixed income that loses purchasing power over time",
-                            "Tax-free income",
-                            "A required minimum distribution",
-                        ],
-                        "correct_index": 1,
+                                       "Variable income that keeps up with inflation",
+                                       "Tax-free income",
+                                       "Fixed income that loses purchasing power over time",
+                                       "A required minimum distribution",
+                                   ],
+                        "correct_index": 2,
                         "explanation": (
                             "The nominal payment is fixed, so inflation erodes "
                             "what it buys. Whether it is taxable depends on how "
@@ -1021,7 +1040,7 @@ MODULES = [
                     "learned": "Gross is before tax, net is spendable; fixed payments do not move "
                     "with markets or, without a COLA, with prices.",
                     "why_it_matters": "Spending plans must be built on net income, and fixed "
-                    "income"
+                    "income "
                     "needs inflation to be accounted for.",
                     "can_evaluate": "You can convert each income source to an after-tax estimate "
                     "and label it fixed or variable.",
@@ -1137,7 +1156,12 @@ MODULES = [
                     {
                         "question": "Essential spending is $48,000, total spending is $72,000, and "
                         "guaranteed income is $45,000. The essential income gap is:",
-                        "options": ["$27,000", "$3,000", "$24,000", "$0"],
+                        "options": [
+                                       "$27,000",
+                                       "$3,000",
+                                       "$24,000",
+                                       "$0",
+                                   ],
                         "correct_index": 1,
                         "explanation": "$48,000 minus $45,000 is $3,000. The $27,000 figure is the "
                         "gap against total spending, most of which is flexible.",
@@ -1145,13 +1169,12 @@ MODULES = [
                     {
                         "question": "Why view cash flow both monthly and annually?",
                         "options": [
-                            "Monthly figures are always larger",
-                            "Bills and benefits are monthly, while taxes and irregular costs are "
-                            "easier to see annually",
-                            "Annual cash flow excludes spending",
-                            "It is required by the IRS",
-                        ],
-                        "correct_index": 1,
+                                       "Monthly figures are always larger",
+                                       "Annual cash flow excludes spending",
+                                       "It is required by the IRS",
+                                       "Bills and benefits are monthly, while taxes and irregular costs are easier to see annually",
+                                   ],
+                        "correct_index": 3,
                         "explanation": (
                             "Monthly views catch timing problems; annual views "
                             "catch irregular expenses that monthly budgets miss, "
@@ -1181,17 +1204,21 @@ MODULES = [
                 "minutes": 8,
                 "covers": ["Required minimum distributions"],
                 "concept": (
-                    "A required minimum distribution, or RMD, is the smallest "
-                    "amount the tax rules require you to withdraw each year "
-                    "from most traditional retirement accounts once you reach a "
-                    "specified age. Under current law that age is 73 if you "
-                    "were born from 1951 through 1959, and 75 if you were born "
-                    "in 1960 or later. The amount is based on your prior "
-                    "year-end balance and an IRS life-expectancy table, and it "
-                    "is generally taxed as ordinary income. Roth IRAs have no "
-                    "RMDs during the owner's lifetime. An RMD is a tax rule, "
-                    "not a spending instruction: you may reinvest what you do "
-                    "not need in a taxable account, but the tax is still due."
+                    (
+                    'A required minimum distribution, or RMD, is the smallest amount the tax '
+                    'rules require you to withdraw each year from most traditional retirement '
+                    'accounts once you reach a specified age. Under current law that age is 73 if '
+                    'you were born from 1951 through 1959, and 75 if you were born in 1960 or '
+                    'later. The amount is based on your prior year-end balance and an IRS life- '
+                    'expectancy table, and it is generally taxed as ordinary income. Roth IRAs '
+                    'and designated Roth workplace accounts (such as a Roth 401(k)) have no RMDs '
+                    "during the owner's lifetime, though beneficiaries face distribution rules. "
+                    'The first RMD may be delayed until April 1 of the following year, but then '
+                    'two RMDs fall in that year; a shortfall can draw a 25 percent excise tax, '
+                    'reduced to 10 percent if timely corrected. An RMD is a tax rule, not a '
+                    'spending instruction: you may reinvest what you do not need in a taxable '
+                    'account, but the tax is still due.'
+                    )
                 ),
                 "why_it_matters": (
                     "RMDs can force taxable income you did not choose, raising "
@@ -1271,13 +1298,12 @@ MODULES = [
                     {
                         "question": "What is an RMD?",
                         "options": [
-                            "A suggestion for how much to spend",
-                            "The minimum the tax rules require you to withdraw from most "
-                            "traditional accounts after a specified age",
-                            "A tax-free withdrawal from a Roth IRA",
-                            "A Social Security claiming rule",
-                        ],
-                        "correct_index": 1,
+                                       "A suggestion for how much to spend",
+                                       "A tax-free withdrawal from a Roth IRA",
+                                       "The minimum the tax rules require you to withdraw from most traditional accounts after a specified age",
+                                       "A Social Security claiming rule",
+                                   ],
+                        "correct_index": 2,
                         "explanation": (
                             "RMDs are a tax requirement on traditional accounts. "
                             "You need not spend the money, but you must withdraw "
@@ -1287,8 +1313,13 @@ MODULES = [
                     {
                         "question": "Under current law, someone born in 1962 generally starts RMDs "
                         "at age:",
-                        "options": ["59 and a half", "65", "73", "75"],
-                        "correct_index": 3,
+                        "options": [
+                                       "75",
+                                       "59 and a half",
+                                       "65",
+                                       "73",
+                                   ],
+                        "correct_index": 0,
                         "explanation": (
                             "The start age is 73 for those born 1951-1959 and 75 "
                             "for those born in 1960 or later. Check the IRS page "
@@ -1363,11 +1394,14 @@ MODULES = [
                     "returns that may trail inflation."
                 ),
                 "why_it_matters": (
-                    "Almost every retirement portfolio is a mixture of these "
-                    "three. Stocks have historically provided growth above "
-                    "inflation over long periods with large swings; bonds and "
-                    "cash generally swing less and grow less. The mixture, not "
-                    "any single holding, determines how your savings behave."
+                    (
+                    'Almost every retirement portfolio is a mixture of these three. Stocks have '
+                    'historically provided growth above inflation over long periods with large '
+                    'swings; bonds and cash generally swing less and grow less. The mixture, not '
+                    'any single holding, determines how your savings behave. Money market funds '
+                    'are investments, not FDIC-insured deposits, even though they aim for '
+                    'stability.'
+                    )
                 ),
                 "example": {
                     "title": "One bad year, three behaviors",
@@ -1430,12 +1464,12 @@ MODULES = [
                         },
                     ],
                     "observe": "The portfolio's swing is a weighted average of its parts; more "
-                    "cash"
+                    "cash "
                     "and bonds dampen both falls and gains.",
                 },
                 "connect": {
                     "prompt": "Estimate your own mix across stocks, bonds, and cash, including "
-                    "what"
+                    "what "
                     "is inside your funds.",
                     "profile_concepts": ["stock allocation", "bond allocation", "cash balance"],
                     "fallback": "Classify the example holdings and try a 40/40/20 mix against the "
@@ -1445,12 +1479,12 @@ MODULES = [
                     {
                         "question": "Owning a stock means:",
                         "options": [
-                            "Lending money to a company",
-                            "Owning a share of a company",
-                            "Holding a government guarantee",
-                            "Earning a fixed interest rate",
-                        ],
-                        "correct_index": 1,
+                                       "Lending money to a company",
+                                       "Holding a government guarantee",
+                                       "Owning a share of a company",
+                                       "Earning a fixed interest rate",
+                                   ],
+                        "correct_index": 2,
                         "explanation": "Stocks are ownership; bonds are loans. Neither stock "
                         "returns nor dividends are guaranteed.",
                     },
@@ -1458,12 +1492,12 @@ MODULES = [
                         "question": "What is the main risk of holding large amounts of cash for "
                         "decades?",
                         "options": [
-                            "It can be taxed twice",
-                            "Inflation can outpace its interest, shrinking purchasing power",
-                            "It fluctuates more than stocks",
-                            "It cannot be spent",
-                        ],
-                        "correct_index": 1,
+                                       "It can be taxed twice",
+                                       "It fluctuates more than stocks",
+                                       "It cannot be spent",
+                                       "Inflation can outpace its interest, shrinking purchasing power",
+                                   ],
+                        "correct_index": 3,
                         "explanation": (
                             "Cash is stable in nominal terms but can lose real "
                             "value steadily when inflation exceeds the interest "
@@ -1588,20 +1622,25 @@ MODULES = [
                     {
                         "question": "An index fund's goal is to:",
                         "options": [
-                            "Beat the market every year",
-                            "Track a market index's return, minus small costs",
-                            "Guarantee a fixed return",
-                            "Hold only cash",
-                        ],
-                        "correct_index": 1,
+                                       "Track a market index's return, minus small costs",
+                                       "Beat the market every year",
+                                       "Guarantee a fixed return",
+                                       "Hold only cash",
+                                   ],
+                        "correct_index": 0,
                         "explanation": "Index funds replicate an index rather than select "
                         "securities, which usually keeps their expense ratios low.",
                     },
                     {
                         "question": "A 1 percent expense ratio on a $500,000 fund costs about how "
                         "much in the first year?",
-                        "options": ["$50", "$500", "$5,000", "$50,000"],
-                        "correct_index": 2,
+                        "options": [
+                                       "$50",
+                                       "$5,000",
+                                       "$500",
+                                       "$50,000",
+                                   ],
+                        "correct_index": 1,
                         "explanation": "One percent of $500,000 is $5,000, deducted gradually from "
                         "the fund's assets rather than billed separately.",
                     },
@@ -1709,7 +1748,7 @@ MODULES = [
                 },
                 "connect": {
                     "prompt": "Compare your current allocation with the target you intend, and "
-                    "note"
+                    "note "
                     "in which accounts rebalancing would create taxes.",
                     "profile_concepts": [
                         "current allocation",
@@ -1723,12 +1762,12 @@ MODULES = [
                     {
                         "question": "Diversification primarily protects against:",
                         "options": [
-                            "All market declines",
-                            "The failure of any single investment dominating your outcome",
-                            "Inflation",
-                            "Taxes",
-                        ],
-                        "correct_index": 1,
+                                       "All market declines",
+                                       "Inflation",
+                                       "Taxes",
+                                       "The failure of any single investment dominating your outcome",
+                                   ],
+                        "correct_index": 3,
                         "explanation": (
                             "Diversification reduces single-company and sector "
                             "risk. It cannot prevent broad market declines, "
@@ -1739,12 +1778,12 @@ MODULES = [
                         "question": "After stocks surge, a 60/40 portfolio drifts to 65/35. "
                         "Rebalancing means:",
                         "options": [
-                            "Buying more stocks",
-                            "Selling some stocks and buying bonds to restore 60/40",
-                            "Moving everything to cash",
-                            "Doing nothing ever again",
-                        ],
-                        "correct_index": 1,
+                                       "Buying more stocks",
+                                       "Moving everything to cash",
+                                       "Selling some stocks and buying bonds to restore 60/40",
+                                       "Doing nothing ever again",
+                                   ],
+                        "correct_index": 2,
                         "explanation": "Rebalancing restores the chosen target mixture, trimming "
                         "what outgrew it.",
                     },
@@ -1781,20 +1820,20 @@ MODULES = [
                     "Risk management",
                 ],
                 "concept": (
-                    "Return is what an investment earns; risk, in portfolio "
-                    "terms, is mainly volatility, how widely returns swing "
-                    "around their average. Compound growth means earnings "
-                    "themselves earn returns, so growth accelerates over long "
-                    "periods. An inflation-adjusted, or real, return subtracts "
-                    "inflation: 7 percent nominal with 3 percent inflation is "
-                    "about 3.9 percent real. Investing in retirement differs "
-                    "from investing while working because you are withdrawing "
-                    "rather than contributing, so early losses combined with "
-                    "withdrawals do lasting damage. A retired portfolio must "
-                    "balance four needs: enough growth to outpace inflation "
-                    "over a long life, liquidity for near-term spending, "
-                    "capital preservation for money needed soon, and risk "
-                    "management so a bad sequence cannot force ruinous sales."
+                    (
+                    'Return is what an investment earns; one common measure of risk is '
+                    'volatility, how widely returns swing around their average, but retirees also '
+                    'face inflation, longevity, and sequence risk, which volatility alone does '
+                    'not capture. Compound growth means earnings themselves earn returns, so '
+                    'growth accelerates over long periods. An inflation-adjusted, or real, return '
+                    'subtracts inflation: 7 percent nominal with 3 percent inflation is about 3.9 '
+                    'percent real. Investing in retirement differs from investing while working '
+                    'because you are withdrawing rather than contributing, so early losses '
+                    'combined with withdrawals do lasting damage. A retired portfolio must '
+                    'balance four needs: enough growth to outpace inflation over a long life, '
+                    'liquidity for near-term spending, capital preservation for money needed '
+                    'soon, and risk management so a bad sequence cannot force ruinous sales.'
+                    )
                 ),
                 "why_it_matters": (
                     "Retirement can last 30 years, so abandoning growth "
@@ -1888,12 +1927,12 @@ MODULES = [
                         "question": "An investment returns 7 percent in a year when inflation is 3 "
                         "percent. Its approximate real return is:",
                         "options": [
-                            "10 percent",
-                            "7 percent",
-                            "About 3.9 percent",
-                            "Exactly 0 percent",
-                        ],
-                        "correct_index": 2,
+                                       "10 percent",
+                                       "About 3.9 percent",
+                                       "7 percent",
+                                       "Exactly 0 percent",
+                                   ],
+                        "correct_index": 1,
                         "explanation": (
                             "Real return is roughly nominal minus inflation, "
                             "more precisely 1.07 divided by 1.03 minus 1, about "
@@ -1904,13 +1943,12 @@ MODULES = [
                         "question": "Why is an early-retirement market crash more dangerous than "
                         "the same crash while working?",
                         "options": [
-                            "Taxes are higher in retirement",
-                            "Withdrawals during the decline sell more shares at low prices, "
-                            "leaving fewer to recover",
-                            "Stocks cannot recover after retirement",
-                            "It is not more dangerous",
-                        ],
-                        "correct_index": 1,
+                                       "Withdrawals during the decline sell more shares at low prices, leaving fewer to recover",
+                                       "Taxes are higher in retirement",
+                                       "Stocks cannot recover after retirement",
+                                       "It is not more dangerous",
+                                   ],
+                        "correct_index": 0,
                         "explanation": (
                             "Contributions while working buy cheap shares; "
                             "withdrawals while retired sell them. This is "
@@ -2051,24 +2089,24 @@ MODULES = [
                         "question": "Prices rise 3 percent and your income rises 3 percent. Your "
                         "purchasing power:",
                         "options": [
-                            "Rose 6 percent",
-                            "Stayed about the same",
-                            "Fell 3 percent",
-                            "Doubled",
-                        ],
-                        "correct_index": 1,
+                                       "Stayed about the same",
+                                       "Rose 6 percent",
+                                       "Fell 3 percent",
+                                       "Doubled",
+                                   ],
+                        "correct_index": 0,
                         "explanation": "Nominal income kept pace with prices, so real purchasing "
                         "power is roughly unchanged.",
                     },
                     {
                         "question": "The Consumer Price Index measures:",
                         "options": [
-                            "Stock market returns",
-                            "Price changes for a basket of goods and services",
-                            "Your personal spending",
-                            "Interest rates",
-                        ],
-                        "correct_index": 1,
+                                       "Stock market returns",
+                                       "Your personal spending",
+                                       "Interest rates",
+                                       "Price changes for a basket of goods and services",
+                                   ],
+                        "correct_index": 3,
                         "explanation": (
                             "The CPI tracks a representative basket. Your own "
                             "inflation differs with your spending mix."
@@ -2173,7 +2211,12 @@ MODULES = [
                     {
                         "question": "At 3 percent inflation, prices after 10 years are higher by "
                         "about:",
-                        "options": ["3 percent", "30 percent", "34 percent", "300 percent"],
+                        "options": [
+                                       "3 percent",
+                                       "30 percent",
+                                       "34 percent",
+                                       "300 percent",
+                                   ],
                         "correct_index": 2,
                         "explanation": "Compounding: 1.03 raised to the 10th power is about 1.34, "
                         "a"
@@ -2183,12 +2226,11 @@ MODULES = [
                         "question": "Why does a 1-point inflation difference matter so much in "
                         "retirement?",
                         "options": [
-                            "It does not",
-                            "It compounds over decades, changing later spending needs by a large "
-                            "share",
-                            "Taxes rise 1 percent",
-                            "Social Security stops adjusting",
-                        ],
+                                       "It does not",
+                                       "It compounds over decades, changing later spending needs by a large share",
+                                       "Taxes rise 1 percent",
+                                       "Social Security stops adjusting",
+                                   ],
                         "correct_index": 1,
                         "explanation": "Over 20-30 years, compounding turns a small annual "
                         "difference into a large difference in required income.",
@@ -2313,25 +2355,24 @@ MODULES = [
                         "question": "A pension with no COLA pays $2,000 a month for life. Over "
                         "time, its purchasing power:",
                         "options": [
-                            "Stays constant",
-                            "Rises with prices",
-                            "Falls whenever inflation is positive",
-                            "Depends on stock returns",
-                        ],
-                        "correct_index": 2,
+                                       "Stays constant",
+                                       "Falls whenever inflation is positive",
+                                       "Rises with prices",
+                                       "Depends on stock returns",
+                                   ],
+                        "correct_index": 1,
                         "explanation": "The nominal payment is fixed, so rising prices steadily "
                         "reduce what it buys.",
                     },
                     {
                         "question": "Why can healthcare spending outgrow a general-inflation plan?",
                         "options": [
-                            "Healthcare prices always rise exactly 5 percent",
-                            "Healthcare costs have often risen faster than general prices, and "
-                            "retirees use more healthcare",
-                            "Medicare covers everything",
-                            "It cannot",
-                        ],
-                        "correct_index": 1,
+                                       "Healthcare costs have often risen faster than general prices, and retirees use more healthcare",
+                                       "Healthcare prices always rise exactly 5 percent",
+                                       "Medicare covers everything",
+                                       "It cannot",
+                                   ],
+                        "correct_index": 0,
                         "explanation": (
                             "The healthcare share of spending rises with age and "
                             "its prices have often, though not always, outpaced "
@@ -2458,12 +2499,12 @@ MODULES = [
                     {
                         "question": "A projection in today's dollars uses:",
                         "options": [
-                            "Nominal returns with no inflation anywhere",
-                            "Real returns, so amounts stay comparable to current prices",
-                            "Only cash",
-                            "Guaranteed returns",
-                        ],
-                        "correct_index": 1,
+                                       "Nominal returns with no inflation anywhere",
+                                       "Only cash",
+                                       "Guaranteed returns",
+                                       "Real returns, so amounts stay comparable to current prices",
+                                   ],
+                        "correct_index": 3,
                         "explanation": "Today's-dollars projections remove inflation from both "
                         "spending and returns, using real returns.",
                     },
@@ -2471,11 +2512,11 @@ MODULES = [
                         "question": "If returns are 6 percent and inflation rises from 2 to 5 "
                         "percent, the real return:",
                         "options": [
-                            "Rises",
-                            "Stays 6 percent",
-                            "Falls from about 3.9 to about 1 percent",
-                            "Becomes negative 5 percent",
-                        ],
+                                       "Rises",
+                                       "Stays 6 percent",
+                                       "Falls from about 3.9 to about 1 percent",
+                                       "Becomes negative 5 percent",
+                                   ],
                         "correct_index": 2,
                         "explanation": "Real return is roughly nominal minus inflation, so higher "
                         "inflation directly reduces real growth.",
@@ -2528,16 +2569,17 @@ MODULES = [
                     "Why the 4% rule is not a guarantee",
                 ],
                 "concept": (
-                    "Your initial withdrawal rate is your first year's "
-                    "portfolio withdrawal divided by your portfolio value at "
-                    "retirement. The 4% rule comes from research by William "
-                    "Bengen in the 1990s and the Trinity study: in historical "
-                    "U.S. data, withdrawing 4 percent of the starting "
-                    "portfolio in year one, then adjusting that dollar amount "
-                    "for inflation each year, usually lasted 30 years for a "
-                    "balanced stock-bond portfolio. It is a historical "
-                    "observation about past markets, taxes often excluded, "
-                    "not a law of nature or a guarantee."
+                    (
+                    "Your initial withdrawal rate is your first year's portfolio withdrawal "
+                    'divided by your portfolio value at retirement. The 4% rule comes from '
+                    'research by William Bengen in the 1990s and the Trinity study: in historical '
+                    'U.S. data, withdrawing 4 percent of the starting portfolio in year one, then '
+                    'adjusting that dollar amount for inflation each year, usually lasted 30 '
+                    'years for a balanced stock-bond portfolio. It is a historical observation '
+                    'about past U.S. markets, generally before taxes and investment fees, not a '
+                    "law of nature or a guarantee; Bengen's original work centered on 50 to 75 "
+                    'percent stocks over 30 years.'
+                    )
                 ),
                 "why_it_matters": (
                     "The withdrawal rate is the single number linking your "
@@ -2629,24 +2671,23 @@ MODULES = [
                         "question": "A retiree withdraws $40,000 in year one from a $1,000,000 "
                         "portfolio. The initial withdrawal rate is:",
                         "options": [
-                            "40 percent",
-                            "4 percent",
-                            "0.4 percent",
-                            "It cannot be determined",
-                        ],
-                        "correct_index": 1,
+                                       "40 percent",
+                                       "0.4 percent",
+                                       "4 percent",
+                                       "It cannot be determined",
+                                   ],
+                        "correct_index": 2,
                         "explanation": "Divide the first-year withdrawal by the starting balance: "
                         "$40,000 divided by $1,000,000 is 0.04, or 4 percent.",
                     },
                     {
                         "question": "The 4% rule is best described as:",
                         "options": [
-                            "A government guarantee",
-                            "A historical finding that such withdrawals usually lasted 30 years "
-                            "in past U.S. markets",
-                            "A rule that works for any horizon and any portfolio",
-                            "A tax rule",
-                        ],
+                                       "A government guarantee",
+                                       "A historical finding that such withdrawals usually lasted 30 years in past U.S. markets",
+                                       "A rule that works for any horizon and any portfolio",
+                                       "A tax rule",
+                                   ],
                         "correct_index": 1,
                         "explanation": (
                             "It summarizes historical experience under specific "
@@ -2775,13 +2816,12 @@ MODULES = [
                         "question": "Percentage-based withdrawals (a fixed share of the current "
                         "balance) have which property?",
                         "options": [
-                            "Spending is perfectly stable",
-                            "The portfolio is never fully exhausted mathematically, but spending "
-                            "fluctuates",
-                            "They ignore market declines",
-                            "They guarantee inflation protection",
-                        ],
-                        "correct_index": 1,
+                                       "The portfolio is never fully exhausted mathematically, but spending fluctuates",
+                                       "Spending is perfectly stable",
+                                       "They ignore market declines",
+                                       "They guarantee inflation protection",
+                                   ],
+                        "correct_index": 0,
                         "explanation": (
                             "Taking a percentage of what remains always leaves "
                             "something, but after declines the dollar amount can "
@@ -2792,14 +2832,16 @@ MODULES = [
                         "question": "Fixed-dollar withdrawals of $40,000 a year with 3 percent "
                         "inflation mean:",
                         "options": [
-                            "Purchasing power stays constant",
-                            "Purchasing power falls about 3 percent a year",
-                            "The withdrawal rate falls",
-                            "Taxes disappear",
-                        ],
-                        "correct_index": 1,
-                        "explanation": "The nominal amount is fixed, so each year it buys about 3 "
-                        "percent less.",
+                                       "Purchasing power stays constant",
+                                       "The withdrawal rate falls",
+                                       "Taxes disappear",
+                                       "Purchasing power falls about 2.9 percent a year",
+                                   ],
+                        "correct_index": 3,
+                        "explanation": (
+                                       'The nominal amount is fixed, so each year it buys about 2.9 percent less '
+                                       'than the year before (1 divided by 1.03).'
+                                       ),
                     },
                 ],
                 "summary": {
@@ -2915,7 +2957,7 @@ MODULES = [
                 },
                 "connect": {
                     "prompt": "Identify the discretionary spending you could trim by 10 percent "
-                    "for"
+                    "for "
                     "a year or two, and what you would restore first.",
                     "profile_concepts": [
                         "discretionary spending",
@@ -2929,25 +2971,24 @@ MODULES = [
                     {
                         "question": "Guardrails trigger a spending change when:",
                         "options": [
-                            "Every January, regardless of markets",
-                            "The current withdrawal rate moves beyond preset upper or lower bounds",
-                            "Inflation is exactly 3 percent",
-                            "A neighbor retires",
-                        ],
-                        "correct_index": 1,
+                                       "Every January, regardless of markets",
+                                       "Inflation is exactly 3 percent",
+                                       "A neighbor retires",
+                                       "The current withdrawal rate moves beyond preset upper or lower bounds",
+                                   ],
+                        "correct_index": 3,
                         "explanation": "The rule responds to the relationship between spending and "
                         "the remaining balance, not to the calendar alone.",
                     },
                     {
                         "question": "Why make small early trims instead of waiting?",
                         "options": [
-                            "Taxes require it",
-                            "Small corrections early can prevent much larger forced cuts or "
-                            "depletion later",
-                            "Spending cuts raise market returns",
-                            "Guardrails guarantee success",
-                        ],
-                        "correct_index": 1,
+                                       "Small corrections early can prevent much larger forced cuts or depletion later",
+                                       "Taxes require it",
+                                       "Spending cuts raise market returns",
+                                       "Guardrails guarantee success",
+                                   ],
+                        "correct_index": 0,
                         "explanation": (
                             "Preserving capital early leaves more invested for a "
                             "recovery. Guardrails manage risk; they do not "
@@ -2959,7 +3000,7 @@ MODULES = [
                     "learned": "Dynamic spending adapts to markets; guardrails make adaptation a "
                     "preset rule based on the current withdrawal rate.",
                     "why_it_matters": "Planned flexibility is one of the strongest defenses "
-                    "against"
+                    "against "
                     "running out.",
                     "can_evaluate": "You can set guardrails, compute your current rate, and say "
                     "what adjustment a breach would trigger.",
@@ -3072,11 +3113,11 @@ MODULES = [
                     {
                         "question": "Sequence-of-returns risk exists mainly because:",
                         "options": [
-                            "Averages are always wrong",
-                            "Withdrawals after early losses sell more shares at low prices",
-                            "Markets always fall first",
-                            "Inflation is constant",
-                        ],
+                                       "Averages are always wrong",
+                                       "Withdrawals after early losses sell more shares at low prices",
+                                       "Markets always fall first",
+                                       "Inflation is constant",
+                                   ],
                         "correct_index": 1,
                         "explanation": (
                             "Without withdrawals, order does not change the end "
@@ -3087,12 +3128,12 @@ MODULES = [
                     {
                         "question": "Portfolio depletion means:",
                         "options": [
-                            "A down year",
-                            "The balance reaches zero while spending needs remain",
-                            "Rebalancing",
-                            "Taking an RMD",
-                        ],
-                        "correct_index": 1,
+                                       "A down year",
+                                       "Rebalancing",
+                                       "The balance reaches zero while spending needs remain",
+                                       "Taking an RMD",
+                                   ],
+                        "correct_index": 2,
                         "explanation": "Depletion is exhaustion of the portfolio, leaving only "
                         "guaranteed income.",
                     },
@@ -3114,21 +3155,21 @@ MODULES = [
                 "minutes": 9,
                 "covers": ["Cash reserves", "Withdrawal ordering"],
                 "concept": (
-                    "A cash reserve is money set aside in savings or cash-like "
-                    "holdings to fund near-term spending, often one to two "
-                    "years of withdrawals, so a market decline does not force "
-                    "selling investments at low prices. Its cost is lower "
-                    "expected return and inflation erosion, so bigger is not "
-                    "automatically better. Withdrawal ordering is the choice "
-                    "of which account to draw from each year: taxable, "
-                    "traditional, or Roth. A common starting heuristic is to "
-                    "spend taxable money first, then traditional, preserving "
-                    "tax-free Roth growth longest, but the right order depends "
-                    "on tax brackets, RMDs, and other income; sometimes "
-                    "drawing traditional money earlier, in low-income years, "
-                    "reduces later forced RMD income. Detailed tax ordering "
-                    "is a later module; here the point is that ordering is a "
-                    "decision with tax consequences, not an afterthought."
+                    (
+                    'A cash reserve is money set aside in savings or cash-like holdings to fund '
+                    'near-term spending, often one to two years of withdrawals, so a market '
+                    'decline does not force selling investments at low prices. Its cost is lower '
+                    'expected return and inflation erosion, so bigger is not automatically '
+                    'better, and a reserve is part of your overall allocation: spending it first '
+                    'leaves the remainder more stock-heavy unless you rebalance. Withdrawal '
+                    'ordering is the choice of which account to draw from each year: taxable, '
+                    'traditional, or Roth. A common starting heuristic is to spend taxable money '
+                    'first, then traditional, preserving tax-free Roth growth longest, but the '
+                    'right order depends on tax brackets, RMDs, and other income; sometimes '
+                    'drawing traditional money earlier, in low-income years, reduces later forced '
+                    'RMD income. Detailed tax ordering is a later module; here the point is that '
+                    'ordering is a decision with tax consequences, not an afterthought.'
+                    )
                 ),
                 "why_it_matters": (
                     "Reserves buy time during declines, which is exactly when "
@@ -3217,24 +3258,24 @@ MODULES = [
                     {
                         "question": "The main purpose of a cash reserve in retirement is to:",
                         "options": [
-                            "Earn the highest return",
-                            "Fund spending during market declines without forced selling",
-                            "Avoid all taxes",
-                            "Replace guaranteed income",
-                        ],
-                        "correct_index": 1,
+                                       "Fund spending during market declines without forced selling",
+                                       "Earn the highest return",
+                                       "Avoid all taxes",
+                                       "Replace guaranteed income",
+                                   ],
+                        "correct_index": 0,
                         "explanation": "Reserves buy time. Their cost is lower expected return and "
                         "inflation erosion.",
                     },
                     {
                         "question": "Withdrawal ordering matters mainly because:",
                         "options": [
-                            "Accounts must be emptied alphabetically",
-                            "The source account determines taxable income and future flexibility",
-                            "Roth withdrawals are always taxable",
-                            "It has no effect",
-                        ],
-                        "correct_index": 1,
+                                       "Accounts must be emptied alphabetically",
+                                       "Roth withdrawals are always taxable",
+                                       "The source account determines taxable income and future flexibility",
+                                       "It has no effect",
+                                   ],
+                        "correct_index": 2,
                         "explanation": (
                             "Taxable, traditional, and Roth withdrawals are taxed "
                             "differently and affect later RMDs, so ordering "
@@ -3244,12 +3285,12 @@ MODULES = [
                 ],
                 "summary": {
                     "learned": "Cash reserves buffer sequence risk at a measurable cost; "
-                    "withdrawal"
+                    "withdrawal "
                     "ordering shapes taxes year by year.",
                     "why_it_matters": "Both choices convert market and tax uncertainty into "
                     "manageable decisions.",
                     "can_evaluate": "You can size a reserve deliberately and explain the tax "
-                    "effect"
+                    "effect "
                     "of drawing from each account.",
                 },
                 "glossary_terms": [
@@ -3306,7 +3347,7 @@ GLOSSARY = [
     {
         "term": "Compound growth",
         "definition": "Growth in which earnings themselves earn returns, so growth accelerates "
-        "over"
+        "over "
         "time; inflation compounds the same way.",
         "module_numbers": [3, 4],
     },
@@ -3342,7 +3383,7 @@ GLOSSARY = [
     {
         "term": "Essential expenses",
         "definition": "Spending that must be covered, such as housing, food, insurance, "
-        "healthcare,"
+        "healthcare, "
         "and taxes.",
         "module_numbers": [2],
     },
@@ -3382,7 +3423,7 @@ GLOSSARY = [
     {
         "term": "Income gap",
         "definition": "Spending minus reliable income; the amount investments or other sources "
-        "must"
+        "must "
         "supply.",
         "module_numbers": [2],
     },
@@ -3550,7 +3591,7 @@ SOURCES = [
         "title": "Required minimum distributions",
         "url": "https://www.irs.gov/retirement-plans/required-minimum-distributions",
         "applies": "Current law as of tax year 2026: RMD age 73 for those born 1951-1959 and 75 "
-        "for"
+        "for "
         "those born in 1960 or later.",
     },
     {
@@ -3574,7 +3615,7 @@ SOURCES = [
         "title": "Retirement benefits",
         "url": "https://www.ssa.gov/benefits/retirement/",
         "applies": "Program rules current as of 2026; benefit amounts depend on earnings record "
-        "and"
+        "and "
         "claiming age.",
     },
     {
@@ -3583,7 +3624,7 @@ SOURCES = [
         "title": "Cost-of-living adjustment (COLA)",
         "url": "https://www.ssa.gov/news/cola/",
         "applies": "Annual COLA determined from Consumer Price Index data; see the SSA page for "
-        "the"
+        "the "
         "current year.",
     },
     {
@@ -3684,7 +3725,7 @@ SOURCES = [
         "id": "trinity-study",
         "publisher": "AAII Journal (Cooley, Hubbard, and Walz)",
         "title": "Retirement savings: choosing a withdrawal rate that is sustainable (1998, "
-        "updated"
+        "updated "
         "later)",
         "url": "https://www.aaii.com/journal",
         "applies": "Historical U.S. market data study of portfolio success rates; past performance "
@@ -3694,16 +3735,22 @@ SOURCES = [
         "id": "guyton-klinger-2006",
         "publisher": "Journal of Financial Planning (Guyton and Klinger)",
         "title": "Decision rules and maximum initial withdrawal rates (2006)",
-        "url": "https://www.financialplanningassociation.org/learning/publications/journal",
-        "applies": "Historical-data research on dynamic withdrawal decision rules, including "
-        "guardrail-style adjustments.",
+        "url": "https://www.financialplanningassociation.org/sites/default/files/2020-05/5%20Decision%20Rules%20and%20Maximum%20Initial%20Withdrawal%20Rates.pdf",
+        "applies": (
+                   'Monte Carlo research on dynamic withdrawal decision rules; the capital- '
+                   'preservation and prosperity guardrails trigger 10 percent adjustments when '
+                   'the current rate moves more than 20 percent from the initial rate.'
+                   ),
     },
     {
         "id": "morningstar-safe-withdrawal",
         "publisher": "Morningstar",
         "title": "State of retirement income: safe withdrawal rate research",
-        "url": "https://www.morningstar.com/retirement",
-        "applies": "Annual research using forward-looking return assumptions; estimates vary by "
-        "year and assumptions, not a guarantee.",
+        "url": "https://assets.contentstack.io/v3/assets/blt9415ea4cc4157833/bltb73b87c5d0c70ead/The_State_of_Retirement_Income_2025.pdf",
+        "applies": (
+                   '2025 edition (data as of September 30, 2025): 3.9 percent base-case starting '
+                   'rate for 30 years at a 90 percent modeled success target, using forward- '
+                   'looking assumptions; estimates vary by year, not a guarantee.'
+                   ),
     },
 ]

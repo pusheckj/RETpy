@@ -7,20 +7,42 @@ module never touches the user's financial profile.
 """
 from __future__ import annotations
 
+from education.md import esc
+
 PROGRESS_KEY = "education_progress"
 
 # Large type, generous spacing, strong contrast, large controls. Scoped to
 # education screens by injecting only when the dashboard renders.
 ACCESSIBILITY_CSS = """
 <style>
-[data-testid="stMarkdownContainer"] p, [data-testid="stMarkdownContainer"] li {
-  font-size: 1.15rem; line-height: 1.65; }
-[data-testid="stMarkdownContainer"] h1 { font-size: 2.4rem; }
-[data-testid="stMarkdownContainer"] h2 { font-size: 1.8rem; margin-top: 1.6rem; }
-[data-testid="stMarkdownContainer"] h3 { font-size: 1.45rem; margin-top: 1.3rem; }
-.stButton button, .stRadio label, .stSelectbox div[data-baseweb="select"] {
-  font-size: 1.1rem; min-height: 3rem; }
-.stRadio label { padding: 0.45rem 0; }
+/* Learn type scale (2026-12-25 owner screenshot: body text rendered huge).
+   Scoped to the education root -- the old unscoped rules restyled every
+   markdown block in the app -- and in px, so a large root font setting
+   cannot inflate lesson prose. Still >=16px body, 1.6 line height. */
+.st-key-mc-education-root [data-testid="stMarkdownContainer"] p,
+.st-key-mc-education-root [data-testid="stMarkdownContainer"] li {
+  font-size: 17px; line-height: 1.6; }
+.st-key-mc-education-root [data-testid="stMarkdownContainer"] h1 {
+  font-size: 30px; line-height: 1.2; }
+.st-key-mc-education-root [data-testid="stMarkdownContainer"] h2 {
+  font-size: 23px; line-height: 1.25; margin-top: 28px; }
+.st-key-mc-education-root [data-testid="stMarkdownContainer"] h3 {
+  font-size: 19px; line-height: 1.3; margin-top: 22px; }
+.st-key-mc-education-root .stButton button,
+.st-key-mc-education-root .stRadio label,
+.st-key-mc-education-root .stSelectbox div[data-baseweb="select"] {
+  font-size: 16px; min-height: 3rem; }
+.st-key-mc-education-root .stRadio label { padding: 0.45rem 0; }
+@media (max-width: 640px) {
+  .st-key-mc-education-root [data-testid="stMarkdownContainer"] p,
+  .st-key-mc-education-root [data-testid="stMarkdownContainer"] li {
+    font-size: 16px; line-height: 1.55; }
+  .st-key-mc-education-root [data-testid="stMarkdownContainer"] h1 { font-size: 25px; }
+  .st-key-mc-education-root [data-testid="stMarkdownContainer"] h2 {
+    font-size: 20px; margin-top: 22px; }
+  .st-key-mc-education-root [data-testid="stMarkdownContainer"] h3 {
+    font-size: 17px; margin-top: 18px; }
+}
 </style>
 """
 
@@ -131,13 +153,13 @@ def render_dashboard(modules=None) -> None:
 
     st.markdown(ACCESSIBILITY_CSS, unsafe_allow_html=True)
     st.title("Understand your retirement finances")
-    st.markdown(
+    st.markdown(esc(
         "Learn how your money works, explore financial decisions, and build "
         "confidence in managing your retirement. Every lesson is short, uses "
         "plain English, and lets you experiment safely — exercises never "
         "change your saved plan."
-    )
-    st.markdown(f"**Your progress:** {progress_sentence(modules, progress)}")
+    ))
+    st.markdown(f"**Your progress:** {esc(progress_sentence(modules, progress))}")
     done, total, frac = overall_progress(modules, progress)
     if total:
         # NOT st.progress: the animation layer treats any .stProgress as a
@@ -162,7 +184,7 @@ def render_dashboard(modules=None) -> None:
     if nxt:
         module, lesson = nxt
         st.subheader("Continue learning")
-        st.markdown(f"Next up: **{lesson['title']}** ({module['title']})")
+        st.markdown(f"Next up: **{esc(lesson['title'])}** ({esc(module['title'])})")
 
     st.subheader("Explore topics")
     st.markdown("Choose any module. You do not need to go in order.")
@@ -174,9 +196,9 @@ def render_dashboard(modules=None) -> None:
     chosen = st.radio("Module", labels, key="education-module")
     module = modules[labels.index(chosen)]
     if module.get("tagline"):
-        st.markdown(module["tagline"])
+        st.markdown(esc(module["tagline"]))
     if module.get("learning_outcome"):
-        st.markdown(f"**You will be able to:** {module['learning_outcome']}")
+        st.markdown(f"**You will be able to:** {esc(module['learning_outcome'])}")
 
     lessons = module.get("lessons", [])
     if lessons:
@@ -214,7 +236,7 @@ def render_dashboard(modules=None) -> None:
         st.subheader("Glossary")
         query = st.text_input("Search a word or phrase", key="education-glossary")
         for entry in search_glossary(glossary, query):
-            st.markdown(f"**{entry['term']}** — {entry['definition']}")
+            st.markdown(f"**{esc(entry['term'])}** — {esc(entry['definition'])}")
 
 
 def _render_sandbox_panel(st, stored) -> None:
@@ -249,4 +271,4 @@ def render_disclaimer() -> None:
         from education.content_mvp import DISCLAIMER, TAX_YEAR_NOTE
     except Exception:
         return
-    st.caption(DISCLAIMER + " " + TAX_YEAR_NOTE)
+    st.caption(esc(DISCLAIMER + " " + TAX_YEAR_NOTE))

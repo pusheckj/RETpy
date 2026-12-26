@@ -18,6 +18,8 @@ from dataclasses import dataclass, field
 from retirement_sim import config as cfg
 from retirement_sim.historical_returns import HISTORICAL_RETURNS
 
+from education.md import esc
+
 
 # --------------------------------------------------------------------------
 # Exercise registry (framework)
@@ -383,7 +385,7 @@ def render_exercise(exercise_id, defaults=None):
     spec = get_exercise(exercise_id)
     defaults = dict(defaults or {})
     st.subheader(spec.title)
-    st.write(spec.prompt)
+    st.write(esc(spec.prompt))
     st.caption("Hypothetical exercise — changing these numbers does not "
                "change your plan.")
 
@@ -400,8 +402,8 @@ def render_exercise(exercise_id, defaults=None):
         result = income_statement(expenses, ss, pension)
         st.metric("Must come from savings each year",
                   _money(result["income_gap"]))
-        st.write(f"That is about {_money(result['monthly_gap'])} a month. "
-                 f"{result['assumptions']}")
+        st.write(esc(f"That is about {_money(result['monthly_gap'])} a month. "
+                 f"{result['assumptions']}"))
     elif exercise_id == "inflation":
         spending = st.number_input(
             "Annual spending today", 0.0, 1_000_000.0,
@@ -411,8 +413,8 @@ def render_exercise(exercise_id, defaults=None):
             costs = ", ".join(
                 f"{h} years: {_money(v['nominal_cost'])}"
                 for h, v in horizons.items())
-            st.write(f"At {rate:.0%} inflation — {costs}.")
-        st.write(result["assumptions"])
+            st.write(esc(f"At {rate:.0%} inflation — {costs}."))
+        st.write(esc(result["assumptions"]))
     elif exercise_id == "withdrawal-rate":
         balance = st.number_input(
             "Starting savings", 1_000.0, 50_000_000.0,
@@ -422,8 +424,8 @@ def render_exercise(exercise_id, defaults=None):
         st.line_chart({f"{rate:.0%} ({_money(r['annual_withdrawal'])}/yr)":
                        r["balances"]
                        for rate, r in result["by_rate"].items()})
-        st.write("Balance over 30 years in today's dollars. "
-                 + result["assumptions"])
+        st.write(esc("Balance over 30 years in today's dollars. "
+                 + result["assumptions"]))
     elif exercise_id == "sequence-risk":
         balance = st.number_input(
             "Starting savings", 1_000.0, 50_000_000.0,
@@ -436,10 +438,10 @@ def render_exercise(exercise_id, defaults=None):
         st.line_chart({
             "Crash early": result["early_crash"]["balances"],
             "Crash late": result["late_crash"]["balances"]})
-        st.write(f"Same average return ({result['average_return']:.1%}), "
+        st.write(esc(f"Same average return ({result['average_return']:.1%}), "
                  f"but the early crash ends "
                  f"{_money(result['ending_difference'])} behind. "
-                 f"{result['assumptions']}")
+                 f"{result['assumptions']}"))
     elif exercise_id == "allocation":
         alloc = st.slider("Share in stocks", 0, 100,
                           int(defaults.get("stock_alloc", 0.6) * 100),
@@ -450,10 +452,10 @@ def render_exercise(exercise_id, defaults=None):
             int(defaults.get("start_year", 2000)))
         result = historical_allocation_path(start_year, stock_alloc=alloc)
         st.line_chart({"Balance": result["balances"]})
-        st.write(f"Worst year {result['worst_year_return']:.0%}, best "
+        st.write(esc(f"Worst year {result['worst_year_return']:.0%}, best "
                  f"year {result['best_year_return']:.0%}, ending "
                  f"{_money(result['ending_balance'])}. "
-                 f"{result['assumptions']}")
+                 f"{result['assumptions']}"))
     elif exercise_id == "categorize-accounts":
         accounts = defaults.get("accounts") or [
             {"name": "Checking", "kind": "checking", "balance": 20_000},
@@ -464,8 +466,8 @@ def render_exercise(exercise_id, defaults=None):
         ]
         result = categorize_accounts(accounts)
         for row in result["rows"]:
-            st.write(f"**{row['name']}** — {_money(row['balance'])}, "
-                     f"{row['tax_treatment']}, {row['spendability']}.")
+            st.write(esc(f"**{row['name']}** — {_money(row['balance'])}, "
+                     f"{row['tax_treatment']}, {row['spendability']}."))
         st.metric("Investable total", _money(result["investable_total"]))
-        st.write(result["assumptions"])
-    st.info(f"What you can now evaluate: {spec.takeaway}")
+        st.write(esc(result["assumptions"]))
+    st.info(esc(f"What you can now evaluate: {spec.takeaway}"))

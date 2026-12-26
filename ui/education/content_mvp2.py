@@ -270,9 +270,10 @@ MODULES = [
                 "set of returns in a different order can produce very "
                 "different ending balances. Longevity risk is the risk of "
                 "living longer than your money: a plan that works to age "
-                "85 may fail at 95, and about half of healthy 65-year-old "
-                "couples will have at least one partner live into their "
-                "90s. The two risks compound each other, because a long "
+                "85 may fail at 95, and SSA life tables imply a "
+                "substantial chance that at least one member of a "
+                "healthy 65-year-old couple lives into their 90s. The two risks "
+                "compound each other, because a long "
                 "retirement gives a bad early sequence more years to do "
                 "damage, and gives inflation more years to erode fixed "
                 "income.",
@@ -285,13 +286,14 @@ MODULES = [
                     "body": (
                         "Two retirees each start with $500,000 and withdraw "
                         "$25,000 at the end of each year. Both earn the same "
-                        "ten yearly returns, averaging about 6 percent, but "
-                        "one gets the two worst years first (minus 15 and "
-                        "minus 10 percent) and the other gets them last. "
-                        "The unlucky-first retiree ends the decade with "
-                        "roughly $60,000 less, because withdrawals after "
-                        "losses removed money before the recovery. Nothing "
-                        "differed except timing."
+                        "ten yearly returns, in percent: minus 15, minus 10, "
+                        "20, 18, 15, 12, 10, 5, 3, and 2, averaging 6 "
+                        "percent. One gets them in that order, worst first; "
+                        "the other gets the exact reverse, worst last. The "
+                        "unlucky-first retiree ends with about $488,000 "
+                        "versus about $545,000, roughly $57,000 less, "
+                        "because withdrawals after losses removed money "
+                        "before the recovery. Nothing differed except timing."
                     ),
                 },
                 {
@@ -304,10 +306,10 @@ MODULES = [
                         "decade despite identical average returns."
                     ),
                     "alt_text": (
-                        "Both paths average about 6 percent with $25,000 "
-                        "yearly withdrawals. The path with losses first "
-                        "ends roughly $60,000 lower than the path with "
-                        "losses last."
+                        "Both paths use the same ten returns averaging 6 "
+                        "percent, with $25,000 yearly withdrawals. Losses "
+                        "first ends near $488,000; losses last near "
+                        "$545,000, about $57,000 higher."
                     ),
                 },
                 {
@@ -583,15 +585,16 @@ MODULES = [
                     "title": "Retiring into 1973",
                     "body": (
                         "A retiree starting in 1973 faced two years of "
-                        "steep stock losses while inflation ran above 10 "
-                        "percent, so withdrawals bought less each year from "
-                        "a shrinking portfolio. Plans with fixed real "
+                        "steep stock losses while inflation, about 9 "
+                        "percent in 1973, reached double digits in 1974, "
+                        "so withdrawals bought less each year from a "
+                        "shrinking portfolio. Plans with fixed real "
                         "spending and no flexibility often failed that "
                         "sequence even at withdrawal rates that look safe "
-                        "on average. The same plan with guardrail spending "
-                        "cuts of 10 percent after bad years survived, "
-                        "which is why stress tests are paired with "
-                        "adjustment rules."
+                        "on average. In illustrative replays, guardrail "
+                        "spending cuts of about 10 percent after bad years "
+                        "can be what lets such a plan survive, which is "
+                        "why stress tests are paired with adjustment rules."
                     ),
                 },
                 {
@@ -750,9 +753,13 @@ MODULES.append(
                 "pay tax each year on interest and dividends and on gains "
                 "when you sell. In tax-deferred accounts, traditional "
                 "IRAs and 401(k)s, contributions often reduce taxable "
-                "income going in, growth is not taxed yearly, and "
-                "withdrawals are taxed as ordinary income coming out, "
-                "with required minimum distributions later in life. In "
+                "income going in, although traditional IRA deductibility "
+                "can be limited when a workplace plan covers you or a "
+                "spouse. Growth is not taxed yearly, and withdrawals "
+                "are taxed as ordinary income coming out, except any "
+                "after-tax basis, which is recovered pro rata across "
+                "withdrawals rather than withdrawn first. Required "
+                "minimum distributions apply later in life. In "
                 "tax-free Roth accounts, contributions are made with "
                 "after-tax money, growth is not taxed yearly, and "
                 "qualified withdrawals, generally after age 59 and a half "
@@ -768,8 +775,9 @@ MODULES.append(
                     "title": "Three accounts, three different dollars",
                     "body": (
                         "You withdraw $10,000 from each account in a year "
-                        "when your marginal tax rate is 22 percent. The "
-                        "traditional IRA withdrawal adds $10,000 of "
+                        "when your marginal tax rate is 22 percent, and "
+                        "the traditional IRA is fully pre-tax. That "
+                        "withdrawal adds $10,000 of "
                         "ordinary income and about $2,200 of tax, leaving "
                         "$7,800 to spend. A qualified Roth withdrawal "
                         "leaves the full $10,000. A brokerage sale of "
@@ -1059,13 +1067,17 @@ MODULES.append(
                 "brackets, and each slice is taxed at its own rate. Your "
                 "marginal rate is the rate on the next dollar, the top "
                 "slice you reach. Your effective rate is total tax "
-                "divided by total income, always lower than the marginal "
-                "rate when lower brackets and deductions apply. The "
-                "standard deduction is an amount of income taxed at zero "
-                "for most filers, larger at age 65 and older, with an "
-                "additional amount for those born before a set year under "
-                "recent law; check the IRS figures for the current tax "
-                "year. Crossing into a higher bracket never raises tax "
+                "divided by total income, usually lower than the "
+                "marginal rate when lower brackets and deductions "
+                "apply, though credits or a zero marginal rate can "
+                "break that pattern. The standard deduction is an "
+                "amount of income taxed at zero for most filers, "
+                "larger at age 65 and older. Separately, a temporary "
+                "enhanced senior deduction of up to $6,000 per person "
+                "age 65 or older applies for tax years 2025 through "
+                "2028, phasing out at higher modified adjusted gross "
+                "income; check the IRS figures for the current tax year. "
+                "Crossing into a higher bracket never raises tax "
                 "on income below the threshold; only the dollars above "
                 "it face the higher rate. Decisions about extra income, "
                 "a Roth conversion or a larger withdrawal, should be "
@@ -1203,7 +1215,9 @@ MODULES.append(
                 "for those born 1951-1959 and 75 for those born in 1960 "
                 "or later, calculated from the prior year-end balance "
                 "and a life-expectancy divisor; missing one carries a "
-                "steep penalty. Social Security taxation phases in with "
+                "25 percent excise tax on the shortfall, generally "
+                "reducible to 10 percent if corrected timely. Social Security "
+                "taxation phases in with "
                 "other income: depending on combined income, up to 85 "
                 "percent of benefits become taxable, so an extra dollar "
                 "can also pull 85 cents of benefits into taxable income. "
@@ -1402,9 +1416,11 @@ MODULES.append(
                     "body": (
                         "A couple retires at 62, delays Social Security, "
                         "and has little other income. Each year they "
-                        "convert enough traditional IRA money to fill the "
-                        "12 percent bracket, converting about $60,000 a "
-                        "year at low rates. Over eight years roughly "
+                        "convert traditional IRA money within the 12 "
+                        "percent bracket, converting about $60,000 a "
+                        "year at low rates, well short of filling that "
+                        "bracket once the standard deduction is counted."
+                        "Over eight years roughly "
                         "$480,000 moves to Roth, future RMDs shrink "
                         "substantially, and later withdrawals for spending "
                         "can come from Roth without raising taxable income. "
@@ -1426,7 +1442,7 @@ MODULES.append(
                     "alt_text": (
                         "Without conversions the traditional balance and "
                         "first required distribution at 73 are large. With "
-                        "eight years of conversions filling the 12 percent "
+                        "eight years of conversions within the 12 percent "
                         "bracket, about $480,000 has moved to Roth and the "
                         "first RMD is far smaller."
                     ),
@@ -1706,10 +1722,12 @@ MODULES.append(
                 "amount. Delaying past full retirement age earns delayed "
                 "retirement credits of about 8 percent a year to age 70, "
                 "for a benefit about 24 percent higher than at 67. "
-                "Cost-of-living adjustments, COLAs, raise benefits with "
-                "inflation once you are 62, whether or not you have "
-                "claimed, so delaying does not forfeit inflation "
-                "adjustments. Claiming early gets more, smaller checks; "
+                "Cost-of-living adjustments, COLAs, are applied to "
+                "the benefit computation starting with the year you "
+                "reach 62, whether or not you have claimed, so "
+                "delaying does not forfeit inflation adjustments. "
+                "Delayed retirement credits are separate: they accrue "
+                "only from full retirement age to 70. Claiming early gets more, smaller checks; "
                 "delaying gets fewer, larger, inflation-adjusted checks "
                 "for life, which also raises the survivor benefit for a "
                 "spouse. Health, family longevity, cash needs, taxes, "
@@ -1732,7 +1750,8 @@ MODULES.append(
                         "returns. The 70 claimer gives up about $72,000 "
                         "versus claiming at 67 and catches up around age "
                         "82 to 83, then stays ahead for life, with a larger "
-                        "survivor benefit as well."
+                        "survivor benefit as well. Both breakevens ignore "
+                        "taxes, investment returns, and survivor value."
                     ),
                 },
                 {
@@ -1813,10 +1832,11 @@ MODULES.append(
                             "Replace delayed retirement credits",
                         ],
                         1,
-                        "Correct: COLAs apply from age 62 whether or not "
-                        "you have claimed, and delayed credits add about 8 "
-                        "percent a year from full retirement age to 70 on "
-                        "top.",
+                        "Correct: COLAs enter the benefit computation "
+                        "from the year you reach 62 whether or not you "
+                        "have claimed. Delayed credits are separate and "
+                        "add about 8 percent a year only from full "
+                        "retirement age to 70.",
                     ),
                 ],
                 {
@@ -1848,16 +1868,26 @@ MODULES.append(
                 "claiming earlier reduces it, and the worker generally "
                 "must have claimed first. Spousal benefits do not grow "
                 "with delayed credits past the spouse's full retirement "
-                "age. Survivor benefits are different and usually "
-                "larger: a surviving spouse can receive up to 100 "
-                "percent of what the deceased worker was receiving, or "
-                "would have received, including delayed credits, "
-                "generally from age 60 with reductions, or 50 if "
-                "disabled. A survivor may claim one benefit first and "
+                "age. Claiming a spousal benefit generally counts as "
+                "claiming your own retirement benefit too, called "
+                "deemed filing, so you receive the higher applicable "
+                "amount rather than both in full. Survivor benefits "
+                "are different and usually larger: a surviving spouse "
+                "can receive up to 100 percent of what the deceased "
+                "worker was receiving, or would have received, "
+                "including delayed credits, generally from age 60 "
+                "with reductions, or 50 if disabled. If the deceased "
+                "claimed a reduced benefit before full retirement age, "
+                "a cap generally limits the survivor benefit to 82.5 "
+                "percent of the deceased worker's full benefit amount. A "
+                "survivor may claim one benefit first and "
                 "switch to the other later, a flexibility retirement "
                 "benefits no longer offer. Divorced spouses may qualify "
                 "on an ex-spouse's record after a marriage of at least "
-                "ten years. When one spouse dies, the household keeps "
+                "ten years, but remarriage generally ends eligibility "
+                "for a divorced-spouse benefit while that marriage "
+                "lasts; survivor rules differ, including an exception "
+                "for remarriage at age 60 or later. When one spouse dies, the household keeps "
                 "the larger of the two benefits and loses the smaller, "
                 "while many expenses continue, which is why the higher "
                 "earner's claiming age matters so much.",
@@ -2181,7 +2211,12 @@ MODULES.append(
                 "Medicare is federal health insurance mainly for people "
                 "65 and older. Part A covers inpatient hospital care, "
                 "skilled nursing facility care after a qualifying "
-                "hospital stay, hospice, and some home health; most "
+                "inpatient hospital stay of at least three days, not "
+                "counting observation status, hospice, and some home "
+                "health. Skilled nursing coverage is limited to 100 "
+                "days per benefit period when skilled care is needed, "
+                "with daily coinsurance generally applying on days 21 "
+                "through 100; most "
                 "people pay no Part A premium because they or a spouse "
                 "paid Medicare taxes for at least ten years. Part B "
                 "covers doctor visits, outpatient care, preventive "
@@ -2223,7 +2258,9 @@ MODULES.append(
                     ),
                     "alt_text": (
                         "Part A: inpatient hospital, skilled nursing after "
-                        "a qualifying stay, hospice; usually no premium. "
+                        "a three-day inpatient stay, up to 100 days per "
+                        "benefit period with coinsurance on days 21 to "
+                        "100, and hospice; usually no premium. "
                         "Part B: doctors and outpatient care; monthly "
                         "premium, annual deductible, typically 20 percent "
                         "coinsurance, no out-of-pocket cap in Original "
@@ -2342,8 +2379,12 @@ MODULES.append(
                 "accepts Medicare, in exchange for a monthly premium. "
                 "You cannot have both Medicare Advantage and Medigap. "
                 "Switching later can be restricted: Medigap insurers may "
-                "use medical underwriting outside protected windows, so "
-                "the initial choice deserves care. Plan availability, "
+                "use medical underwriting outside protected windows, "
+                "although some states provide broader guaranteed-issue "
+                "rights, and a first Medicare Advantage enrollment "
+                "generally carries a 12-month trial right to return to "
+                "Original Medicare and buy Medigap. The initial choice "
+                "still deserves care. Plan availability, "
                 "networks, and formularies change yearly and by county; "
                 "compare current offerings at Medicare.gov.",
                 "The Advantage-versus-Medigap choice trades premiums, "
@@ -2515,9 +2556,10 @@ MODULES.append(
                 "gross income from two years earlier. A one-time income "
                 "spike, selling a home, a large Roth conversion, or "
                 "deferred compensation, can raise premiums for a year "
-                "two years later; certain life-changing events such as "
-                "retirement or a spouse's death can be appealed with "
-                "Form SSA-44. Budgeting healthcare as premiums plus a "
+                "two years later. Form SSA-44 appeals are limited to "
+                "listed life-changing events such as retirement or a "
+                "spouse's death; a Roth conversion or home sale by "
+                "itself is not a qualifying event. Budgeting healthcare as premiums plus a "
                 "reserve for cost-sharing, rather than a single average, "
                 "matches how the bills actually arrive.",
                 "Premiums are the predictable part; deductibles, "
@@ -2630,8 +2672,9 @@ MODULES.append(
                         1,
                         "Correct: IRMAA raises Part B and Part D premiums "
                         "in tiers using income from two years prior. "
-                        "Life-changing events can be appealed on Form "
-                        "SSA-44.",
+                        "Only listed life-changing events can be appealed "
+                        "on Form SSA-44; a Roth conversion alone does not "
+                        "qualify.",
                     ),
                     _check(
                         "Out-of-pocket healthcare expenses include:",
@@ -2688,8 +2731,11 @@ MODULES.append(
                 "activities, at home, in assisted living, or in a "
                 "nursing home, over months or years. Medicare generally "
                 "does not pay for long-term custodial care; Medicaid "
-                "covers it only after spending down to low asset levels "
-                "under state rules. Costs vary widely by setting and "
+                "covers it only under strict state income and asset "
+                "rules. Those rules include protections for a spouse "
+                "still living at home and treatment of home equity, "
+                "and asset transfers are generally reviewed over a "
+                "five-year look-back period. Costs vary widely by setting and "
                 "region, and a multi-year nursing-home stay can exceed "
                 "several hundred thousand dollars. Healthcare cost "
                 "uncertainty means individual outcomes spread widely "
@@ -3187,10 +3233,14 @@ MODULES.append(
                 {
                     "title": "The widow's tax trap",
                     "body": (
-                        "A couple has $110,000 of income from Social "
-                        "Security, a pension, and RMDs, taxed as married "
-                        "filing jointly. After one death, income falls to "
-                        "$80,000, but the survivor files as single, where "
+                        "In this illustrative mix, a couple has $110,000 "
+                        "of income: $54,000 of Social Security ($36,000 "
+                        "plus $18,000), a $26,000 pension, and $30,000 of "
+                        "RMDs, taxed as married filing jointly. After one "
+                        "death, the $18,000 benefit ends and the pension "
+                        "steps down to $14,000, so income falls to $80,000 "
+                        "($36,000 plus $14,000 plus the same $30,000 RMD), "
+                        "but the survivor files as single, where "
                         "bracket thresholds are about half as wide. The "
                         "survivor can owe nearly as much tax on $30,000 "
                         "less income, face IRMAA tiers sooner, and still "
@@ -3355,9 +3405,15 @@ MODULES.append(
                 "accounts have their own tax rules: most non-spouse "
                 "designated beneficiaries must empty an inherited IRA "
                 "within ten years, with exceptions for eligible "
-                "designated beneficiaries such as a spouse, minor child, "
-                "or disabled beneficiary, and yearly distributions may "
-                "be required in some cases. A surviving spouse can "
+                "designated beneficiaries such as a spouse, the "
+                "owner's minor child until majority (age 21 under IRS "
+                "rules, after which the ten-year clock runs), or a "
+                "disabled beneficiary. When the owner died on or after "
+                "the required beginning date for distributions, "
+                "yearly distributions are generally also required in "
+                "years one through nine; if the owner died before "
+                "that date, no yearly amount is required before the "
+                "account is emptied by year ten. A surviving spouse can "
                 "generally treat the account as their own. RETpy does "
                 "not model estate planning or inherited-account taxes; "
                 "this lesson is orientation, and an estate attorney "
@@ -3372,7 +3428,12 @@ MODULES.append(
                         "from a second marriage, but his largest IRA still "
                         "names his first spouse as beneficiary from decades "
                         "earlier. At his death the IRA passes to the named "
-                        "beneficiary, not through the will. The children "
+                        "beneficiary, not through the will. Workplace plans "
+                        "such as 401(k)s differ: federal law generally "
+                        "makes the current spouse the default beneficiary "
+                        "unless that spouse consents in writing to someone "
+                        "else. "
+                        "The children "
                         "receive the house and brokerage account, but the "
                         "IRA, the biggest asset, goes elsewhere. Reviewing "
                         "designations after every family change prevents "
@@ -3569,9 +3630,9 @@ GLOSSARY = [
     {
         "term": "Effective tax rate",
         "definition": (
-            "Total tax divided by total income; always lower than the marginal rate when "
-            "deductions "
-            "and lower brackets apply."
+            "Total tax divided by total income; usually lower than the marginal rate when "
+            "deductions and lower brackets apply, though credits or a zero marginal rate can "
+            "change that."
         ),
         "module_numbers": [7],
     },
@@ -3770,7 +3831,10 @@ SOURCES = [
         "publisher": "Internal Revenue Service (IRS)",
         "title": "Topic No. 404, Dividends",
         "url": "https://www.irs.gov/taxtopics/tc404",
-        "applies": "Tax year 2026 structure for qualified and nonqualified dividends.",
+        "applies": (
+            "General IRS guidance on qualified and nonqualified dividends, checked in "
+            "2026; rates and thresholds can change."
+        ),
     },
     {
         "id": "irs-tax-brackets",
@@ -3778,17 +3842,18 @@ SOURCES = [
         "title": "Federal income tax rates and brackets",
         "url": "https://www.irs.gov/filing/federal-income-tax-rates-and-brackets",
         "applies": (
-            "Tax year 2026; bracket thresholds are adjusted periodically, see the IRS page for "
-            "current figures."
+            "Bracket thresholds are adjusted periodically; see the IRS page for the "
+            "current tax year rather than relying on figures here."
         ),
     },
     {
         "id": "irs-standard-deduction",
         "publisher": "Internal Revenue Service (IRS)",
-        "title": "Standard deduction",
-        "url": "https://www.irs.gov/newsroom/irs-provides-tax-inflation-adjustments",
+        "title": "Topic No. 551, Standard deduction",
+        "url": "https://www.irs.gov/taxtopics/tc551",
         "applies": (
-            "Tax year 2026 amounts including age 65 and older additions; figures change yearly."
+            "Standard deduction amounts including age 65 and older additions and the temporary "
+            "senior deduction; figures change yearly, so check the current tax year."
         ),
     },
     {
@@ -3797,7 +3862,8 @@ SOURCES = [
         "title": "Net Investment Income Tax",
         "url": "https://www.irs.gov/individuals/net-investment-income-tax",
         "applies": (
-            "Tax year 2026; 3.8 percent rate and thresholds, which are not inflation-indexed."
+            "General IRS guidance on the 3.8 percent rate and thresholds, checked in 2026; "
+            "thresholds are not inflation-indexed."
         ),
     },
     {
@@ -3805,14 +3871,20 @@ SOURCES = [
         "publisher": "Internal Revenue Service (IRS)",
         "title": "Roth conversions and rollovers",
         "url": "https://www.irs.gov/retirement-plans/roth-iras",
-        "applies": "Tax year 2026 structure for conversions, five-year rules, and taxation.",
+        "applies": (
+            "General IRS guidance on conversions, five-year rules, and taxation, "
+            "checked in 2026; rules can change."
+        ),
     },
     {
         "id": "irs-home-sale",
         "publisher": "Internal Revenue Service (IRS)",
         "title": "Topic No. 701, Sale of your home",
         "url": "https://www.irs.gov/taxtopics/tc701",
-        "applies": "Tax year 2026 home-sale exclusion rules for gains above the exclusion amount.",
+        "applies": (
+            "General IRS guidance on the home-sale exclusion, checked in 2026; "
+            "exclusion rules can change."
+        ),
     },
     {
         "id": "irs-inherited-ira",
@@ -3822,7 +3894,7 @@ SOURCES = [
             "https://www.irs.gov/retirement-plans/plan-participant-employee/retirement-topics-beneficiary"
         ),
         "applies": (
-            "Rules current as of tax year 2026, including the ten-year rule and eligible "
+            "General IRS guidance including the ten-year rule and eligible "
             "designated "
             "beneficiaries."
         ),
@@ -3894,8 +3966,8 @@ SOURCES = [
     {
         "id": "cfpb-estate-basics",
         "publisher": "Consumer Financial Protection Bureau (CFPB)",
-        "title": "Estate planning and beneficiary designations",
-        "url": "https://www.consumerfinance.gov/consumer-tools/",
+        "title": "What is a revocable living trust?",
+        "url": "https://www.consumerfinance.gov/ask-cfpb/what-is-a-revocable-living-trust-en-1775/",
         "applies": (
             "General consumer education current as of 2026; state law governs wills and probate."
         ),

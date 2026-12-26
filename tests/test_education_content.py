@@ -150,3 +150,35 @@ def test_core_module_5_gets_extra_depth():
     titles = " ".join(lesson["title"].lower() for lesson in module5["lessons"])
     for expected in ("4%", "guardrails", "sequence", "cash reserves"):
         assert expected in titles
+
+
+def test_no_missing_space_joins_in_content():
+    blob = repr((MODULES, GLOSSARY, SOURCES))
+    for joined in (
+        "howmany", "exposedyour", "withno", "incomeneeds", "cashand",
+        "whatis", "notein", "againstrunning", "withdrawalordering",
+        "effectof", "mustsupply", "forthose", "andclaiming", "thecurrent",
+        "updatedlater", "healthcare,and", "paid,so", "$7,000.What",
+    ):
+        assert joined not in blob, joined
+
+
+def test_correct_answers_not_predictably_positioned():
+    from collections import Counter
+
+    counts = Counter(
+        check["correct_index"]
+        for module in MODULES
+        for lesson in module["lessons"]
+        for check in lesson["knowledge_checks"]
+    )
+    assert set(counts) == {0, 1, 2, 3}
+    assert max(counts.values()) - min(counts.values()) <= 2
+
+
+def test_reviewed_accuracy_points():
+    blob = repr(MODULES)
+    assert "designated Roth workplace accounts" in blob
+    assert "25 percent excise tax" in blob
+    assert "about 2.9 percent less" in blob
+    assert "not FDIC-insured deposits" in blob
