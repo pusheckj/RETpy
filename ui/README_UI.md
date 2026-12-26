@@ -45,6 +45,8 @@ streamlit run ui/app.py
 
 The app opens at http://localhost:8501.
 
+> **Dependencies:** `ui/requirements.txt` is the pinned dependency list used by Streamlit Community Cloud and the test suite. `ui/requirements-ui.txt` is kept for compatibility with older instructions and simply delegates to it via `-r requirements.txt`.
+
 ## Navigating the UI
 
 - **Welcome**: pick the *Money check-up* or the *Retirement planner*. A switch at the top of the sidebar moves between them at any time.
@@ -86,14 +88,15 @@ ui/
 │   ├── sec_taxes.py
 │   ├── sec_house.py
 │   ├── sec_expenses.py
-│   ├── sec_big_purchases.py     (car, vacation; drawn inside Expenses)
+│   ├── sec_big_purchases.py     # car, vacation; drawn inside Expenses
+│   ├── sec_debts.py
 │   ├── sec_savings.py
 │   ├── sec_retirement_goals.py
-│   ├── sec_early_access.py      (drawn at the end of Retirement)
+│   ├── sec_early_access.py      # drawn at the end of Retirement
 │   ├── sec_assumptions.py
 │   ├── ...
 │   ├── hero_metric.py
-│   ├── goal_levers.py        (Ways to reach your goal, under the hero)
+│   ├── goal_levers.py        # Ways to reach your goal, under the hero
 │   ├── success_by_age.py
 │   └── ...
 ├── utils/
@@ -110,9 +113,9 @@ ui/
 The top of the **Assumptions** section has two buttons: **All conservative assumptions** and **All typical assumptions**. A click sets 26 assumptions (returns, stock mix, glide path, fees, inflation, plan-until ages, Social Security share, success target, spending rules, long-term care, salary growth, Rule of 55 and the Roth ladder) from your ages, retirement age and loans. A long retirement gets a bond tent and a higher success target. A short one eases into bonds. A **What changed** box lists each old and new value with a reason, and **Undo** restores the old values until you edit one of them. The status line says Typical, Conservative or Custom by comparing your settings with both presets, so it survives Remember me and profile loads.
 
 - Rules: `utils/assumption_presets.py` (pure `compute_preset`, plus the callbacks and the status line). Drawing: `components/assumption_presets.py`.
-- The buttons use `on_click` callbacks. The widgets they change draw earlier in the same run, so writing them from the script body would raise.
+- The buttons use `on_click` callbacks. The widgets they change draw earlier in the same run, so writing them from the script body would raise an exception.
 - The Undo snapshot lives in `st.session_state["assume_last"]`. The `assume_` prefix is in `widget_sync._EXTRA_INPUT_PREFIXES`, so a profile switch or JSON load clears it.
-- Rules and sources: `docs/METHODOLOGY.md`, section 15.3.
+- Rules and sources: [`docs/METHODOLOGY.md`](../docs/METHODOLOGY.md), section 15.3.
 
 ## Session State Model
 
