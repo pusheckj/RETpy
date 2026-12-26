@@ -7,8 +7,8 @@ This document describes every tax rule encoded in the simulator, with bracket ta
 ## 1. Scope
 
 - **Jurisdictions modeled:** US federal income tax, federal long-term capital gains tax, the Net Investment Income Tax (NIIT), Medicare IRMAA surcharges, payroll taxes on wages (FICA, plus California SDI), and **state income tax for all 50 states + DC** (`retirement_sim/state_tax_data.py`).
-- **Tax year baseline:** **2026** for every federal figure (brackets, standard deduction and its 65+ add-on, the OBBBA senior deduction, LTCG thresholds, contribution limits, the Social Security wage base and earnings test, the Roth IRA and student-loan phase-outs, the child tax credit), for Medicare IRMAA (2026 CMS tiers), for ACA credits (Rev. Proc. 2025-25; with a ZIP code or state set under Assumptions, the 2027 plan year's Rev. Proc. 2026-26 table and the 2026 poverty guidelines instead, as one bundle, see `METHODOLOGY.md` §11) and for **every state table** (all 50 states and DC). Sources and the rows that differ from them on purpose are in [`DATA_SOURCES.md`](DATA_SOURCES.md). The federal, Medicare, ACA and California 2026 figures were checked against primary sources in November 2026; the state tables come from BiggerPockets Money's compilation and were not re-fetched from the state agencies. The report, with quotes and links, is [`docs/data_sources/2026_verification.md`](data_sources/2026_verification.md).
-- **Real frame:** the engine runs in an **all-real (today's-dollars) frame**: statutory items that are CPI-indexed in reality (federal ordinary/LTCG brackets, standard deduction and its 65+ add-on, contribution limits, the Social Security wage base, IRMAA tiers, ACA percentages, state tables) are held **flat at their real values**. Amounts that are *not* indexed in reality — **NIIT** ($250k/$200k), the **Additional Medicare Tax** ($250k/$200k), the **Social Security taxation** thresholds, the child-tax-credit phase-out, the $2,500 student-loan cap and the **senior deduction** ($6,000 and its $75k/$150k phase-out start) — decay in real terms over the horizon (`real_frozen_threshold`; a conservative, realistic bias). See `METHODOLOGY.md` §4.
+- **Tax year baseline:** **2026** for every federal figure (brackets, standard deduction and its 65+ add-on, the OBBBA senior deduction, LTCG thresholds, contribution limits, the Social Security wage base and earnings test, the Roth IRA and student-loan phase-outs, the child tax credit), for Medicare IRMAA (2026 CMS tiers), for ACA credits (Rev. Proc. 2025-25; with a ZIP code or state set under Assumptions, the 2027 plan year's Rev. Proc. 2026-26 table and the 2026 poverty guidelines instead, as one bundle, see [METHODOLOGY.md](METHODOLOGY.md) §11) and for **every state table** (all 50 states and DC). Sources and the rows that differ from them on purpose are in [`DATA_SOURCES.md`](DATA_SOURCES.md). The federal, Medicare, ACA and California 2026 figures were checked against primary sources in November 2026; the state tables come from BiggerPockets Money's compilation and were not re-fetched from the state agencies. The report, with quotes and links, is [`docs/data_sources/2026_verification.md`](data_sources/2026_verification.md).
+- **Real frame:** the engine runs in an **all-real (today's-dollars) frame**: statutory items that are CPI-indexed in reality (federal ordinary/LTCG brackets, standard deduction and its 65+ add-on, contribution limits, the Social Security wage base, IRMAA tiers, ACA percentages, state tables) are held **flat at their real values**. Amounts that are *not* indexed in reality — **NIIT** ($250k/$200k), the **Additional Medicare Tax** ($250k/$200k), the **Social Security taxation** thresholds, the child-tax-credit phase-out, the $2,500 student-loan cap and the **senior deduction** ($6,000 and its $75k/$150k phase-out start) — decay in real terms over the horizon (`real_frozen_threshold`; a conservative, realistic bias). See [METHODOLOGY.md](METHODOLOGY.md) §4.
 - **Granularity:** working-year pay is taxed once per year by `working_year_taxes` (§2.4); retirement-year taxes are computed incrementally as income is recognized (withdrawals, RMDs, conversions, Social Security), each priced as the change in the whole year's federal tax on the income already on the return (§3.3).
 - **Filing status:** `FILING_STATUS` — **Married filing jointly**, **Single** or **Head of household** — selects every status-dependent table below, for the whole plan. An **unmarried couple** (a partner in the plan with a status other than MFJ) files **two returns**: you on `FILING_STATUS`, your partner as Single, each person's wages, withdrawals, RMDs, conversions, gains and Social Security on their own return (`files_two_returns()`, `return_status()`). Married filing separately (MFS) and qualifying widow(er) are not modeled:
 there are no MFS brackets, IRMAA tiers, ACA, NIIT, Roth or senior-deduction
@@ -18,7 +18,7 @@ than silently becoming MFJ, because in law MFS filers are generally
 ineligible for the ACA premium tax credit, apart from narrow
 domestic-abuse / spousal-abandonment exceptions, and face their own IRMAA
 tiers and thresholds.
-- **Out of scope by design:** AMT, self-employment tax, tax credits other than the child tax credit (last subsection of section 11) and California's exemption credits (§4.1; the earned-income credit and other state credits are out), itemized deductions, city/county income taxes, estate and gift tax, foreign-tax credits.
+- **Out of scope by design:** AMT, self-employment tax, tax credits other than the child tax credit (§11, Child tax credit) and California's exemption credits (§4.1; the earned-income credit and other state credits are out), itemized deductions, city/county income taxes, estate and gift tax, foreign-tax credits.
 
 ---
 
@@ -158,7 +158,7 @@ years before the move.
 - **Wage quirks**: Pennsylvania taxes 401(k) deferrals; California and New Jersey tax HSA contributions; California State Disability Insurance (1.3% of all wages, the 2026 rate) is counted with state tax.
 - **Exemption credits and surtax** (rows with `exemption_credits` / `surtax`; today only California): `config.state_income_tax` takes the nonrefundable credits off the bracket tax and adds the surtax on top.
 
-Each row carries its **tax year** and a **confidence**: `high` (complete within rounding for a typical household), `medium` (rates and brackets right; a credit, phase-out or local tax left out — see the row's note), or `approx` (simplified or uncertain; the app labels the state approximate). As of this version: approximate: Alabama, Arkansas, Hawaii, Nebraska, South Carolina, Wisconsin. City and county income taxes (Maryland counties, NYC, Ohio/Pennsylvania/Michigan cities, Indiana counties…) are **not** included. `docs/state_tax_research_prompt.md` lists exactly what to verify.
+Each row carries its **tax year** and a **confidence**: `high` (complete within rounding for a typical household), `medium` (rates and brackets right; a credit, phase-out or local tax left out — see the row's note), or `approx` (simplified or uncertain; the app labels the state approximate). As of this version, the approximate states are: Alabama, Arkansas, Hawaii, Nebraska, South Carolina, Wisconsin. City and county income taxes (Maryland counties, NYC, Ohio/Pennsylvania/Michigan cities, Indiana counties…) are **not** included. [state_tax_research_prompt.md](state_tax_research_prompt.md) lists exactly what to verify.
 
 Legacy values: `"No state tax"` (zero) and `"Other"` (flat `YOUR_MARGINAL_TAX_RATE` above the federal standard deduction, Social Security exempt). Unknown values fall back to `"CA"`. `MODEL_CA_EXEMPTS_SOCIAL_SECURITY = False` (historical name) turns every state's Social Security exemption off.
 
@@ -214,7 +214,7 @@ The thresholds were set in 1983/1993 and are never indexed, so they decay in rea
 
 ### 5.3 Earnings test
 
-Benefits claimed before full retirement age while still working are reduced before any of this: $1 for every $2 of wages above $24,480, $1 for every $3 above $65,160 in the year of full retirement age (2026 limits, flat in today's dollars). Withheld benefits are not income. From full retirement age each component (own benefit, spousal top-up) is raised as if it had started later by the months withheld from that component. Full retirement age follows each person's birth year. See `METHODOLOGY.md` §12.4.
+Benefits claimed before full retirement age while still working are reduced before any of this: $1 for every $2 of wages above $24,480, $1 for every $3 above $65,160 in the year of full retirement age (2026 limits, flat in today's dollars). Withheld benefits are not income. From full retirement age each component (own benefit, spousal top-up) is raised as if it had started later by the months withheld from that component. Full retirement age follows each person's birth year. See [METHODOLOGY.md](METHODOLOGY.md) §12.4.
 
 ### 5.4 Example (MFJ)
 
@@ -233,7 +233,7 @@ The tax applies to the **lesser** of net investment income (here: realized broke
 
 ## 7. Medicare premiums and IRMAA
 
-Per person enrolled in Medicare (65+), `calculate_medicare_irmaa` charges the Part B premium of the MAGI tier, the Part D surcharge of that tier, and `MEDICARE_SUPPLEMENTAL_MONTHLY_PER_PERSON` ($200 a month: an **estimate** of a Part D plan, about $40, plus a Medigap Plan G, about $160; not a CMS figure). The 'medicare_*' healthcare bands then act as an all-in floor (`METHODOLOGY.md`). `MEDICARE_MONTHLY_PREMIUM` ($805.80, a couple at the standard tier) is a reference figure the engine does not read.
+Per person enrolled in Medicare (65+), `calculate_medicare_irmaa` charges the Part B premium of the MAGI tier, the Part D surcharge of that tier, and `MEDICARE_SUPPLEMENTAL_MONTHLY_PER_PERSON` ($200 a month: an **estimate** of a Part D plan, about $40, plus a Medigap Plan G, about $160; not a CMS figure). The 'medicare_*' healthcare bands then act as an all-in floor ([METHODOLOGY.md](METHODOLOGY.md)). `MEDICARE_MONTHLY_PREMIUM` ($805.80, a couple at the standard tier) is a reference figure the engine does not read.
 
 The tier is set by MAGI from **two years earlier** (2024 income sets 2026 premiums; SSA MAGI is AGI plus tax-exempt interest, usually from two-year-old IRS data). The engine records each return's MAGI every working and retirement year — wages, withdrawals, Roth conversions, realized and home-sale gains, taxable Social Security — and prices each enrollee from their own return's figure two years before, so a conversion or home sale at 63–64 sets premiums at 65–66 and a spike at 66 is charged at 68. Tax-exempt interest is not an input, so recorded MAGI is AGI as recognized. Plans starting at 64/65+ can seed the two pre-plan years (`IRMAA_PRIOR_MAGI_*`); unset, the first premium years fall back to current-year MAGI, stated as an assumption in `config.py`. SSA-44 relief after a qualifying life-changing event (work stoppage/reduction and the other listed events) is modeled only when explicitly switched on with the event age (`IRMAA_SSA44_RELIEF` / `IRMAA_SSA44_EVENT_AGE`); a Roth conversion or capital gain is not a qualifying event and relief is never assumed.
 
@@ -244,7 +244,7 @@ choice (every enrollee is charged the flat $200/month Part D + Medigap
 estimate, with no age, state or plan variation in supplemental premiums),
 late-enrollment penalties, employer-size and creditable-coverage rules for
 delaying Part B/D, and separate Part A/B/D deductibles and cost sharing
-beyond the age-band all-in floors in `METHODOLOGY.md` §11.
+beyond the age-band all-in floors in [METHODOLOGY.md](METHODOLOGY.md) §11.
 
 ### 7.1 2026 tiers (monthly, per person)
 
@@ -275,23 +275,12 @@ Before Medicare, marketplace members pay `min(MAGI × applicable %, full benchma
 | 300% – 400% | 9.96% |
 | above 400% | no credit (full price) |
 
-The enhanced credits expired December 31, 2025, so the 400% cliff is back: the IRS rule is household income "at least 100 percent but not more than 400 percent" of FPL, so exactly 400% keeps the credit and one dollar above loses it. **Legislative watch:** the House passed a 3-year extension in January 2026; the Senate had not acted as of November 2026, so current law is modeled. FPL is the 2025 HHS guideline ($15,650 + $5,500 per extra person), which sets 2026 coverage. The benchmark premium for a 40-year-old is $625 a month (KFF, a secondary source). ACA MAGI is AGI plus **nontaxable** Social Security (all benefits count; taxable SS is already in AGI) — claiming SS at 62 while on the marketplace therefore raises the premium share. An unmarried couple is two tax households, each priced on its own MAGI and household size, children on the primary's return. Below 100% FPL the law generally gives no credit (Medicaid in expansion states, a coverage gap elsewhere); Medicaid/CHIP and cost-sharing reductions are not modeled by state, and `ACA_BELOW_100_FPL_POLICY` states the convention: `"subsidized"` (default; the 2.10% band runs down, a Medicaid-like reading) or `"full_price"` (the coverage-gap reading). Employer coverage remains a binary assumption: a working partner's plan covers the pre-Medicare household, with no affordability/minimum-value test.
+The enhanced credits expired December 31, 2025, so the 400% cliff is back: the IRS rule is household income "at least 100 percent but not more than 400 percent" of FPL, so exactly 400% keeps the credit and one dollar above loses it. **Legislative watch:** the House passed a 3-year extension in January 2026; the Senate had not acted as of November 2026, so current law is modeled. FPL is the 2025 HHS guideline ($15,650 + $5,500 per extra person), which sets 2026 coverage. The benchmark premium for a 40-year-old is $625 a month (KFF, a secondary source). ACA MAGI is AGI plus **nontaxable** Social Security (all benefits count; taxable SS is already in AGI) — claiming SS at 62 while on the marketplace therefore raises the premium share. An unmarried couple is two tax households, each priced on its own MAGI and household size, children on the primary's return. Below 100% FPL the law generally gives no credit (Medicaid in expansion states, a coverage gap elsewhere); Medicaid/CHIP and cost-sharing reductions are not modeled by state, and `ACA_BELOW_100_FPL_POLICY` states the convention: `"subsidized"` (default; the 2.10% band runs down, a Medicaid-like reading) or `"full_price"` (the coverage-gap reading).
 
-**ACA MAGI.** Premium-tax-credit household income is MAGI: AGI plus
-**nontaxable Social Security** (all benefits count; the taxable part is
-already in AGI), priced per tax household — an unmarried couple is two
-households on their own MAGIs, children on the primary's return. Tax-exempt
-interest and excluded foreign income are not modeled inputs, so they cannot
-add to MAGI here. (IRMAA MAGI, by contrast, counts only taxable Social
-Security, because it starts from AGI.)
+**ACA MAGI.** Tax-exempt interest and excluded foreign income are not modeled inputs, so they cannot add to MAGI here. (IRMAA MAGI, by contrast, counts only taxable Social Security, because it starts from AGI.)
 
-Other ACA simplifications: no dependent-income inclusion or dependent
-claiming rules; employer offers, COBRA and affordability/minimum-value
-rules are represented only by the working-partner flag that switches
-marketplace cost off; MFS premium-credit ineligibility (with its narrow
-exceptions) does not arise because MFS is rejected (§1); and Medicaid/CHIP,
-cost-sharing reductions and state premium credits are not modeled
-(`METHODOLOGY.md` §11).
+Other ACA simplifications: no dependent-income inclusion or dependent claiming rules; employer coverage is a binary assumption (employer offers, COBRA, and affordability/minimum-value rules are represented only by the working-partner flag that switches marketplace cost off for the pre-Medicare household); MFS premium-credit ineligibility (with its narrow exceptions) does not arise because MFS is rejected (§1); and state premium credits are not modeled ([METHODOLOGY.md](METHODOLOGY.md) §11).
+
 ---
 
 ## 8. Early-withdrawal penalties and exceptions
@@ -309,7 +298,7 @@ assumed for you.
 | Traditional IRA | Ordinary income + 10% | SEPP draw only. The Rule of 55 never applies to an IRA. |
 | Roth IRA / Roth 401(k), ladder off (default) | No tax, no penalty, any amount | Optimistic simplification: the whole Roth balance is treated as reachable contribution basis. Earnings and unseasoned conversions drawn early are **not** taxed or penalized. |
 | Roth, ladder on (`ROTH_LADDER_ENABLED`) | Per-owner IRS ordering: Roth IRA contributions, then conversion cohorts oldest-first (10% recapture on the taxable part inside five taxable years), then earnings (taxable until qualified); Roth 401(k) pro-rata basis/earnings under its own clock | See §10.2. |
-| HSA, qualified medical | Tax-free at any age | Drawn second, right after cash, when the need is medical (`METHODOLOGY.md` §7). |
+| HSA, qualified medical | Tax-free at any age | Drawn second, right after cash, when the need is medical ([METHODOLOGY.md](METHODOLOGY.md) §7). |
 | HSA, non-medical | Ordinary income + 20% before 65 | At/after 65: ordinary income only, no penalty. Medical stays tax-free. |
 
 Penalties are added to the federal tax bill for that year. They are not
@@ -378,7 +367,7 @@ in the notional ledger, which grows with returns. Limits to know:
 - Discretionary traditional draws on top of the scheduled payment are
   penalized normally; the schedule does not waive the 10% on anything else.
 - RMDs are collected before the SEPP payment each year, and both before
-  Roth conversions (`METHODOLOGY.md` §14).
+  Roth conversions ([METHODOLOGY.md](METHODOLOGY.md) §14).
 
 **Other §72(t) exceptions are not modeled:** disability, death,
 unreimbursed medical expenses, health-insurance premiums while unemployed,
@@ -501,7 +490,7 @@ it.
 
 ### 10.3 Strategic use
 
-See `METHODOLOGY.md` §14 for the conversion policy (fill ordinary income up to the top of the 12% bracket for the filing status — $100,800 / $50,400 / $67,450 (2026) — unless `ROTH_CONVERSION_TARGET_BRACKET` is set; $100k annual cap; conversions stop once the primary reaches `ROTH_CONVERSION_STOP_AGE`, default 67 — an independent setting, not the Social Security claim age). An unmarried couple fills each person's own return. Room is the target minus ordinary income already recognized that year and minus the taxable Social Security the year will recognize, including the extra benefits the conversion itself makes taxable under the provisional-income formula, so conversions in a Social Security year are smaller than the bare bracket room and ordinary income lands on the target. Capital gains already realized are not reserved for, so total MAGI can still exceed the nominal fill target (§14).
+See [METHODOLOGY.md](METHODOLOGY.md) §14 for the conversion policy (fill ordinary income up to the top of the 12% bracket for the filing status — $100,800 / $50,400 / $67,450 (2026) — unless `ROTH_CONVERSION_TARGET_BRACKET` is set; $100k annual cap; conversions stop once the primary reaches `ROTH_CONVERSION_STOP_AGE`, default 67 — an independent setting, not the Social Security claim age). An unmarried couple fills each person's own return. Room is the target minus ordinary income already recognized that year and minus the taxable Social Security the year will recognize, including the extra benefits the conversion itself makes taxable under the provisional-income formula, so conversions in a Social Security year are smaller than the bare bracket room and ordinary income lands on the target. Capital gains already realized are not reserved for, so total MAGI can still exceed the nominal fill target (§14).
 
 ---
 
@@ -534,7 +523,7 @@ $2,200 per child under 17 (One Big Beautiful Bill Act, 2025; indexed later, so f
 - **IRS Publication 590-A** — Contributions to IRAs
 - **IRS Publication 590-B** — Distributions from IRAs (Uniform Lifetime Table, RMD rules)
 - **IRS Publication 915** — Social Security and Equivalent Railroad Retirement Benefits (provisional-income worksheet)
-- **2026 verification report** — [`docs/data_sources/2026_verification.md`](data_sources/2026_verification.md): every 2026 figure below with its primary source, quote and status (changed / confirmed)
+- **2026 verification report** — [`docs/data_sources/2026_verification.md`](data_sources/2026_verification.md): every 2026 figure in this document with its primary source, quote and status (changed / confirmed)
 - **IRS Revenue Procedure 2025-32** — 2026 brackets, standard deduction (and 65+ add-on), LTCG thresholds, child tax credit, student-loan phase-out
 - **26 U.S.C. §151(d)(5)(C)** (OBBBA §70103) — the 2025–2028 senior deduction
 - **IRS Revenue Procedure 2025-25** — 2026 ACA applicable percentage table
