@@ -4,6 +4,22 @@ All notable changes to this project will be documented in this file. Format: [Ke
 
 ## [Unreleased]
 
+### Added (interactive calculators in every lesson)
+- The 31 lessons without a mapped exercise rendered dead number inputs with no result. They now have live calculators (`ui/education/interactive.py`): sliders/inputs seeded from the entered profile (hide-amounts disables seeding) update metrics and a chart immediately. Mapped exercises also receive profile-seeded defaults now. Formulas are labelled teaching arithmetic, not the planner engine.
+- Tests: `tests/test_education_interactive.py` (every lesson interactive, known values).
+
+### Changed (Learn starts from your entered values)
+- Lesson exercises, sandbox inputs, key diagrams, and the example's starting-point line now seed from the account values already entered in the planner (per-account balances, spending, Social Security, pension, allocation), with Money check-up cash/spending filling gaps. Generic examples remain the fallback, hide-amounts disables seeding entirely, and lessons never mutate the profile.
+- Tests: `tests/test_education_profile_seeding.py`.
+
+### Changed (Learn wording, modules 1-5)
+- Curriculum prose rewritten shorter and plainer: 11,114 to about 6,130 words (-45%) across lessons, glossary, and source notes. Numbers, caveats, knowledge-check answers, and diagram titles unchanged.
+- Tests: `tests/test_education_content.py` length floors lowered for the concise format, plus a word-count ceiling guard.
+
+### Changed (Learn wording, modules 6-10)
+- All 21 lessons rewritten shorter and in a plainer adult tone: core lesson prose cut from about 7,050 to about 4,760 words, lesson times reduced, accuracy figures and caveats retained. Knowledge-check answer order unchanged.
+- Tests: `tests/test_education_content2.py` conciseness ceiling and updated accuracy pins.
+
 ### Fixed (quick CI ruff gate, curriculum PR)
 - The option-rotation edit left knowledge-check options over-indented (17 long lines), extraneous parentheses around seven rewritten lesson texts, and two lint findings in the new rendering test; one rewritten concept also repeated a sentence. Options are re-indented and wrapped, parentheses removed, the duplicated sentence dropped, and the test lint fixed. No lesson wording otherwise changed.
 

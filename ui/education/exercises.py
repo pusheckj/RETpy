@@ -374,6 +374,13 @@ def _money(value):
     return f"${value:,.0f}"
 
 
+def _clamp(value, lo, hi, fallback):
+    try:
+        return min(hi, max(lo, float(value)))
+    except (TypeError, ValueError):
+        return float(fallback)
+
+
 def render_exercise(exercise_id, defaults=None):
     """Render one exercise with large controls and a plain takeaway.
 
@@ -392,14 +399,15 @@ def render_exercise(exercise_id, defaults=None):
     if exercise_id == "income-statement":
         expenses = st.number_input(
             "Annual spending", 0.0, 1_000_000.0,
-            float(defaults.get("annual_expenses", 75_000)), step=1_000.0)
+            _clamp(defaults.get("annual_expenses", 75_000), 0, 1_000_000, 75_000), step=1_000.0)
         ss = st.number_input(
             "Social Security per year", 0.0, 500_000.0,
-            float(defaults.get("social_security", 30_000)), step=1_000.0)
+            _clamp(defaults.get("social_security", 30_000), 0, 500_000, 30_000), step=1_000.0)
         pension = st.number_input(
             "Pension per year", 0.0, 500_000.0,
-            float(defaults.get("pension", 15_000)), step=1_000.0)
-        result = income_statement(expenses, ss, pension)
+            _clamp(defaults.get("pension", 15_000), 0, 500_000, 15_000), step=1_000.0)
+        result = income_statement(expenses, ss, pension,
+                                  _clamp(defaults.get('other_income', 0), 0, 500_000, 0))
         st.metric("Must come from savings each year",
                   _money(result["income_gap"]))
         st.write(esc(f"That is about {_money(result['monthly_gap'])} a month. "
@@ -407,7 +415,7 @@ def render_exercise(exercise_id, defaults=None):
     elif exercise_id == "inflation":
         spending = st.number_input(
             "Annual spending today", 0.0, 1_000_000.0,
-            float(defaults.get("annual_spending", 70_000)), step=1_000.0)
+            _clamp(defaults.get("annual_spending", 70_000), 0, 1_000_000, 70_000), step=1_000.0)
         result = inflation_purchasing_power(spending)
         for rate, horizons in result["by_rate"].items():
             costs = ", ".join(
@@ -418,9 +426,11 @@ def render_exercise(exercise_id, defaults=None):
     elif exercise_id == "withdrawal-rate":
         balance = st.number_input(
             "Starting savings", 1_000.0, 50_000_000.0,
-            float(defaults.get("starting_balance", 1_000_000)),
+            _clamp(defaults.get("starting_balance", 1_000_000),
+                   1_000, 50_000_000, 1_000_000),
             step=10_000.0)
-        result = compare_withdrawal_rates(balance)
+        result = compare_withdrawal_rates(
+            balance, stock_alloc=_clamp(defaults.get("stock_alloc", 0.6), 0, 1, 0.6))
         st.line_chart({f"{rate:.0%} ({_money(r['annual_withdrawal'])}/yr)":
                        r["balances"]
                        for rate, r in result["by_rate"].items()})
@@ -429,11 +439,13 @@ def render_exercise(exercise_id, defaults=None):
     elif exercise_id == "sequence-risk":
         balance = st.number_input(
             "Starting savings", 1_000.0, 50_000_000.0,
-            float(defaults.get("starting_balance", 1_000_000)),
+            _clamp(defaults.get("starting_balance", 1_000_000),
+                   1_000, 50_000_000, 1_000_000),
             step=10_000.0)
         withdrawal = st.number_input(
             "Withdrawal each year", 0.0, 1_000_000.0,
-            float(defaults.get("annual_withdrawal", 40_000)), step=1_000.0)
+            _clamp(defaults.get("annual_withdrawal", 40_000), 0, 1_000_000, 40_000),
+            step=1_000.0)
         result = sequence_risk(balance, withdrawal)
         st.line_chart({
             "Crash early": result["early_crash"]["balances"],
@@ -444,13 +456,18 @@ def render_exercise(exercise_id, defaults=None):
                  f"{result['assumptions']}"))
     elif exercise_id == "allocation":
         alloc = st.slider("Share in stocks", 0, 100,
-                          int(defaults.get("stock_alloc", 0.6) * 100),
+                          int(_clamp(defaults.get("stock_alloc", 0.6), 0, 1, 0.6) * 100),
                           step=5) / 100.0
         start_year = st.slider(
             "Start year", min(HISTORICAL_RETURNS),
             max(HISTORICAL_RETURNS) - 19,
             int(defaults.get("start_year", 2000)))
-        result = historical_allocation_path(start_year, stock_alloc=alloc)
+        result = historical_allocation_path(
+            start_year, stock_alloc=alloc,
+            starting_balance=_clamp(defaults.get("starting_balance", 1_000_000),
+                                    1_000, 50_000_000, 1_000_000),
+            annual_withdrawal=_clamp(defaults.get("annual_withdrawal", 0),
+                                     0, 1_000_000, 0))
         st.line_chart({"Balance": result["balances"]})
         st.write(esc(f"Worst year {result['worst_year_return']:.0%}, best "
                  f"year {result['best_year_return']:.0%}, ending "
