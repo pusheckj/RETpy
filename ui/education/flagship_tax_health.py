@@ -39,6 +39,18 @@ _PRIORITY = {
 KINDS = ("taxable", "traditional", "roth")
 
 
+def _padded_series(series):
+    """Equal-length series for st.line_chart.
+
+    Unequal-length lists make Streamlit transpose the dict (horizons
+    became the x-axis, years became 24 legend entries). Pad shorter
+    series with None so each horizon stays one line.
+    """
+    longest = max((len(v) for v in series.values()), default=0)
+    return [{k: (v[i] if i < len(v) else None) for k, v in series.items()}
+            for i in range(longest)]
+
+
 def _nn(name, v):
     v = float(v)
     if v < 0:
@@ -545,10 +557,12 @@ def _money(v):
 
 def _num(st, key, label, default, lo, hi, step=1000.0):
     from education.profile_context import sync_seeded_widget
-    value = sync_seeded_widget(
+    sync_seeded_widget(
         st.session_state, key,
         min(hi, max(lo, float(default if default is not None else lo))))
-    return st.number_input(label, float(lo), float(hi), float(value),
+    # sync_seeded_widget already set session_state[key]; passing
+    # value= too makes Streamlit show a warning box in the tool.
+    return st.number_input(label, float(lo), float(hi),
                            step=float(step), key=key)
 
 
@@ -612,8 +626,9 @@ def render_healthcare_longevity(defaults=None):
     age = int(_num(st, "flag-health-age", "Age", d.get("age", 67), 50, 90, 1))
     result = healthcare_longevity_planner(
         portfolio, age, age, spending, income)
-    st.line_chart({f"To age {end}": [r["balance"] for r in h["rows"]]
-                   for end, h in result["horizons"].items()})
+    st.line_chart(_padded_series(
+        {f"To age {end}": [r["balance"] for r in h["rows"]]
+         for end, h in result["horizons"].items()}))
     st.table([{
         "Plan to age": str(end),
         "Premiums total": _money(h["total_premium"]),

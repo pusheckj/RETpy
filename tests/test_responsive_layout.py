@@ -274,3 +274,30 @@ def test_learn_page_has_readable_desktop_width():
     at 980px; the welcome screen widens for its three path cards."""
     assert ".st-key-mc-education-root { width: 100%; max-width: 980px; margin: 0 auto; }" in CSS
     assert ".st-key-mc-welcome { width: 100%; max-width: 1120px; margin: 0 auto; }" in CSS
+
+
+def test_learn_tool_rows_stack_and_metrics_go_two_up_on_phones():
+    """2026-12-26 owner screenshot: flagship-tool metrics overlapped/clipped
+    on iPhone. The global two-up metric rule matches any row containing a
+    metric, so a tool's outer controls/results row halved and the metric
+    row inside halved again (~80px columns, "$1,645,410" over its
+    neighbour). Learn rows stack full-width; only a row whose columns hold
+    a metric directly (exact child chain) goes two-up, and the stacking
+    selector must outrank the global rule's (0,5,1) specificity."""
+    tablet = _media("(max-width: 1100px)")
+    assert re.search(
+        r"html:root section\[data-testid=\"stMain\"\]\s*"
+        r"\.st-key-mc-education-root\.st-key-mc-education-root\s*"
+        r"\[data-testid=\"stHorizontalBlock\"\] > \[data-testid=\"stColumn\"\] \{\s*"
+        r"flex: 1 1 100% !important;", tablet)
+    assert re.search(
+        r"st-key-mc-education-root\s*"
+        r"\[data-testid=\"stHorizontalBlock\"\]:has\(\s*"
+        r"> \[data-testid=\"stColumn\"\] > \[data-testid=\"stVerticalBlock\"\]\s*"
+        r"> \[data-testid=\"stElementContainer\"\] > \[data-testid=\"stMetric\"\]\)\s*"
+        r"> \[data-testid=\"stColumn\"\] \{\s*"
+        r"flex: 1 1 calc\(50% - 8px\) !important;", tablet)
+    phone = _media("(max-width: 640px)")
+    assert re.search(
+        r"st-key-mc-education-root \[data-testid=\"stMetricValue\"\] \{\s*"
+        r"font-size: clamp\(18px, 6vw, 24px\);", phone)
