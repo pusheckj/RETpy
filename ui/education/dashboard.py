@@ -256,8 +256,10 @@ def _render_sandbox_panel(st, stored) -> None:
     with st.expander("Open the practice area"):
         profile = None
         try:
-            from education.profile_context import sandbox_seed
-            profile = sandbox_seed(st.session_state)
+            # exercise_defaults (not sandbox_seed): also carries Money
+            # check-up cash/spending when the planner has none.
+            from education.profile_context import exercise_defaults
+            profile = exercise_defaults(st.session_state)
         except Exception:
             profile = None
         render_sandbox_panel(profile=profile, on_scenario_saved=_saved,

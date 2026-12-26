@@ -167,12 +167,18 @@ def _render_experiment(st, lesson, experiment) -> None:
             value = max(float(field["minimum"]), value)
         if field.get("maximum") is not None:
             value = min(float(field["maximum"]), value)
+        key = f"exp-{lesson.get('id')}-{field.get('name')}"
+        try:
+            from education.profile_context import sync_seeded_widget
+            value = sync_seeded_widget(st.session_state, key, value)
+        except Exception:
+            pass
         st.number_input(
             field.get("label", field.get("name", "Value")),
             value=value,
             min_value=float(field["minimum"]) if field.get("minimum") is not None else None,
             max_value=float(field["maximum"]) if field.get("maximum") is not None else None,
-            key=f"exp-{lesson.get('id')}-{field.get('name')}",
+            key=key,
         )
     if experiment.get("observe"):
         st.markdown(f"**What to observe:** {esc(experiment['observe'])}")

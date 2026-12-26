@@ -528,6 +528,13 @@ def render_interactive(st, lesson, experiment):
         if lo is not None and hi is not None:
             default = min(hi, max(lo, default))
         key = f"exp-{lesson['id']}-{name}"
+        # A widget created on the generic example must follow the profile
+        # when it is loaded/entered later (unless the visitor edited it).
+        try:
+            from education.profile_context import sync_seeded_widget
+            default = sync_seeded_widget(st.session_state, key, default)
+        except Exception:
+            pass
         if any(h in name for h in _SLIDER_HINTS) and lo is not None and hi is not None:
             values[name] = st.slider(label, lo, hi, default, key=key)
         else:

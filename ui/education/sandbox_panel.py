@@ -142,15 +142,27 @@ def render_sandbox_panel(session_state=None, profile=None,
                 esc(f"**{label}:** {format_value(field, sandbox.get(field))}"))
             continue
         key = f"education-sandbox-{field}-{version}"
+        # Widgets created on generic defaults must follow a profile that
+        # arrives later; visitor edits are preserved.
+        try:
+            from education.profile_context import sync_seeded_widget
+        except Exception:
+            sync_seeded_widget = None
         if kind == "percent":
+            _v = round(float(sandbox.get(field) or 0.0) * 100)
+            if sync_seeded_widget is not None:
+                _v = sync_seeded_widget(state, key, _v)
             values[field] = columns[index % 2].slider(
                 label, min_value=0, max_value=100,
-                value=round(float(sandbox.get(field) or 0.0) * 100), step=5,
+                value=int(_v), step=5,
                 format="%d%%", key=key,
                 help="The rest is assumed to be in bonds and cash.") / 100.0
         else:
+            _v = float(sandbox.get(field) or 0.0)
+            if sync_seeded_widget is not None:
+                _v = sync_seeded_widget(state, key, _v)
             values[field] = columns[index % 2].number_input(
-                label, min_value=0.0, value=float(sandbox.get(field) or 0.0),
+                label, min_value=0.0, value=float(_v),
                 step=1_000.0, format="%.0f", key=key)
     try:
         apply_panel_values(sandbox, values)

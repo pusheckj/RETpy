@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file. Format: [Ke
 
 ## [Unreleased]
 
+### Fixed (Learn inputs follow a profile loaded after opening Learn)
+- Lesson, mapped-exercise, and practice-area inputs created on the generic example kept those values for the whole session when a profile was loaded (or planner values entered) afterwards, because Streamlit keeps a keyed widget's first value and the sandbox ignored later profiles. Unedited inputs now reseed from the entered account values; inputs the visitor edited keep their value. The practice area also seeds from Money check-up cash/spending.
+- Tests: `tests/test_education_profile_seeding.py` AppTest regressions (generic-first then load, edit preserved, mapped exercise).
+
 ### Added (interactive calculators in every lesson)
 - The 31 lessons without a mapped exercise rendered dead number inputs with no result. They now have live calculators (`ui/education/interactive.py`): sliders/inputs seeded from the entered profile (hide-amounts disables seeding) update metrics and a chart immediately. Mapped exercises also receive profile-seeded defaults now. Formulas are labelled teaching arithmetic, not the planner engine.
 - Tests: `tests/test_education_interactive.py` (every lesson interactive, known values).
