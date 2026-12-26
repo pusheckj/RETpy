@@ -13,6 +13,7 @@ See ``docs/EDUCATION_MODE.md`` for architecture and the capability matrix.
 from .glossary import Glossary, GlossaryEntry
 from .progress import Progress, load_progress, save_progress
 from .registry import ContentError, Lesson, Module, Registry, get_registry
+from .topics import SECTIONS, TOOLS, TOPICS, Section, ToolSpec, Topic
 
 __all__ = [
     "ContentError",
@@ -22,6 +23,12 @@ __all__ = [
     "Module",
     "Progress",
     "Registry",
+    "SECTIONS",
+    "TOOLS",
+    "TOPICS",
+    "Section",
+    "ToolSpec",
+    "Topic",
     "get_registry",
     "load_progress",
     "save_progress",

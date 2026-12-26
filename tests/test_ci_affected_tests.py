@@ -64,7 +64,8 @@ def test_education_change_selects_education_tests_only():
     assert mode == "selected"
     assert "tests/test_education_content.py" in files
     assert all("education" in f for f in files)
-    assert len(files) < 20
+    # Education suite grows with flagship tools; still a small subset.
+    assert len(files) < 30
 
 
 def test_component_and_style_changes_select_ui_subset():

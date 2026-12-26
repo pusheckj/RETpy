@@ -4,6 +4,36 @@ All notable changes to this project will be documented in this file. Format: [Ke
 
 ## [Unreleased]
 
+### Added (Learn rebuild architecture: 6 sections, 15 topics, 5 tools)
+- New Learn navigation ("Retirement, understood."): Start here, Continue exploring, Explore by subject (Income planning / Investing / Taxes / Healthcare / Financial protection / All topics), and a standard topic template (question, why it matters, explore, what to examine, interpretation, further detail, related topics) with no quiz, score, or required order. Catalog, tool registry, and shared tool layout (assumptions / analysis / key results / methodology, input provenance and nominal-vs-real labelling) in `ui/education/topics.py`, `topic_view.py`, `tool_layout.py`; progress schema v3 remembers the last topic/tool. All 42 previous lessons stay reachable in a reference library and are mapped onto topics. Flagship tool analysis slots register as Agents 3-5 land them; until then topics state inputs/outputs with no illustrative results.
+- Tests: `tests/test_education_topics.py`.
+
+
+### Added (Learn 15-topic curriculum content)
+- New data-only topic curriculum (`ui/education/topics_content.py`, overlaid onto the catalog): six sections and fifteen decision topics in the standard question/context/analysis/assumptions/interpretation/further-detail/related template, each linked to one of the five flagship analytical tools, with input-provenance labels (your input / RETpy-derived / illustrative default), stated dollar basis, limitations, and authoritative sources. No quizzes, scores, or completion gates. Every existing lesson is mapped to exactly one topic (`legacy_lesson_ids`) so the reorganization discards nothing.
+- Tests: `tests/test_education_topics_content.py`.
+
+
+### Added (Learn Financial Overview + Income Planner)
+- Two flagship analytical tools on the Learn dashboard (`ui/education/income_planner.py`), seeded from entered values in both entry orders (hide-amounts shows the labelled illustrative example) and isolated from the plan. Financial Overview: balance sheet, account structure by tax treatment, essential/discretionary spending, recurring income vs portfolio gap, withdrawal rate, cash-reserve months. Income Planner: income by source over time, inflation-adjusted or fixed-nominal spending, Social Security/pension COLA handling, required withdrawals and balance path with today's-dollars and nominal series always labelled separately, sensitivity table (spending/return/inflation), and a seeded Monte Carlo share of modelled paths that lasted (engine return parameters, simulation count and assumptions shown, never presented as certainty). Before tax; RMD/claiming/tax/Medicare effects remain in the planner and their own topics.
+- Tests: `tests/test_education_income_planner.py` (hand-checked values, nominal/real reconciliation, both seeding orders).
+
+
+### Added (Learn Portfolio Stress Tester)
+- Flagship analytical tool for investing/sequence/inflation topics (`ui/education/stress_tester.py`), seeded from entered values and isolated from the plan: historical replays (1929/1966/1973/2000/2007 and any start year) at a stock/bond/cash allocation, the same returns in forward vs reverse order under identical starting conditions, allocation comparison over identical markets, and seeded Monte Carlo using the engine's return parameters and correlated draws with simulation count, assumptions, success-rate confidence interval, and percentile paths. Every path reports ending/lowest balance, total withdrawn, maximum balance drawdown, and recovery year; dollars are real (today's) unless fixed-nominal withdrawals are chosen, and cash's real return is a stated illustrative assumption.
+- Tests: `tests/test_education_stress_tester.py`.
+
+
+### Added (Learn flagship tax, healthcare, resilience tools)
+- Tax & Withdrawal Laboratory (`ui/education/flagship_tax_health.py`): six strategies (taxable/traditional/Roth first, proportional, bracket-managed, Roth conversion to top of 12% before RMD age) at identical net spending, with RMDs (SECURE 2.0 start age, Uniform Lifetime Table), taxable Social Security, NIIT, optional simplified state tax, Medicare IRMAA premiums on the two-year MAGI lookback, effective/marginal rates, and explicit omissions. Healthcare & Longevity Planner: engine Medicare/IRMAA and ACA premium pricing, out-of-pocket trajectories, stated LTC scenario, outcomes by planning horizon (85/90/95/100). Financial Resilience Analyzer: one-time expense, asset loss, LTC, and survivor (larger Social Security benefit, pension survivor share, Single-filer tax illustration) versus baseline. All seeded from entered values, isolated from the plan, assumptions stated.
+- Tests: `tests/test_education_flagship_tax_health.py`.
+
+
+
+### Changed (Learn integration)
+- Five flagship tools wired into the standard topic template (topics 1-3 Financial Overview, 4-6 Income Planner, 7-9 Stress Tester, 10-12 Tax Laboratory, 13-14 Healthcare & Longevity, 15 + protection Resilience); earlier experiment labs folded into the flagship tools and no longer shown separately. Topic prose from the content curriculum overlays the architecture catalog.
+
+
 ### Added (Learn interactive framework)
 - Shared component framework (`ui/education/framework.py`): prediction-before-reveal, knowledge checks, labelled charts, registered experiments (deep-copied/clamped inputs, assumptions always shown), decision branches with a pure session state machine, and reflection prompts. Lessons gain optional `prediction`/`branch`/`reflection`/`difficulty` fields via `plan_for_lesson`; existing lessons render unchanged. Interaction attempts are counted in progress (never answers or reflection text). Architecture/ownership: `docs/LEARN_ARCHITECTURE.md`.
 - Tests: `tests/test_education_framework.py`.

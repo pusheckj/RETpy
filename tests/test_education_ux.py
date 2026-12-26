@@ -130,7 +130,7 @@ render_dashboard(modules)
     at = AppTest.from_string(script).run(timeout=60)
     assert not at.exception, at.exception
     text = " ".join(m.value for m in at.markdown)
-    assert "Understand your retirement finances" in text or at.title
+    assert "Retirement, understood." in " ".join(t.value for t in at.title)
     assert "Assets minus liabilities" in text
     assert "Three labeled bars" in text  # visualization described in words
     assert "Hypothetical exercise" in " ".join(c.value for c in at.caption)

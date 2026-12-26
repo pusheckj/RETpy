@@ -76,6 +76,11 @@ def facts(overrides: Mapping) -> dict:
         cola = _num(overrides, "YOUR_PENSION_COLA_PCT", "PARTNER_PENSION_COLA_PCT")
         if cola is not None:
             out["pension_cola_pct"] = cola
+    # YOUR/PARTNER_OTHER_INCOME stops at retirement in the engine, so it
+    # is deliberately not seeded as recurring retirement income.
+    discretionary = _num(overrides, "SPEND_DISCRETIONARY_MONTHLY")
+    if discretionary:
+        out["discretionary_annual"] = discretionary * 12
     spending = _num(overrides, "CURRENT_ANNUAL_EXPENSES",
                     "RETIREMENT_ANNUAL_EXPENSES")
     if spending is None:
@@ -288,6 +293,9 @@ def exercise_defaults(session_state) -> dict | None:
                 f["annual_spending"] = monthly * 12
                 seed.setdefault("annual_spending", monthly * 12)
                 seed.setdefault("annual_expenses", monthly * 12)
+                wants = _num(simple, "wants_monthly")
+                if wants and "discretionary_annual" not in f:
+                    f["discretionary_annual"] = wants * 12
     if not seed and not f:
         return None
     # Aliases matching content experiment field names (percent = 0-100).

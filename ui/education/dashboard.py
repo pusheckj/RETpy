@@ -1,9 +1,10 @@
-"""Retirement Education Mode dashboard, navigation, progress, accessibility.
+"""Learn home: retirement insights, subjects, topics, continue exploring.
 
-Free navigation: no module must be finished before another opens. Progress is
-a plain dict in session state (``education_progress``) so it survives reruns
-and can be persisted by the architect's progress layer when present; this
-module never touches the user's financial profile.
+Navigation is the 6-section / 15-topic catalog in ``education.topics``
+("Retirement, understood."); the previous 42 lessons stay reachable in a
+reference library while topics are populated. Free navigation throughout:
+no topic must be finished before another opens, and nothing is scored.
+This module never touches the user's financial profile.
 """
 from __future__ import annotations
 
@@ -185,67 +186,172 @@ def _lesson_label(les, progress):
     mark = "✓ " if les.get("id") in progress.get("completed_lessons",[]) else ""
     return f"{mark}{les['title']} (about {les.get('minutes','?')} minutes)"
 
+def _topic_label(topic) -> str:
+    if topic.number:
+        return f"{topic.number}. {topic.title}"
+    return topic.title
+
+
+def _go_to_topic(st, topic_id: str) -> None:
+    from education.topics import TOPICS_BY_ID
+
+    topic = TOPICS_BY_ID.get(topic_id)
+    if topic is None:
+        return
+    st.session_state["education-subject"] = "All topics"
+    st.session_state["education-topic"] = _topic_label(topic)
+    st.rerun()
+
+
 def render_dashboard(modules=None) -> None:
-    """Landing page: continue, explore topics, progress, glossary."""
+    """Learn home: insights, start here, subjects, continue, topics.
+
+    Navigation model is the 6-section / 15-topic catalog
+    (``education.topics``); the previous 42 lessons remain reachable in
+    the reference library at the bottom until topic content replaces
+    them. No scores, no required order, nothing gated.
+    """
     import streamlit as st
 
-    from education.lesson_view import render_lesson
+    from education.progress import save_progress
+    from education.topic_view import render_topic
+    from education.topics import (
+        SUBJECTS,
+        TOPICS_BY_ID,
+        continue_target,
+        topics_for_subject,
+    )
 
     modules = load_modules() if modules is None else modules
     stored = _get_progress(st)
     progress = _progress_dict(stored)
 
     st.markdown(ACCESSIBILITY_CSS, unsafe_allow_html=True)
-    st.title("Understand your retirement finances")
+    st.title("Retirement, understood.")
     st.markdown(esc(
-        "Learn how your money works, explore financial decisions, and build "
-        "confidence in managing your retirement. Every lesson is short, uses "
-        "plain English, and lets you experiment safely — exercises never "
-        "change your saved plan."
+        "A practical guide to understanding, managing, and sustaining "
+        "your retirement finances. Explore the financial decisions and "
+        "risks that matter throughout retirement — start anywhere, skip "
+        "straight to the analysis, and experiment safely: nothing here "
+        "changes your saved plan."
     ))
-    st.markdown(f"**Your progress:** {esc(progress_sentence(modules, progress))}")
+
+    st.subheader("Start here")
+    st.markdown("**Explore your retirement finances**")
+    st.markdown(esc(
+        "Understand how your income, spending, assets, and withdrawals "
+        "work together."))
+    st.caption("Financial overview · Income planning · "
+               "Portfolio sustainability")
+    if st.button("Start exploring", key="education-start-here"):
+        _go_to_topic(st, "retirement-balance-sheet")
+
+    resume = TOPICS_BY_ID.get(stored.last_topic_id or "")
+    if resume is not None:
+        st.subheader("Continue exploring")
+        st.markdown(f"Resume: **{esc(resume.title)}**")
+        if st.button("Continue", key="education-continue-topic"):
+            _go_to_topic(st, resume.id)
+
+    st.subheader("Explore by subject")
+    subject_names = [name for name, _blurb, _sections in SUBJECTS]
+    if st.session_state.get("education-subject") not in subject_names:
+        st.session_state["education-subject"] = "All topics"
+    subject = st.radio("Subject", subject_names, horizontal=True,
+                       key="education-subject")
+    blurb = next(b for name, b, _s in SUBJECTS if name == subject)
+    st.caption(esc(blurb))
+
+    visible = topics_for_subject(subject)
+    labels = [_topic_label(t) for t in visible]
+    if st.session_state.get("education-topic") not in labels:
+        default = continue_target(stored)
+        st.session_state["education-topic"] = (
+            _topic_label(default) if default in visible else labels[0])
+    picked = st.radio("Topic", labels, key="education-topic")
+    topic = visible[labels.index(picked)]
+
+    _register_flagship_tools()
+    stored.mark_topic_viewed(topic.id, topic.tool_id)
+    save_progress(st.session_state, stored)
+    legacy_titles = {lesson.get("id"): lesson.get("title", lesson.get("id"))
+                     for module in modules
+                     for lesson in module.get("lessons", [])}
+    render_topic(st, topic,
+                 on_navigate=lambda tid: _go_to_topic(st, tid),
+                 legacy_titles=legacy_titles)
+
+    _render_sandbox_panel(st, stored)
+    with st.expander("Retirement Challenge: one household, 30 years"):
+        from education.challenge import render_challenge
+        render_challenge()
+    if modules:
+        with st.expander("Reference library: previous lessons"):
+            _render_reference_library(st, modules, stored, progress)
+    render_disclaimer()
+    glossary = load_glossary()
+    if glossary:
+        st.subheader("Glossary")
+        query = st.text_input("Search a word or phrase",
+                              key="education-glossary")
+        for entry in search_glossary(glossary, query):
+            st.markdown(f"**{esc(entry['term'])}** — "
+                        f"{esc(entry['definition'])}")
+
+
+def _render_reference_library(st, modules, stored, progress) -> None:
+    """Previous 10-module / 42-lesson browser, kept reachable while the
+    15 topics are populated. Transitional: remove once topic content and
+    tools cover the same ground (see docs/LEARN_ARCHITECTURE.md)."""
+    from education.lesson_view import render_lesson
+
+    st.markdown(f"**Your progress:** "
+                f"{esc(progress_sentence(modules, progress))}")
     done, total, frac = overall_progress(modules, progress)
     if total:
         # NOT st.progress: the animation layer treats any .stProgress as a
         # running simulation and overlays "Simulating N futures…" forever.
         pct = round(frac * 100)
         st.markdown(
-            f'<div role="progressbar" aria-valuenow="{pct}" aria-valuemin="0" '
-            f'aria-valuemax="100" aria-label="{done} of {total} lessons complete" '
-            f'style="height:0.6rem;border-radius:0.3rem;background:rgba(120,120,120,.25);'
-            f'overflow:hidden"><div style="height:100%;width:{pct}%;'
+            f'<div role="progressbar" aria-valuenow="{pct}" '
+            f'aria-valuemin="0" aria-valuemax="100" '
+            f'aria-label="{done} of {total} lessons complete" '
+            f'style="height:0.6rem;border-radius:0.3rem;'
+            f'background:rgba(120,120,120,.25);overflow:hidden">'
+            f'<div style="height:100%;width:{pct}%;'
             f'background:var(--mc-teal,#0b6e63)"></div></div>'
             f'<div>{done} of {total} lessons complete</div>',
             unsafe_allow_html=True)
 
-    if not modules:
-        st.info("Lessons are being prepared. Please check back shortly.")
-        _render_sandbox_panel(st, stored)
-        render_disclaimer()
-        return
-
-    attempts = sum(a.get("attempts",0) for a in stored.check_attempts.values())
-    correct = sum(a.get("correct",0) for a in stored.check_attempts.values())
+    attempts = sum(a.get("attempts", 0)
+                   for a in stored.check_attempts.values())
+    correct = sum(a.get("correct", 0)
+                  for a in stored.check_attempts.values())
     if attempts or stored.interaction_attempts:
         st.caption(f"Checks: {correct} of {attempts} correct · "
-                   f"Experiments tried: {sum(stored.interaction_attempts.values())}")
+                   f"Experiments tried: "
+                   f"{sum(stored.interaction_attempts.values())}")
     nxt = resume_target(modules, progress)
     if nxt:
         module, lesson = nxt
         st.subheader("Continue learning")
         resumed = stored.last_lesson_id == lesson.get("id")
-        st.markdown(f"{'Resume' if resumed else 'Next up'}: **{esc(lesson['title'])}** "
+        st.markdown(f"{'Resume' if resumed else 'Next up'}: "
+                    f"**{esc(lesson['title'])}** "
                     f"({esc(module['title'])} · {module_level(module)})")
         if st.button("Resume lesson" if resumed else "Start lesson",
                      key="education-resume"):
-            st.session_state["education-module"] = _module_label(module, modules, progress)
-            st.session_state["education-lesson"] = _lesson_label(lesson, progress)
+            st.session_state["education-module"] = _module_label(
+                module, modules, progress)
+            st.session_state["education-lesson"] = _lesson_label(
+                lesson, progress)
             st.rerun()
 
     st.subheader("Explore topics")
     if st.session_state.get("education-level") not in LEVELS:
         st.session_state["education-level"] = stored.difficulty
-    level = st.radio("Level", LEVELS, horizontal=True, key="education-level")
+    level = st.radio("Level", LEVELS, horizontal=True,
+                     key="education-level")
     if level != stored.difficulty:
         stored.set_difficulty(level)
         from education.progress import save_progress as _sp
@@ -259,7 +365,8 @@ def render_dashboard(modules=None) -> None:
     if module.get("tagline"):
         st.markdown(esc(module["tagline"]))
     if module.get("learning_outcome"):
-        st.markdown(f"**You will be able to:** {esc(module['learning_outcome'])}")
+        st.markdown(f"**You will be able to:** "
+                    f"{esc(module['learning_outcome'])}")
 
     lessons = module.get("lessons", [])
     if lessons:
@@ -285,9 +392,11 @@ def render_dashboard(modules=None) -> None:
 
         stored.mark_viewed(lesson.get("id"))
         save_progress(st.session_state, stored)
+
         def _interact(lesson_id):
             stored.record_interaction(lesson_id)
             save_progress(st.session_state, stored)
+
         render_lesson(
             lesson,
             progress=set(stored.lessons_completed),
@@ -298,40 +407,72 @@ def render_dashboard(modules=None) -> None:
         )
         prev, nxt_l = lesson_neighbors(modules, lesson.get("id"))
         cols = st.columns(2)
-        for col, target, word in ((cols[0], prev, "← Previous"), (cols[1], nxt_l, "Next →")):
-            if target and col.button(f"{word}: {target[1]['title']}",
-                                     key=f"education-nav-{word}"):
-                st.session_state["education-module"] = _module_label(target[0], modules, progress)
-                st.session_state["education-lesson"] = _lesson_label(target[1], progress)
+        for col, target, word in ((cols[0], prev, "← Previous"),
+                                  (cols[1], nxt_l, "Next →")):
+            if target and col.button(
+                    f"{word}: {target[1]['title']}",
+                    key=f"education-nav-{word}"):
+                st.session_state["education-module"] = _module_label(
+                    target[0], modules, progress)
+                st.session_state["education-lesson"] = _lesson_label(
+                    target[1], progress)
                 st.rerun()
 
-    _render_labs(st)
-    _render_sandbox_panel(st, stored)
-    with st.expander("Retirement Challenge: one household, 30 years"):
-        from education.challenge import render_challenge
-        render_challenge()
-    render_disclaimer()
-    glossary = load_glossary()
-    if glossary:
-        st.subheader("Glossary")
-        query = st.text_input("Search a word or phrase", key="education-glossary")
-        for entry in search_glossary(glossary, query):
-            st.markdown(f"**{esc(entry['term'])}** — {esc(entry['definition'])}")
 
+def _register_flagship_tools() -> None:
+    """Wire the five flagship tools into the topic template.
 
-def _render_labs(st) -> None:
-    """Experiment laboratories, seeded from entered values, isolated."""
-    from education.labs import render_labs
+    Registration is idempotent across reruns; each renderer seeds from
+    entered values at render time (both entry orders, hide-amounts
+    generic) and writes only its own widget keys, never the plan.
+    The earlier experiment labs are folded into these tools
+    (withdrawal/crash -> Income Planner + Stress Tester, tax order ->
+    Tax Laboratory); labs.py remains for its tested calculations.
+    """
+    from education.topics import register_tool_renderer, tool_renderer
 
-    st.subheader("Experiment laboratories")
-    with st.expander("Open the laboratories"):
-        defaults = None
+    def defaults(st):
         try:
             from education.profile_context import exercise_defaults
-            defaults = exercise_defaults(st.session_state)
+            return exercise_defaults(st.session_state)
         except Exception:
-            defaults = None
-        render_labs(defaults=defaults)
+            return None
+
+    def income(st, topic):
+        from education.income_planner import (
+            render_financial_overview,
+            render_income_planner,
+        )
+        if topic.number is not None and topic.number <= 3:
+            render_financial_overview(defaults=defaults(st))
+        else:
+            render_income_planner(defaults=defaults(st))
+
+    def stress(st, topic):
+        from education.stress_tester import render_stress_tester
+        render_stress_tester(defaults=defaults(st))
+
+    def tax(st, topic):
+        from education.flagship_tax_health import render_tax_withdrawal_lab
+        render_tax_withdrawal_lab(defaults=defaults(st))
+
+    def health(st, topic):
+        from education.flagship_tax_health import (
+            render_healthcare_longevity,
+        )
+        render_healthcare_longevity(defaults=defaults(st))
+
+    def resilience(st, topic):
+        from education.flagship_tax_health import render_resilience
+        render_resilience(defaults=defaults(st))
+
+    for tool_id, renderer in (
+            ("income-planner", income), ("stress-tester", stress),
+            ("tax-withdrawal-lab", tax),
+            ("healthcare-longevity-planner", health),
+            ("resilience-analyzer", resilience)):
+        if tool_renderer(tool_id) is None:
+            register_tool_renderer(tool_id, renderer)
 
 
 def _render_sandbox_panel(st, stored) -> None:
