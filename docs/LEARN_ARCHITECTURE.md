@@ -93,3 +93,63 @@ content/compute behind the existing specs.
 - Branch state lives in session state; progress counts persist, branch
   position does not (resume = last lesson, as today).
 - Reflection text is intentionally not persisted (privacy).
+
+## Rebuild: 6 sections, 15 topics, 5 flagship tools (2026-12-26)
+
+Product: "Retirement, understood." Understand / Explore / Evaluate per
+topic; decisions first; tangible models over quizzes. No mandatory quiz,
+score, or completion gate anywhere in the new navigation.
+
+| Piece | File | Contract |
+|---|---|---|
+| Catalog | `ui/education/topics.py` | `SECTIONS` (6), `TOPICS` (15 numbered + 5 unnumbered protection reference topics), `TOOLS` (5 flagship), `SUBJECTS` (dashboard doors), `validate_catalog()` |
+| Topic template | `ui/education/topic_view.py` | `render_topic(st, topic, analysis=None, detail=None, on_navigate=None, legacy_titles=None)`: eyebrow, question, Why this matters, Explore the impact, What to examine, Interpretation, Further detail, Related topics |
+| Shared tool layout | `ui/education/tool_layout.py` | `render_tool_layout(st, title, purpose, key_output, assumptions, analysis, results, detail, stacked=False)`; `Assumption` provenance (`InputSource.USER/RETPY/ILLUSTRATIVE`); `DollarBasis` nominal vs today's dollars; `probability_caption(n)` |
+| Dashboard | `ui/education/dashboard.py` | Start here, Continue exploring (last topic), Explore by subject, topic picker, topic view; labs/sandbox/challenge and the previous lessons (reference library) below |
+| Progress | `ui/education/progress.py` | Schema v3 adds `last_topic_id`/`last_tool_id`; v1/v2 payloads load unchanged |
+
+Tool registration (Agents 3-5): implement the renderer in the module named
+by `ToolSpec.module_hint` (`education.income_planner`,
+`education.stress_tester`, `education.tax_lab`,
+`education.healthcare_planner`, `education.resilience`), render through
+`render_tool_layout`, and call
+`topics.register_tool_renderer(tool_id, renderer)` where
+`renderer(st, topic)` draws the analysis slot. Duplicate registration
+raises. Until a tool registers, its topics state purpose/inputs/outputs
+and show no illustrative results. Tool ids: `income-planner` (topics
+1-6; opening view is the Financial Overview), `stress-tester` (7-9),
+`tax-withdrawal-lab` (10-12), `healthcare-longevity-planner` (13-14),
+`resilience-analyzer` (15 + protection).
+
+Content (Agent 2): topic prose lives on `Topic` fields (`question`,
+`context`, `examine`, `interpretation`, `key_output`) in `topics.py`;
+rewrite there, keeping ids/numbers/tool links. Every topic lists
+`legacy_lessons` covering its ground — all 42 existing lessons are mapped
+(test-enforced) — so the reference library can be retired topic by topic
+as tools land, not in one flag day.
+
+Modelling rules tools inherit: identical starting conditions when
+comparing strategies; nominal vs real dollars always labelled
+(`basis_caption`); guaranteed vs variable income distinguished; Monte
+Carlo shown with simulation count and never as certainty
+(`probability_caption`); simplifications state what is omitted; tax rules
+behind versioned, testable functions with the tax year visible; inputs
+labelled user-provided / RETpy-derived / illustrative; experiments never
+mutate the saved plan (seed read-only, hide-amounts disables seeding).
+
+Deviations and open integration decisions:
+
+- Specification table gives the Income Planner topics 1, 2, 4, 5, 6;
+  topic 3 (account structure) is served by its Financial Overview opening
+  view, recorded in `topics.py`.
+- Section 6 protection subjects are unnumbered reference topics, keeping
+  the numbered curriculum at exactly 15.
+- Existing labs, Retirement Challenge, and practice sandbox remain below
+  the topic view during transition; integration should fold labs into the
+  flagship tools rather than keep both.
+- `render_tool_layout(stacked=True)` is the mobile order (result first);
+  Streamlit cannot detect viewport width server-side, so the dashboard
+  uses columns (theme wraps them) until a width signal exists.
+- Milestones: M1 (catalog, navigation, schema, dashboard) and the M2
+  template are in; M2's complete worked topic awaits the Stress Tester
+  analysis slot (topic 8, sequence risk) from Agent 4.

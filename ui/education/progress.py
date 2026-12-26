@@ -19,7 +19,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 SESSION_KEY = "le_education_progress"
-SCHEMA_VERSION = 2
+SCHEMA_VERSION = 3
 _MAX_SAVED_SCENARIOS = 20
 
 
@@ -43,6 +43,10 @@ class Progress:
     interaction_correct: dict[str, int] = field(default_factory=dict)
     check_attempts: dict[str, dict[str, int]] = field(default_factory=dict)
     difficulty: str = "All levels"
+    # Learn rebuild navigation: resume the last topic/tool, not a lesson
+    # queue. No score or completion state attaches to topics.
+    last_topic_id: str | None = None
+    last_tool_id: str | None = None
 
     # -- recording ------------------------------------------------------
     def mark_viewed(self, lesson_id: str) -> None:
@@ -72,6 +76,12 @@ class Progress:
             self.interaction_attempts[lesson_id] = (
                 self.interaction_attempts.get(lesson_id, 0) + 1)
             self.last_lesson_id = lesson_id
+
+    def mark_topic_viewed(self, topic_id: str, tool_id: str = "") -> None:
+        if topic_id:
+            self.last_topic_id = topic_id
+        if tool_id:
+            self.last_tool_id = tool_id
 
     def set_difficulty(self, level: str) -> None:
         if level in ("All levels", "Beginner", "Intermediate", "Advanced"):
@@ -135,6 +145,8 @@ class Progress:
                                         for a in self.check_attempts.values()),
             "interaction_attempts_total": sum(self.interaction_attempts.values()),
             "difficulty": self.difficulty,
+            "last_topic_id": self.last_topic_id,
+            "last_tool_id": self.last_tool_id,
         }
 
     def continue_lesson(self, registry):
@@ -161,6 +173,8 @@ class Progress:
             "interaction_correct": dict(sorted(self.interaction_correct.items())),
             "check_attempts": {k: dict(v) for k, v in sorted(self.check_attempts.items())},
             "difficulty": self.difficulty,
+            "last_topic_id": self.last_topic_id,
+            "last_tool_id": self.last_tool_id,
         }
 
     @classmethod
@@ -197,6 +211,10 @@ class Progress:
             if data.get("difficulty") in ("All levels", "Beginner",
                                           "Intermediate", "Advanced")
             else "All levels",
+            last_topic_id=data.get("last_topic_id")
+            if isinstance(data.get("last_topic_id"), str) else None,
+            last_tool_id=data.get("last_tool_id")
+            if isinstance(data.get("last_tool_id"), str) else None,
         )
 
     def to_json(self) -> str:
