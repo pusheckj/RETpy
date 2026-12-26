@@ -77,6 +77,14 @@ ACCESSIBILITY_CSS = """
   border:1px solid var(--mc-border,#d8d2c4); border-radius:14px;
   padding:10px 14px; margin:4px 0; background:var(--mc-surface,#fffdf7); }
 .st-key-mc-education-root .stButton button { border-radius:999px; padding:0 20px; }
+/* Metric values scale with the viewport and may wrap: at the global 32px
+   a seven-figure value overran its column and overlapped its neighbour
+   (owner phone screenshot, 2026-12-26). Labels wrap too. */
+.st-key-mc-education-root [data-testid="stMetricValue"] {
+  font-size: clamp(20px, 2.6vw, 32px); line-height: 1.15;
+  overflow-wrap: anywhere; }
+.st-key-mc-education-root [data-testid="stMetricLabel"] p {
+  overflow-wrap: anywhere; }
 .st-key-mc-education-root h1 { letter-spacing:-0.02em; }
 </style>
 """

@@ -85,3 +85,14 @@ def test_resilience_survivor_income_and_shocks():
         assert r["scenarios"][name]["ending_balance"] < base
     ill = r["survivor_tax_illustration"]
     assert ill["tax_single"] >= ill["tax_mfj"]
+
+
+def test_padded_series_equal_lengths_for_line_chart():
+    # Unequal horizon series transposed in st.line_chart (pad UI check).
+    from education.flagship_tax_health import _padded_series
+    out = _padded_series({"To age 85": [1, 2], "To age 95": [1, 2, 3, 4]})
+    assert out == [{"To age 85": 1, "To age 95": 1},
+                   {"To age 85": 2, "To age 95": 2},
+                   {"To age 85": None, "To age 95": 3},
+                   {"To age 85": None, "To age 95": 4}]
+    assert _padded_series({}) == []

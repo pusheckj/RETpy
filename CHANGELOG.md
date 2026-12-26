@@ -4,6 +4,14 @@ All notable changes to this project will be documented in this file. Format: [Ke
 
 ## [Unreleased]
 
+### Fixed (Learn flagship tools on phones)
+- Metric rows in Learn tools overlapped and clipped on phones: the global two-up metric rule also matched a tool's outer controls/results row, halving it before the metric row inside halved again (~80px columns). Learn rows now stack full-width at tablet/phone widths, rows whose columns hold a metric directly go two-up, metric values scale with viewport width, and wide result tables scroll inside their own box. Verified with real Streamlit renders of all 20 topics at 390px and 360px (no overlap, clipping, or horizontal overflow), plus pad/desktop spot checks.
+- Tests: `tests/test_responsive_layout.py::test_learn_tool_rows_stack_and_metrics_go_two_up_on_phones`.
+
+### Fixed (Learn pad/desktop UI check)
+- Healthcare & Longevity chart: unequal-length horizon series transposed in `st.line_chart` (horizons on the x-axis, years as legend entries); series are now padded to equal length. Learn metric values scale with viewport width and wrap instead of overlapping neighbouring columns at seven figures. Seeded number inputs no longer pass both `value=` and session state, which showed a Streamlit warning box in the tools.
+- Tests: `tests/test_education_flagship_tax_health.py` (padded series).
+
 ### Added (Learn rebuild architecture: 6 sections, 15 topics, 5 tools)
 - New Learn navigation ("Retirement, understood."): Start here, Continue exploring, Explore by subject (Income planning / Investing / Taxes / Healthcare / Financial protection / All topics), and a standard topic template (question, why it matters, explore, what to examine, interpretation, further detail, related topics) with no quiz, score, or required order. Catalog, tool registry, and shared tool layout (assumptions / analysis / key results / methodology, input provenance and nominal-vs-real labelling) in `ui/education/topics.py`, `topic_view.py`, `tool_layout.py`; progress schema v3 remembers the last topic/tool. All 42 previous lessons stay reachable in a reference library and are mapped onto topics. Flagship tool analysis slots register as Agents 3-5 land them; until then topics state inputs/outputs with no illustrative results.
 - Tests: `tests/test_education_topics.py`.

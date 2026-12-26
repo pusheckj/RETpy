@@ -4339,3 +4339,60 @@ a:focus-visible,
 [data-testid="stHeader"] {
     background: var(--mc-bg) !important;
 }
+
+/* ==========================================================================
+   Learn flagship tools on phone/tablet (2026-12-26 owner screenshot):
+   the global "metric rows go two-up" rule above matches ANY row that
+   merely contains a metric, including a tool's outer controls/results
+   row -- so that row halved, then the metric row inside halved again,
+   leaving ~80px columns where "$1,645,410" overlapped its neighbour and
+   labels broke mid-word ("INVESTA / BLE"). In Learn, stack every row
+   full-width at tablet/phone widths, except a row whose columns hold a
+   metric directly (exact child chain), which goes two-up. Metric values
+   scale with the viewport so seven-figure amounts fit a half row.
+   ========================================================================== */
+@media (max-width: 1100px) {
+    section[data-testid="stMain"] .st-key-mc-education-root
+        [data-testid="stHorizontalBlock"] {
+        flex-wrap: wrap !important;
+        row-gap: 8px;
+    }
+    /* Doubled root class + html:root: must outrank the global two-up
+       metric rule above, whose :is(:has(...)):not(:has(...)) chain is
+       (0,5,1) -- a plain education-root selector loses to it. */
+    html:root section[data-testid="stMain"]
+        .st-key-mc-education-root.st-key-mc-education-root
+        [data-testid="stHorizontalBlock"] > [data-testid="stColumn"] {
+        flex: 1 1 100% !important;
+        width: 100% !important;
+        min-width: 0 !important;
+    }
+    section[data-testid="stMain"] .st-key-mc-education-root
+        [data-testid="stHorizontalBlock"]:has(
+            > [data-testid="stColumn"] > [data-testid="stVerticalBlock"]
+            > [data-testid="stElementContainer"] > [data-testid="stMetric"])
+        > [data-testid="stColumn"] {
+        flex: 1 1 calc(50% - 8px) !important;
+        width: calc(50% - 8px) !important;
+        min-width: 0 !important;
+    }
+    .st-key-mc-education-root [data-testid="stMetricLabel"] {
+        font-size: 11px;
+        letter-spacing: 0.02em;
+    }
+    .st-key-mc-education-root [data-testid="stMetricLabel"] p {
+        overflow-wrap: normal;
+        word-break: normal;
+    }
+    /* Wide result tables scroll inside their own box, never the page. */
+    .st-key-mc-education-root [data-testid="stDataFrame"],
+    .st-key-mc-education-root [data-testid="stTable"] {
+        max-width: 100%;
+        overflow-x: auto;
+    }
+}
+@media (max-width: 640px) {
+    .st-key-mc-education-root [data-testid="stMetricValue"] {
+        font-size: clamp(18px, 6vw, 24px);
+    }
+}

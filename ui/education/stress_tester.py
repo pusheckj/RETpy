@@ -494,8 +494,10 @@ def _seeded(st, name, default):
 
 
 def _number(st, name, label, default, lo, hi, step):
-    key, value = _seeded(st, name, _clamp(default, lo, hi, default))
-    return st.number_input(label, float(lo), float(hi), float(value),
+    key, _value = _seeded(st, name, _clamp(default, lo, hi, default))
+    # sync_seeded_widget already set session_state[key]; passing
+    # value= too makes Streamlit show a warning box in the tool.
+    return st.number_input(label, float(lo), float(hi),
                            step=float(step), key=key)
 
 
