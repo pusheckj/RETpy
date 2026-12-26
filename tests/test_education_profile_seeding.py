@@ -74,3 +74,54 @@ def test_personalized_diagrams_use_entered_values():
 def test_account_rows_nonzero_only():
     assert account_rows({"YOUR_CASH": 0, "YOUR_ROTH_IRA": 5}) == [
         {"name": "Your Roth IRA", "kind": "roth_ira", "balance": 5.0}]
+
+
+def test_learn_opened_before_profile_load_reseeds_inputs():
+    """Regression: Jacob opened Learn, then loaded his profile; lesson and
+    sandbox inputs stayed on the generic example because Streamlit keeps a
+    keyed widget's first value. Unedited widgets must follow the profile;
+    a widget the visitor edited must keep their value."""
+    from streamlit.testing.v1 import AppTest
+
+    script = """
+import sys
+sys.path.insert(0, "ui")
+from education.dashboard import render_dashboard
+render_dashboard()
+"""
+    at = AppTest.from_string(script).run(timeout=120)
+    assert not at.exception, at.exception
+    by_key = {w.key: w for w in at.number_input}
+    assert by_key["exp-net-worth-balance-sheet-home_value"].value == 500_000
+    assert by_key["education-sandbox-starting_balance-0"].value == 1_000_000
+    # Visitor edits one input, then the profile arrives.
+    by_key["exp-net-worth-balance-sheet-cash_savings"].set_value(12_345)
+    at.session_state["user_overrides"] = dict(OVERRIDES)
+    at.run(timeout=120)
+    assert not at.exception, at.exception
+    by_key = {w.key: w for w in at.number_input}
+    assert by_key["exp-net-worth-balance-sheet-home_value"].value == 600_000
+    assert by_key["exp-net-worth-balance-sheet-investable_assets"].value == 800_000
+    assert by_key["exp-net-worth-balance-sheet-total_debts"].value == 200_000
+    # Edited input preserved; sandbox followed the profile too.
+    assert by_key["exp-net-worth-balance-sheet-cash_savings"].value == 12_345
+    assert by_key["education-sandbox-starting_balance-0"].value == 800_000
+    assert by_key["education-sandbox-annual_expenses-0"].value == 72_000
+
+
+def test_mapped_exercise_reseeds_when_profile_arrives():
+    from streamlit.testing.v1 import AppTest
+
+    script = """
+import sys
+sys.path.insert(0, "ui")
+import streamlit as st
+from education.exercises import render_exercise
+render_exercise("withdrawal-rate", defaults=st.session_state.get("defaults"))
+"""
+    at = AppTest.from_string(script).run(timeout=120)
+    assert at.number_input[0].value == 1_000_000
+    at.session_state["defaults"] = {"starting_balance": 800_000, "stock_alloc": 0.7}
+    at.run(timeout=120)
+    assert not at.exception, at.exception
+    assert at.number_input[0].value == 800_000
