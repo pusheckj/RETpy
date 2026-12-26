@@ -36,7 +36,7 @@ def _all_strings(obj):
     elif isinstance(obj, dict):
         for value in obj.values():
             yield from _all_strings(value)
-    elif isinstance(obj, (list, tuple)):
+    elif isinstance(obj, list | tuple):
         for value in obj:
             yield from _all_strings(value)
 
@@ -44,8 +44,10 @@ def _all_strings(obj):
 def test_every_curriculum_string_escapes_clean():
     """All 42 lessons + glossary: after esc(), no unescaped $ remains,
     so no string can open a KaTeX span."""
-    from education.content_mvp import GLOSSARY as G1, MODULES as M1
-    from education.content_mvp2 import GLOSSARY as G2, MODULES as M2
+    from education.content_mvp import GLOSSARY as G1
+    from education.content_mvp import MODULES as M1
+    from education.content_mvp2 import GLOSSARY as G2
+    from education.content_mvp2 import MODULES as M2
 
     strings = [s for s in _all_strings([M1, M2, G1, G2]) if "$" in s]
     assert len(strings) > 100  # the curriculum really is full of amounts

@@ -4,6 +4,9 @@ All notable changes to this project will be documented in this file. Format: [Ke
 
 ## [Unreleased]
 
+### Fixed (quick CI ruff gate, curriculum PR)
+- The option-rotation edit left knowledge-check options over-indented (17 long lines), extraneous parentheses around seven rewritten lesson texts, and two lint findings in the new rendering test; one rewritten concept also repeated a sentence. Options are re-indented and wrapped, parentheses removed, the duplicated sentence dropped, and the test lint fixed. No lesson wording otherwise changed.
+
 ### Fixed (Learn rendering: dollar amounts, type scale, header overlap)
 - Lesson dollar amounts rendered as green KaTeX math spans (Streamlit treats `$...$` as math, eating the dollar signs). All education text now passes through `education.md.esc()` (`\$` = literal $) at every markdown/write/label site, including knowledge-check options and exercise results.
 - Learn body text was oversized: the accessibility CSS was unscoped rem rules. It is now scoped to the education root in px (17px desktop / 16px phone body, smaller headings), keeping >=44px controls.
