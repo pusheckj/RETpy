@@ -1,6 +1,6 @@
 # State income tax: research prompt
 
-The simulator's state tables (`retirement_sim/state_tax_data.py`) were written
+The simulator's state tables ([retirement_sim/state_tax_data.py](../retirement_sim/state_tax_data.py)) were written
 without web access. Rates and brackets for most states are well known, but some
 figures are best estimates, and every row should be checked against the
 official source. Paste the prompt below into a web-enabled research assistant,
