@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file. Format: [Ke
 
 ## [Unreleased]
 
+### Fixed (PR #39 CI: setup-guide shim mention)
+- `ui/README_UI.md` now explains that `ui/requirements-ui.txt` is a compatibility shim delegating to the locked `ui/requirements.txt`; the locked-requirements test banned any mention of the shim in setup guides, so fast shard 3 failed. The test now bans install instructions that use the shim (its actual intent) while allowing explanatory mentions. The affected-tests selector also maps `ui/README_UI.md` to its pin test instead of treating it as unrecognised and running the full suite.
+- Tests: `tests/test_infra_round2.py::test_setup_guides_use_locked_requirements`, `tests/test_ci_affected_tests.py::test_ui_readme_selects_its_pin_test_not_full_suite`.
+
 ### Fixed (Learn flagship tools on phones)
 - Metric rows in Learn tools overlapped and clipped on phones: the global two-up metric rule also matched a tool's outer controls/results row, halving it before the metric row inside halved again (~80px columns). Learn rows now stack full-width at tablet/phone widths, rows whose columns hold a metric directly go two-up, metric values scale with viewport width, and wide result tables scroll inside their own box. Verified with real Streamlit renders of all 20 topics at 390px and 360px (no overlap, clipping, or horizontal overflow), plus pad/desktop spot checks.
 - Tests: `tests/test_responsive_layout.py::test_learn_tool_rows_stack_and_metrics_go_two_up_on_phones`.

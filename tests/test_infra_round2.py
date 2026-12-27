@@ -52,7 +52,12 @@ def test_setup_guides_use_locked_requirements():
     for guide in ("README.md", "HOW_TO_RUN.md", "CONTRIBUTING.md",
                   "ui/README_UI.md", "ui/run.sh", "ui/run.bat"):
         text = open(os.path.join(ROOT, guide), encoding="utf-8").read()
-        assert "requirements-ui" not in text, guide
+        # Guides may mention the compatibility shim to explain it, but
+        # must never tell anyone to install from it: the locked list is
+        # ui/requirements.txt. (PR #39 added such an explanation to
+        # ui/README_UI.md and tripped a blanket no-mention assert.)
+        assert not re.search(r"pip3?\s+install[^\n]*requirements-ui", text), guide
+        assert not re.search(r"-r\s+\S*requirements-ui", text), guide
         assert "ui/requirements.txt" in text or "ui\\requirements.txt" in text, guide
     # No guide installs an unpinned package list.
     for guide in ("README.md", "HOW_TO_RUN.md", "CONTRIBUTING.md",

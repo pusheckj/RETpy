@@ -78,6 +78,9 @@ CORE_PREFIXES = (".github/workflows/", ".streamlit/")
 DOC_TESTS = {
     "docs/METHODOLOGY.md": ["tests/test_docs_methodology_tax.py"],
     "docs/TAX_MODEL.md": ["tests/test_docs_methodology_tax.py"],
+    # Setup guide pinned by the locked-requirements test; without this
+    # it fell through as unrecognised and ran the full suite (PR #39).
+    "ui/README_UI.md": ["tests/test_infra_round2.py"],
 }
 NONE_SUFFIXES = (".md", ".rst", ".txt", ".svg", ".png", ".jpg", ".jpeg",
                  ".gif", ".ico")

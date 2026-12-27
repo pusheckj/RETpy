@@ -35,6 +35,15 @@ def test_methodology_docs_select_their_pin_test():
     assert files == ["tests/test_docs_methodology_tax.py"]
 
 
+def test_ui_readme_selects_its_pin_test_not_full_suite():
+    # ui/README_UI.md is a setup guide pinned by test_infra_round2; it
+    # used to fall through as unrecognised and run everything (PR #39).
+    mode, files, _ = _select("ui/README_UI.md",
+                             "docs/state_tax_research_prompt.md")
+    assert mode == "selected"
+    assert files == ["tests/test_infra_round2.py"]
+
+
 def test_core_and_shared_changes_run_full_suite():
     for path in ("retirement_sim/config.py",
                  "retirement_sim/account_simulation.py",
