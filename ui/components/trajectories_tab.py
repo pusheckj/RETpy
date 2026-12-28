@@ -59,22 +59,27 @@ def render(st, results: dict, chart_key: str = "trajectories_tab_main") -> None:
         st.info("Every sample path ran out of money before the plan ends. "
                 "The red lines show when each one reached $0.")
 
+    # One trace per colour, paths separated by None breaks: 20 traces meant
+    # 20 SVG paths for the phone to build/paint; two traces draw identically.
     fig = go.Figure()
-    for path, ran_out in outcomes:
-        ages, values = (list(v) for v in zip(*path))
-        if ran_out:
-            # Show where the money ran out: down to $0 the following year.
-            ages.append(ages[-1] + 1)
-            values.append(0.0)
-        color = "rgba(220, 38, 38, 0.45)" if ran_out else "rgba(5, 150, 105, 0.35)"
-        fig.add_trace(go.Scatter(
-            x=ages,
-            y=values,
-            mode="lines",
-            line=dict(color=color, width=1),
-            hoverinfo="skip",
-            showlegend=False,
-        ))
+    for ran_out, color in ((False, "rgba(5, 150, 105, 0.35)"),
+                           (True, "rgba(220, 38, 38, 0.45)")):
+        ages_all, values_all = [], []
+        for path, bad in outcomes:
+            if bad is not ran_out:
+                continue
+            ages, values = (list(v) for v in zip(*path))
+            if ran_out:
+                # Show where the money ran out: down to $0 the following year.
+                ages.append(ages[-1] + 1)
+                values.append(0.0)
+            ages_all += ages + [None]
+            values_all += values + [None]
+        if ages_all:
+            fig.add_trace(go.Scatter(
+                x=ages_all, y=values_all, mode="lines",
+                line=dict(color=color, width=1), hoverinfo="skip", showlegend=False,
+            ))
 
     # A few lucky paths can reach many times the median and flatten the rest:
     # cap the axis near the top of the typical paths and say so.

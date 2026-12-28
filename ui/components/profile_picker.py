@@ -189,6 +189,13 @@ def apply_personal_sections(st) -> bool:
     except ImportError:  # pragma: no cover
         from ui.utils.persist import apply_profile_sections  # type: ignore
     apply_profile_sections(st, PERSONAL_PROFILE_SECTIONS)
+    # Your own profile is a set-up planner (see save_load._apply_restored):
+    # an earlier skipped walkthrough must not keep its banner up over it.
+    try:
+        from components import guided_setup
+    except ImportError:  # pragma: no cover
+        from ui.components import guided_setup  # type: ignore
+    guided_setup.mark_done(st)
     return True
 
 

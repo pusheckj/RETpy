@@ -144,5 +144,9 @@ render_dashboard([])
     at = AppTest.from_string(script).run(timeout=60)
     assert not at.exception, at.exception
     assert "Practice with scenarios" in [s.value for s in at.subheader]
-    assert "Open the practice area" in [e.label for e in at.expander]
+    assert "Open the practice area" in [t.label for t in at.toggle]
+    # Lazy: sandbox only builds once opened (perf: collapsed expander
+    # bodies still execute every rerun).
+    assert "education_sandbox" not in at.session_state
+    at.toggle[0].set_value(True).run(timeout=60)
     assert "education_sandbox" in at.session_state

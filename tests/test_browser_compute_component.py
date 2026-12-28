@@ -57,8 +57,15 @@ def test_index_posts_the_documented_messages():
     for needle in ('type: "status"', '"ready"', '"unavailable"', '"loading"', 'type: "result"',
                    'type: "error"', "inflight.boot = BOOT", "inflight.seq = ++seqNo", "args.ack",
                    "args.jobs", "args.engine", "args.max_workers", "args.pyodide_url", "args.enabled",
+                   "args.allow_mobile", "mobile: isMobile()",
                    '"disabled"', 'results: "[" + job.results.join(",") + "]"'):
         assert needle in js, needle
+
+
+def test_mobile_starts_no_workers_by_default():
+    js = _index_script()
+    assert 'setUnavailable("mobile device: simulations run on the server")' in js
+    assert "const MOBILE_MAX_WORKERS = 1;" in js
 
 
 def test_index_main_thread_never_fetches_or_runs_python():

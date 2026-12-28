@@ -84,6 +84,25 @@ def test_lazy_poll_restarts_when_new_placeholders_appear():
     assert re.search(r"function scan\(\)\{.*lazyPoll\(\)", JS, re.S)
 
 
+def test_lazy_poll_is_bounded_so_an_idle_page_does_no_periodic_work():
+    # Below-fold placeholders stay in the DOM until scrolled to; an unbounded
+    # 350 ms interval therefore woke the phone ~171x/min for the whole session.
+    start = JS.index("function lazyPoll()")
+    poll = JS[start:JS.index("lazyPoll();", start)]
+    assert "setInterval" not in poll
+    assert "ticks < 8" in poll and "setTimeout(tick, 350)" in poll
+    assert "pending && ticks < 38" in poll and "setTimeout(tick, 2000)" in poll
+
+
+def test_run_fan_is_throttled_and_shimmer_is_static_on_phones():
+    assert "ts-lastDraw<33" in JS                     # 30 fps cap
+    assert "(paneW<640)?1:" in JS                     # 1x canvas on small panes
+    assert "(paneW<640)?16:28" in JS                  # fewer paths on phones
+    css = ANIM[ANIM.index("_ANIM_CSS"):ANIM.index("_ANIM_JS")]
+    assert "@media (max-width: 640px), (pointer: coarse)" in css
+    assert ".mc-lazy, .mc-skeleton{ animation:none; }" in css
+
+
 def test_lazy_click_waits_for_the_button_and_retries_every_two_seconds():
     lazy = JS[JS.index("function checkLazy()"):JS.index("var _lzPend")]
     # no button yet: no try is spent

@@ -4,6 +4,40 @@ All notable changes to this project will be documented in this file. Format: [Ke
 
 ## [Unreleased]
 
+### Changed (engine efficiency: lightweight Monte Carlo)
+- Aggregate Monte Carlo runs (detailed, net-worth, sequence, scenario) no longer build per-year history/spending/withdrawal logs they discard; `run_detailed_simulation(..., record_history=False)` skips log construction while keeping record_year's mortgage-paydown side effect, so results are identical. State tax figures are memoized per model instance (rules fixed, credit counts in the key). Function calls per 100-path run drop ~16% under cProfile.
+- Tests: `tests/test_engine_lightweight_mc.py`.
+
+### Fixed (phone heat: idle UI work)
+- The lazy-section poll ran every 350 ms for the whole session while any below-fold placeholder existed (~171 wakeups/min, each forcing layout); it is now bounded (~3 s of fast ticks, then 2 s ticks only while a requested section is still loading, capped ~1 min; scroll/scan restart it). Skeleton shimmer is static on touch/small screens, the simulation fan draws at 30 fps with a 1x canvas and fewer paths on small panes, the DOM-change scan debounce rose 90→160 ms, and the browser-job takeover poll runs every 5 s instead of 3 s (deadlines are 45–240 s).
+- Tests: `tests/test_page_script.py` (bounded lazy poll, fan throttle, static phone shimmer).
+
+### Changed (chart payload / phone rendering)
+- Styled Plotly figures no longer carry Plotly's default template (~6.5 KB of JSON per chart, ~23 charts a run) and trace coordinates are rounded to 6 significant figures; representative 11-chart payload 219 KB -> 90 KB (-59%). Phone charts drop the mode bar, scroll-zoom and double-click zoom. The trajectories chart merges its 20 sample paths into two traces (one per colour, None-separated), so the phone builds 2 SVG paths instead of 20. Learn diagrams get the same payload trim.
+- Tests: `tests/test_show_chart.py` (payload trim, phone config).
+
+### Performance (Learn dashboard lazy sections)
+- Sandbox, Retirement Challenge, reference library, and glossary no longer render on every Learn rerun: collapsed Streamlit expander bodies execute anyway, so all of them (237 elements, 136 markdown blocks) were rebuilt and shipped to the phone on every slider move. They are now toggle-gated lazy sections; glossary shows search matches only (capped at 12); curriculum/glossary loads are cached; Income Planner Monte Carlo and the Challenge default run are cached. Measured dashboard rerun: ~0.33-0.48s -> ~0.09-0.10s, elements 237 -> 71.
+- Tests: `tests/test_education_ux.py::test_dashboard_lazy_sections_not_rendered_until_opened`.
+
+### Fixed (phone heat: browser compute off on mobile, session result cache)
+- Browser compute saturated two phone cores for minutes (main scan plus every follow-up analysis), heating the device. Phones/tablets now start no Pyodide workers and download no Pyodide/engine source; follow-ups run on the server's niced background pool instead (a job already sent to a phone reroutes to the pool rather than blocking the page). `RETIREMENT_SIM_BROWSER_COMPUTE_MOBILE=1` opts back in, capped at one worker.
+- Browser results now cache for the session (bounded, deep-copied; still never in the shared cache), so a repeat run with identical inputs recomputes nothing in the browser. Job payloads (~19 KB each) are sent to the component once per boot instead of on every rerun while they compute. Disk-cache pruning no longer stats every entry on every store.
+- Tests: `tests/test_mc_jobs.py` (mobile usable gate, session cache isolation, pool reroute, payload-once), `tests/test_browser_compute_component.py` (mobile protocol).
+
+### Changed (startup/imports: lazy engine, curriculum and plotly; unused deps dropped)
+- `retirement_sim/__init__.py` and `ui/education/__init__.py` load their names lazily (PEP 562): importing `retirement_sim.config`/`debts` (welcome, check-up, Learn) no longer parses the full simulation engine or imports numpy, and the Learn home no longer parses the whole curriculum first. `ui/utils/widget_guard.py` drops its numpy import (one bool check, now by type name) and the check-up imports plotly only when its payoff chart draws.
+- Removed `scipy` and `matplotlib` from `requirements.txt`, `ui/requirements.txt` and `pyproject.toml`: nothing in the app, engine or tests imports them, so hosted installs/cold starts no longer fetch or unpack them.
+- Tests: `tests/test_startup_imports.py` (fresh-interpreter module-set asserts).
+
+### Added (performance KPI harness + baseline)
+- `tools/perf_kpi.py` measures primary/full-plan/age-scan time, Learn render/rerun, payload bytes, and browser-assigned calls with fixed inputs and cold caches; baseline in `docs/perf_baseline.json` for KPI-vs-time plotting during efficiency work.
+- Tests: `tests/test_perf_kpi.py`.
+
+### Fixed ("Finish setting up" banner after loading your data)
+- Skipping the guided setup, then loading a saved profile (Save / Load upload, or your own profile in the picker), left the setup status "skipped", so the planner kept showing the "Finish setting up — some answers still use sample numbers" banner over the loaded data, including after refreshes (the status is saved in the browser copy). Both load paths now mark setup done; built-in sample presets still show the banner, since their numbers are samples. A browser copy saved before this fix still carries "skipped" until the profile is loaded once more.
+- Tests: `tests/test_guided_setup.py::test_loading_a_saved_profile_clears_the_finish_setup_banner`, `test_loading_the_personal_profile_clears_the_finish_setup_banner`.
+
 ### Fixed (PR #39 CI: setup-guide shim mention)
 - `ui/README_UI.md` now explains that `ui/requirements-ui.txt` is a compatibility shim delegating to the locked `ui/requirements.txt`; the locked-requirements test banned any mention of the shim in setup guides, so fast shard 3 failed. The test now bans install instructions that use the shim (its actual intent) while allowing explanatory mentions. The affected-tests selector also maps `ui/README_UI.md` to its pin test instead of treating it as unrecognised and running the full suite.
 - Tests: `tests/test_infra_round2.py::test_setup_guides_use_locked_requirements`, `tests/test_ci_affected_tests.py::test_ui_readme_selects_its_pin_test_not_full_suite`.

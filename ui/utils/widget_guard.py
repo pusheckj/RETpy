@@ -52,8 +52,6 @@ import functools
 import math
 import numbers
 
-import numpy as np
-
 _MARK = "_widget_guard_installed"
 NOTES = "_guard_notes"          # widget key -> (value it held, value now, lo, hi)
 
@@ -288,7 +286,11 @@ def _own_slider(args, kwargs, value):
 
 
 def _own_toggle(args, kwargs, value):
-    if not isinstance(value, (bool, np.bool_)):
+    # bool or numpy bool_ (checked by name: importing numpy here would put it
+    # on the app's first-render path for this one isinstance).
+    if not (isinstance(value, bool)
+            or (type(value).__module__ == "numpy"
+                and type(value).__name__ in ("bool_", "bool"))):
         return None
     return _put(args, kwargs, 1, "value", bool(value))
 

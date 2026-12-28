@@ -234,10 +234,10 @@ def store(key: str, value: Any) -> None:
 def _prune(d: str) -> None:
     """Keep the directory bounded, dropping least-recently-modified first."""
     try:
-        entries = [(os.path.getmtime(os.path.join(d, f)), f)
-                   for f in os.listdir(d) if f.endswith((".json", ".pkl"))]
-        if len(entries) <= _MAX_FILES:
-            return
+        names = [f for f in os.listdir(d) if f.endswith((".json", ".pkl"))]
+        if len(names) <= _MAX_FILES:
+            return                      # common case: no stat per file per store
+        entries = [(os.path.getmtime(os.path.join(d, f)), f) for f in names]
         for _mtime, name in sorted(entries)[: len(entries) - _MAX_FILES]:
             try:
                 os.remove(os.path.join(d, name))

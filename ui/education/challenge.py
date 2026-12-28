@@ -16,6 +16,7 @@ from retirement_sim import config as cfg
 from retirement_sim.historical_returns import HISTORICAL_RETURNS
 
 SESSION_KEY = "education_challenge"
+_BASE_CACHE = None
 START_YEAR = 2000          # replay 2000..2029 (wraps to available history)
 YEARS = 30
 HOUSEHOLD = {
@@ -186,7 +187,11 @@ def render_challenge() -> None:
                        "stock_alloc": alloc / 100, "crash_response": crash,
                        "roth_convert": float(convert), "withdrawal_order": order})
     st.session_state[SESSION_KEY] = result["decisions"]
-    base = simulate()
+    # Default run never changes; compute once per process, not per rerun.
+    global _BASE_CACHE
+    if _BASE_CACHE is None:
+        _BASE_CACHE = simulate()
+    base = _BASE_CACHE
     cols = st.columns(3)
     cols[0].metric("Balance at 95", f"${result['ending_balance']:,}",
                    f"${result['ending_balance'] - base['ending_balance']:+,} vs default")

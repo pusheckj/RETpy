@@ -462,6 +462,39 @@ def readable_on(color, background, minimum: float = 4.5):
 _CARD_BG = {False: "#ffffff", True: "#37343f"}     # the tile a chart sits on (light, dark)
 
 
+
+def _sig6(v):
+    """Float rounded to 6 significant figures (display-identical, shorter JSON)."""
+    if not isinstance(v, float) or v == 0.0 or v != v or v in (float("inf"), float("-inf")):
+        return v
+    import math
+    return round(v, 5 - int(math.floor(math.log10(abs(v)))))
+
+
+def trim_figure(fig):
+    """Shrink a figure's wire payload: drop the default template and round
+    trace coordinates to 6 significant figures. Mutates and returns ``fig``."""
+    try:
+        fig.update_layout(template=None)
+    except Exception:
+        pass
+    for tr in fig.data or []:
+        for attr in ("x", "y", "z", "values"):
+            vals = getattr(tr, attr, None)
+            if vals is None:
+                continue
+            try:
+                seq = list(vals)
+            except TypeError:
+                continue
+            if any(isinstance(v, float) for v in seq):
+                try:
+                    setattr(tr, attr, [_sig6(v) for v in seq])
+                except Exception:
+                    pass
+    return fig
+
+
 def style_fig(fig, st, compact: bool = False):
     """Mutate `fig` with theme-aware colors and return it. ``compact`` is the
     phone variant (single-column legend, one-line title, no subtitle)."""
@@ -480,6 +513,10 @@ def style_fig(fig, st, compact: bool = False):
     is_pie = any(getattr(t, "type", None) == "pie" for t in (fig.data or []))
 
     layout_kwargs = dict(
+        # Drop Plotly's default template: ~6.5 KB of JSON per chart (23 charts
+        # a run) that the phone must download/parse, for defaults style_fig
+        # overrides anyway (background, font, colorway, axis colors).
+        template=None,
         paper_bgcolor="rgba(0,0,0,0)",
         plot_bgcolor="rgba(0,0,0,0)",
         font=dict(family=fam, color=text_color),
@@ -657,7 +694,7 @@ def style_fig(fig, st, compact: bool = False):
                              lambda m: m.group(1) + readable_on(m.group(2), card), t.text)
     except Exception:
         pass
-    return fig
+    return trim_figure(fig)
 
 
 def add_target_line(fig, target: float, st=None) -> None:
@@ -745,6 +782,11 @@ def show_chart(st, fig, key: str, config: dict | None = None) -> None:
         narrow = None
     if narrow is not None:
         narrow = bool(narrow)
+        if narrow:
+            # Phone: no mode bar / scroll-zoom / double-click zoom. Fewer DOM
+            # nodes and listeners per chart, and a thumb scroll never zooms.
+            config = {**config, "displayModeBar": False, "scrollZoom": False,
+                      "doubleClick": False}
         with st.container(key=f"mc-chart-{key}"):
             st.plotly_chart(_styled_figure(st, fig(narrow) if callable(fig) else fig, key, narrow,
                                            owned=callable(fig)),

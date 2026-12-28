@@ -7,6 +7,11 @@ same engine source with the same seeds, so its results equal the server's.
 Whatever the browser can't do (unsupported, failed, or too slow), the server
 runs itself.
 
+Phones and tablets are the exception: saturating two cores for minutes makes
+the device hot, so mobile browsers never start workers (no Pyodide download
+either) and the server's background pool runs the follow-ups instead.
+RETIREMENT_SIM_BROWSER_COMPUTE_MOBILE=1 opts a deployment back in.
+
 Protocol (see components/browser_compute/index.html): the component gets the
 pending jobs on every run and posts one message per event, each tagged
 ``{boot, seq}``; it sends the next only after the server echoes that tag back
@@ -19,6 +24,7 @@ and checked before use; a bad reply just makes the server do that job itself.
 """
 from __future__ import annotations
 
+import copy
 import hashlib
 import logging
 import os
@@ -54,6 +60,10 @@ DEADLINE_MAIN_LOADING_S = 45
 DEADLINE_EXTRA_S = 240
 # A component that never reports anything in this long isn't running at all.
 SILENT_COMPONENT_S = 30
+# Finished browser results kept for this session only (they are untrusted, so
+# they never enter the shared cache). A re-run with identical inputs then
+# costs no browser CPU at all instead of recomputing every follow-up.
+SESSION_CACHE_MAX = 16
 
 _component_func = None
 _engine_cache: Optional[Dict[str, Any]] = None
@@ -68,6 +78,13 @@ def enabled() -> bool:
     if flag in ("1", "true", "yes", "on"):
         return True
     return is_hosted()
+
+
+def allow_mobile() -> bool:
+    """Off by default: browser compute saturates a phone's cores and heats it.
+    RETIREMENT_SIM_BROWSER_COMPUTE_MOBILE=1 turns it back on for mobile."""
+    return os.environ.get("RETIREMENT_SIM_BROWSER_COMPUTE_MOBILE", "").strip().lower() \
+        in ("1", "true", "yes", "on")
 
 
 def pyodide_url() -> str:
@@ -104,6 +121,8 @@ def usable(st) -> bool:
     s = _state(st)
     if s["status"].get("state") == "unavailable":
         return False
+    if s["status"].get("mobile") and not allow_mobile():
+        return False                                    # phone/tablet: server pool instead
     seen = s.get("seen")
     if not s["status"] and seen is not None and time.time() - seen > SILENT_COMPONENT_S:
         return False                                    # never booted: blocked iframe etc.
@@ -142,18 +161,30 @@ def submit(st, kind: str, plan, on_done: Callable[[Dict[str, Any]], None],
         on_done(plan.result)
         return
     here = list(run_here)
+    remote = [i for i in range(len(plan.job["calls"])) if i not in set(here)]
+    payload = mc_jobs.dumps({"base": plan.job["base"], "patches": plan.job["patches"],
+                             "calls": [plan.job["calls"][i] for i in remote]})
+    # Identical inputs in this session: the browser already answered. The
+    # payload is the full seeded job, so a hit is the same result by
+    # construction; the local-call split is in the key because those calls
+    # are not in the payload.
+    cache = _state(st).setdefault("cache", {})
+    cache_key = hashlib.sha256(
+        f"{kind}\x1f{sorted(here)}\x1f{payload}".encode()).hexdigest()
+    if cache_key in cache:
+        on_done(copy.deepcopy(cache[cache_key]))
+        return
     results: List[Any] = [None] * len(plan.job["calls"])
     for i, r in zip(here, sr.run_plan_calls(plan, here, progress_callback)):
         results[i] = r
-    remote = [i for i in range(len(results)) if i not in set(here)]
     job = {"id": uuid.uuid4().hex[:12], "kind": kind, "plan": plan, "remote": remote,
            "results": results, "on_done": on_done, "submitted": time.time(),
-           "ready_at_submit": status(st).get("state") == "ready"}
+           "ready_at_submit": status(st).get("state") == "ready",
+           "cache": cache, "cache_key": cache_key}
     if not remote:
         _finish(job)
         return
-    job["payload"] = mc_jobs.dumps({"base": plan.job["base"], "patches": plan.job["patches"],
-                                    "calls": [plan.job["calls"][i] for i in remote]})
+    job["payload"] = payload
     _state(st)["jobs"][job["id"]] = job
     _state(st)["unsent"] = True
 
@@ -191,9 +222,16 @@ def unsent(st) -> bool:
 def _finish(job: Dict[str, Any]) -> None:
     from utils import sim_runner as sr
     # Browser replies are untrusted: such a result stays with this session and
-    # never enters the shared cache that other visitors read.
-    job["on_done"](sr.finish_plan(job["plan"], job["results"],
-                                  from_browser=bool(job.get("from_browser"))))
+    # never enters the shared cache that other visitors read. It does enter
+    # the session cache, so a repeat run here recomputes nothing.
+    result = sr.finish_plan(job["plan"], job["results"],
+                            from_browser=bool(job.get("from_browser")))
+    if job.get("from_browser") and job.get("cache") is not None:
+        cache = job["cache"]
+        cache[job["cache_key"]] = copy.deepcopy(result)
+        while len(cache) > SESSION_CACHE_MAX:
+            cache.pop(next(iter(cache)))
+    job["on_done"](result)
 
 
 def _run_here(st, job: Dict[str, Any], why: str) -> None:
@@ -285,15 +323,33 @@ def render(st) -> bool:
     # the ack, and otherwise it would wait for some unrelated rerun.
     finished = _receive(st, st.session_state.get(IFRAME_KEY))
     eng = engine()
-    jobs = [{"id": j["id"], "json": j["payload"], "n": len(j["remote"])} for j in s["jobs"].values()]
+    # Each job's payload (~19 KB) goes to the component once per boot, not on
+    # every rerun while it computes: the component keeps it by id and a job
+    # listed without json is one it already has (or awaits after a remount,
+    # when the new boot's first message clears ``sent`` and payloads resend).
+    boot = (s["ack"] or {}).get("boot")
+    if boot != s.get("boot"):
+        s["boot"] = boot
+        s["sent"] = set()
+    sent = s.setdefault("sent", set())
+    jobs = []
+    for j in s["jobs"].values():
+        jobs.append({"id": j["id"], "n": len(j["remote"]),
+                     "json": None if j["id"] in sent else j["payload"]})
+        sent.add(j["id"])
+    sent.intersection_update(s["jobs"])                 # forget finished jobs
     s["unsent"] = False
+    mobile_off = bool(s["status"].get("mobile")) and not allow_mobile()
     with st.container(key=CONTAINER_KEY):
         _component()(
             enabled=True, pyodide_url=pyodide_url(), max_workers=MAX_WORKERS,
+            allow_mobile=allow_mobile(),
             # Files go along until the browser reports this engine loaded
             # (its "loading" status, after a remount, asks for them again).
+            # Never to a phone that won't run them (~644 KB of source).
             engine={"hash": eng["hash"],
-                    "files": None if (s["status"].get("engine") == eng["hash"]
+                    "files": None if (mobile_off
+                                      or s["status"].get("engine") == eng["hash"]
                                       or s["status"].get("has_files")) else eng["files"]},
             jobs=jobs, ack=s["ack"], key=IFRAME_KEY, default=None, height=0)
     return finished
@@ -312,7 +368,8 @@ def _receive(st, value: Any) -> bool:
     s["ack"] = tag
     kind = value.get("type")
     if kind == "status":
-        s["status"] = {k: value.get(k) for k in ("state", "workers", "engine", "reason", "has_files")}
+        s["status"] = {k: value.get(k) for k in
+                       ("state", "workers", "engine", "reason", "has_files", "mobile")}
         return False
     job = s["jobs"].get(value.get("id")) if isinstance(value.get("id"), str) else None
     if job is None:
@@ -324,8 +381,40 @@ def _receive(st, value: Any) -> bool:
             _verify(job, value)
         _finish(job)
         return True
-    _run_here(st, job, "browser error: %s" % str(value.get("reason"))[:200]
+    reason = str(value.get("reason")) if kind == "error" else ""
+    # A phone that won't compute (or any unavailable browser) hands its
+    # follow-ups to the background pool, exactly as if they had been queued
+    # there -- running them inline here would block the page for minutes.
+    # The main result stays inline: the visitor is waiting on it.
+    if "unavailable" in reason and job["kind"] != "main" and _reroute_to_pool(st, job):
+        return True
+    _run_here(st, job, f"browser error: {reason[:200]}"
               if kind == "error" else "unusable reply")
+    return True
+
+
+def _reroute_to_pool(st, job: dict[str, Any]) -> bool:
+    """Queue a browser-refused follow-up on the server pool. The entry joins
+    ``_extras_bg`` in the app's (kind, handle, store) shape, so the usual
+    drain/waker path delivers it. False when no pool: caller runs it inline."""
+    from utils import sim_runner as sr
+    if not sr.bg_extras_enabled():
+        return False
+    try:
+        from utils import session_wake
+        waker = session_wake.get(st)
+        handle = sr.submit_plan_bg(job["plan"], st.session_state.get("_extras_gen", 0),
+                                   on_done=waker.poke if waker is not None else None)
+    except Exception:
+        logger.exception("browser compute: pool reroute failed for %s job", job["kind"])
+        return False
+    if waker is not None:
+        waker.watch(handle)
+    entries = st.session_state.get("_extras_bg") or []
+    entries.append((job["kind"], handle, job["on_done"]))
+    st.session_state["_extras_bg"] = entries
+    _state(st)["jobs"].pop(job["id"], None)
+    logger.info("browser compute: %s job rerouted to the background pool", job["kind"])
     return True
 
 

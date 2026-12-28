@@ -4,8 +4,6 @@
 # Streamlit's page structure, so upgrade Streamlit deliberately, then re-test.
 numpy==2.2.6
 pandas==2.2.2
-scipy==1.15.1
-matplotlib==3.9.1
 streamlit==1.52.2
 plotly==6.5.0
 pymupdf==1.28.2

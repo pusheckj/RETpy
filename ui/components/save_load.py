@@ -77,6 +77,14 @@ def _apply_restored(st, restored: dict, source_name: str, sections: dict | None 
     # Extra/simple/pins from the file, clearing any section it does not carry.
     # After the widget reset (which clears the extra keys) and before the sync.
     apply_profile_sections(st, sections)
+    # A loaded profile is a set-up planner: clear any earlier skipped
+    # walkthrough, or its "Finish setting up" banner (and the sample-numbers
+    # warning) survives the load and every refresh after it.
+    try:
+        from components import guided_setup
+    except Exception:  # pragma: no cover
+        from ui.components import guided_setup  # type: ignore
+    guided_setup.mark_done(st)
     st.session_state["_full_touched"] = True
     sync_widgets_from_overrides(st)
     st.session_state["_save_load_last_load"] = source_name

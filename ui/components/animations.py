@@ -22,6 +22,10 @@ PERFORMANCE DESIGN (after profiling stutter):
   no polling interval, so it adds ~zero idle work.
 - No permanent will-change (it was leaking 34 compositor layers).
 - Confetti has a cooldown + cleans up any prior canvas.
+- Idle work is bounded (phone heat): the lazy-section poll stops once no
+  requested placeholder is pending (scroll/scan restart it), skeleton
+  shimmer is static on touch/small screens, and the run fan draws at
+  30 fps with a 1x canvas on small panes.
 - Honors prefers-reduced-motion (values snap, no entrance/confetti/ripple).
 """
 from __future__ import annotations
@@ -170,6 +174,11 @@ section[data-testid="stSidebar"] [data-testid="stExpander"] [data-testid="stExpa
 [class*="st-key-_lzb_"]{ height:0 !important; min-height:0 !important; overflow:hidden !important;
   margin:0 !important; padding:0 !important; opacity:0 !important; pointer-events:none !important; }
 @media (prefers-reduced-motion: reduce){ .mc-lazy{ animation:none; } }
+/* Phone heat: a dozen below-fold skeletons shimmering forever repaint large
+   areas every frame. On touch/small screens the gradient stays static. */
+@media (max-width: 640px), (pointer: coarse){
+  .mc-lazy, .mc-skeleton{ animation:none; }
+}
 
 /* KPI card pointer-tilt (⑤): 3D tilt follows the cursor (transform only). */
 .mc-stat-card.mc-tilting{ transition: transform .06s linear !important; will-change: transform; }
@@ -560,18 +569,30 @@ _ANIM_JS = """
   P.__mcLazyFn = scheduleLazy;
   try{ P.document.addEventListener('scroll', P.__mcLazyFn, true); }catch(e){}   // capture: catches inner-container scroll
   try{ P.addEventListener('resize', P.__mcLazyFn); }catch(e){}
-  // Reliable fallback: a light poll that loads near-viewport sections and
-  // SELF-TERMINATES once no placeholders remain (rect reads only, no writes/
-  // mutations). Guarantees lazy sections load even if a scroll event is missed.
-  // scan() starts it again when new placeholders appear (every run resets the
-  // lazy sections, and the iframe no longer reloads on a rerun to restart it).
+  // Reliable fallback poll, BOUNDED so an idle page does no periodic work:
+  // below-fold placeholders stay in the DOM until scrolled to, so the old
+  // 350 ms interval ran for the whole session (171 wakeups/min, each forcing
+  // layout via rect reads on every placeholder — a phone-heat source).
+  // Now: 350 ms ticks for ~3 s (covers the load button arriving late and the
+  // first dropped-click retry), then 2 s ticks only while a requested
+  // placeholder is still unreplaced, capped at ~1 min. Scroll/resize/scan
+  // restart it when placeholders newly appear or near the viewport.
   function lazyPoll(){
     if(P.__mcLazyPoll) return;
-    P.__mcLazyPoll = P.setInterval(function(){
-      try{ checkLazy(); if(!D.querySelector('[data-lazy]')){ P.clearInterval(P.__mcLazyPoll); P.__mcLazyPoll = null; } }catch(e){}
-    }, 350);
+    var ticks = 0;
+    var tick = function(){
+      P.__mcLazyPoll = null; ticks++;
+      try{ checkLazy(); }catch(e){}
+      var phs = D.querySelectorAll('[data-lazy]');
+      if(!phs.length) return;
+      var pending = false;
+      phs.forEach(function(ph){ if(ph.__lzTries) pending = true; });
+      if(ticks < 8) P.__mcLazyPoll = P.setTimeout(tick, 350);
+      else if(pending && ticks < 38) P.__mcLazyPoll = P.setTimeout(tick, 2000);
+    };
+    P.__mcLazyPoll = P.setTimeout(tick, 350);
   }
-  if(P.__mcLazyPoll){ try{ P.clearInterval(P.__mcLazyPoll); }catch(e){} P.__mcLazyPoll = null; }
+  if(P.__mcLazyPoll){ try{ P.clearTimeout(P.__mcLazyPoll); }catch(e){} P.__mcLazyPoll = null; }
   lazyPoll();
 
   // ---------- chart draw-in (per Plotly trace type) ----------
@@ -635,16 +656,22 @@ _ANIM_JS = """
         +'pointer-events:none;background:rgba(255,255,255,.95);border-radius:18px;'
         +'box-shadow:0 16px 44px rgba(120,96,52,.20);padding:10px 16px 12px;'
         +'max-width:calc(100vw - 24px);box-sizing:border-box;';
-      var cv=D.createElement('canvas'); cv.width=W*2; cv.height=H*2;
+      // Phone heat: 1x backing store on small panes (was fixed 2x = 4x the
+      // pixels), fewer paths, and a 30 fps cap below — the fan is decoration
+      // while the real work runs, it must not compete with it.
+      var S=(paneW<640)?1:Math.min(2,P.devicePixelRatio||1);
+      var cv=D.createElement('canvas'); cv.width=W*S; cv.height=H*S;
       cv.style.width=W+'px'; cv.style.height=H+'px'; cv.style.display='block';
       fan.appendChild(cv); D.body.appendChild(fan);
-      var ctx=cv.getContext('2d'); ctx.scale(2,2);
-      var cols=['#0d9488','#22c55e','#5eead4','#0f766e'], N=28, paths=[];
+      var ctx=cv.getContext('2d'); ctx.scale(S,S);
+      var cols=['#0d9488','#22c55e','#5eead4','#0f766e'], N=(paneW<640)?16:28, paths=[];
       for(var i=0;i<N;i++){ paths.push({ amp:(i/N-0.5), wob:Math.random()*6, col:cols[i%cols.length] }); }
-      var t0=null;
+      var t0=null, lastDraw=0;
       function frame(ts){
         if(D.getElementById('mc-fan')!==fan || !simRunning()){
           if(P.__mcFanReq){ P.cancelAnimationFrame(P.__mcFanReq); P.__mcFanReq=null; } if(fan.parentNode) fan.remove(); return; }
+        if(ts-lastDraw<33){ P.__mcFanReq=P.requestAnimationFrame(frame); return; }
+        lastDraw=ts;
         if(t0===null) t0=ts; var el=(ts-t0)/1000; ctx.clearRect(0,0,W,H);
         var prog=(el%2.6)/2.6, ox=24, oy=H*0.52, reach=(W-48)*prog;
         for(var i=0;i<paths.length;i++){ var pth=paths[i]; ctx.beginPath(); ctx.moveTo(ox,oy);
@@ -1057,7 +1084,10 @@ _ANIM_JS = """
       P.requestAnimationFrame(function(){ foldQ = false; try{ applyFold(); }catch(e){} });
     }
     if(pend) return; pend=true;
-    P.setTimeout(function(){ pend=false; scan(); }, 90);
+    // 160 ms: during a rerun's mutation stream this caps full scans (each is
+    // ~12 selector sweeps) at ~6/s instead of ~11/s; fold pre-paint above
+    // still runs per frame, so nothing flashes.
+    P.setTimeout(function(){ pend=false; scan(); }, 160);
   });
   try{ P.__mcAnimObs.observe(D.body, {childList:true, subtree:true}); }catch(e){}
   // reposition the segmented indicator on layout changes (no polling interval)
