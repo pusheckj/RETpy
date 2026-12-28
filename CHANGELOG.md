@@ -13,7 +13,7 @@ All notable changes to this project will be documented in this file. Format: [Ke
 - Tests: `tests/test_page_script.py` (bounded lazy poll, fan throttle, static phone shimmer).
 
 ### Changed (chart payload / phone rendering)
-- Styled Plotly figures no longer carry Plotly's default template (~6.5 KB of JSON per chart, ~23 charts a run) and trace coordinates are rounded to 6 significant figures; representative 11-chart payload 219 KB -> 90 KB (-59%). Phone charts drop the mode bar, scroll-zoom and double-click zoom. The trajectories chart merges its 20 sample paths into two traces (one per colour, None-separated), so the phone builds 2 SVG paths instead of 20. Learn diagrams get the same payload trim.
+- Styled Plotly figures no longer carry Plotly's default template (~6.5 KB of JSON per chart, ~23 charts a run) and trace coordinates are rounded to 7 significant figures; representative 11-chart payload 219 KB -> 90 KB (-59%). Phone charts drop the mode bar, scroll-zoom and double-click zoom. The trajectories chart merges its 20 sample paths into two traces (one per colour, None-separated), so the phone builds 2 SVG paths instead of 20. Learn diagrams get the same payload trim.
 - Tests: `tests/test_show_chart.py` (payload trim, phone config).
 
 ### Performance (Learn dashboard lazy sections)

@@ -177,7 +177,7 @@ def test_single_chart_wrapper_keeps_the_donut_card_styling():
 
 
 def test_styled_figure_payload_is_trimmed():
-    """No default template (~6.5 KB/chart) and coordinates at 6 sig figs."""
+    """No default template (~6.5 KB/chart) and coordinates at 7 sig figs."""
     f = go.Figure(go.Bar(x=[1, 2], y=[1645410.123456, 0.123456789]))
     raw = len(f.to_json())
     pt.show_chart(_St(narrow=True), f, "k")
@@ -185,7 +185,7 @@ def test_styled_figure_payload_is_trimmed():
     pt.show_chart(st, f, "k")
     fig = st.figs["k"]
     assert len(fig.to_json()) < raw
-    assert list(fig.data[0].y) == [1645410.0, 0.123457]
+    assert list(fig.data[0].y) == [1645410.0, 0.1234568]
     assert "histogram2dcontour" not in fig.to_json()
 
 

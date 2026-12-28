@@ -67,7 +67,14 @@ async function main() {
   const send = (args) => (winListeners.message || []).forEach((fn) =>
     fn({ source: parent, origin: "http://localhost:8501", data: { type: "streamlit:render", args } }));
   send(scenario.args || {});
-  const tick = () => new Promise((r) => setTimeout(r, 5));
+  // Flush async FileReader completions (setImmediate) plus a timer turn.
+  // A single 5 ms sleep raced the read under CI load: the pick's onload
+  // could land after the following tick/output, posting nothing.
+  const tick = async () => {
+    for (let i = 0; i < 3; i++) await new Promise((r) => setImmediate(r));
+    await new Promise((r) => setTimeout(r, 5));
+    await new Promise((r) => setImmediate(r));
+  };
   for (const step of scenario.steps || []) {
     if (step.render) send(step.render);
     if (step.ack_last) {   // a render that shows the nonce of the last value posted
@@ -89,7 +96,9 @@ async function main() {
     if (step.clear) elements.clear.fire("click");
     if (step.tick) for (let i = 0; i < step.tick; i++) Object.values(timers).forEach((fn) => fn());
     if (step.fail_read) readerFails = false;
+    await tick();
   }
+  await tick();
   const ui = {};
   for (const id of ["file", "hint", "hintSmall", "choose", "name", "size", "err", "label"]) {
     const e = elements[id];

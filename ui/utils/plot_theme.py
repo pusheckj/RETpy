@@ -463,17 +463,22 @@ _CARD_BG = {False: "#ffffff", True: "#37343f"}     # the tile a chart sits on (l
 
 
 
-def _sig6(v):
-    """Float rounded to 6 significant figures (display-identical, shorter JSON)."""
+def _sig7(v):
+    """Float rounded to 7 significant figures (display-identical, shorter JSON).
+
+    6 figures moved million-dollar coordinates by several dollars, enough to
+    break exact chart-value checks (guardrail trim line); 7 keeps the payload
+    saving while staying within a dollar at that scale.
+    """
     if not isinstance(v, float) or v == 0.0 or v != v or v in (float("inf"), float("-inf")):
         return v
     import math
-    return round(v, 5 - int(math.floor(math.log10(abs(v)))))
+    return round(v, 6 - int(math.floor(math.log10(abs(v)))))
 
 
 def trim_figure(fig):
     """Shrink a figure's wire payload: drop the default template and round
-    trace coordinates to 6 significant figures. Mutates and returns ``fig``."""
+    trace coordinates to 7 significant figures. Mutates and returns ``fig``."""
     try:
         fig.update_layout(template=None)
     except Exception:
@@ -489,7 +494,7 @@ def trim_figure(fig):
                 continue
             if any(isinstance(v, float) for v in seq):
                 try:
-                    setattr(tr, attr, [_sig6(v) for v in seq])
+                    setattr(tr, attr, [_sig7(v) for v in seq])
                 except Exception:
                     pass
     return fig
