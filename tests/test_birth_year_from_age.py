@@ -3,6 +3,8 @@ RMD start age) follows from it, so the two can never disagree."""
 import os
 import sys
 
+import pytest
+
 _ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 for _p in (_ROOT, os.path.join(_ROOT, "ui")):
     if _p not in sys.path:
@@ -11,6 +13,8 @@ for _p in (_ROOT, os.path.join(_ROOT, "ui")):
 from retirement_sim import config as cfg  # noqa: E402
 from utils.config_builder import build_config_overrides  # noqa: E402
 from utils.sim_runner import _apply_overrides, _restore_overrides  # noqa: E402
+
+_PINNED_YEAR = 2026
 
 
 def _derived(**overrides):
@@ -26,7 +30,8 @@ def test_config_defaults_follow_age():
     assert cfg.PARTNER_BIRTH_YEAR == cfg.CURRENT_YEAR - cfg.PARTNER_AGE
 
 
-def test_age_sets_each_persons_rmd_start_age():
+def test_age_sets_each_persons_rmd_start_age(monkeypatch):
+    monkeypatch.setattr(cfg, "CURRENT_YEAR", _PINNED_YEAR)
     year = cfg.CURRENT_YEAR
     you, partner, rmd = _derived(YOUR_AGE=70, PARTNER_AGE=60)
     assert (you, partner) == (year - 70, year - 60)
@@ -34,9 +39,28 @@ def test_age_sets_each_persons_rmd_start_age():
     assert cfg.get_rmd_start_age(partner) == 75                  # born 1960+
 
 
-def test_stale_birth_year_from_an_old_profile_is_ignored():
+@pytest.mark.parametrize(
+    ("birth_year", "expected_age"),
+    [
+        (1950, 72),
+        (1951, 73),
+        (1959, 73),
+        (1960, 75),
+    ],
+)
+def test_rmd_start_age_secure_2_0_boundaries(birth_year, expected_age):
+    assert cfg.get_rmd_start_age(birth_year) == expected_age
+
+
+def test_stale_birth_year_from_an_old_profile_is_ignored(monkeypatch):
+    monkeypatch.setattr(cfg, "CURRENT_YEAR", _PINNED_YEAR)
     year = cfg.CURRENT_YEAR
-    you, partner, _ = _derived(YOUR_AGE=40, PARTNER_AGE=38, YOUR_BIRTH_YEAR=1950, PARTNER_BIRTH_YEAR=1950)
+    you, partner, _ = _derived(
+        YOUR_AGE=40,
+        PARTNER_AGE=38,
+        YOUR_BIRTH_YEAR=1950,
+        PARTNER_BIRTH_YEAR=1950,
+    )
     assert (you, partner) == (year - 40, year - 38)
     assert "YOUR_BIRTH_YEAR" not in build_config_overrides({"YOUR_BIRTH_YEAR": 1950})
 
