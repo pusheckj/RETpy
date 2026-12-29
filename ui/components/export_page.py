@@ -43,10 +43,17 @@ def render(st) -> None:
 
     components.html(
         """
-        <style>body { margin: 0; }</style>
+        <style>
+          body { margin: 0; }
+          #mc-export-btn:focus-visible {
+            outline: 2px solid #0b6e63;
+            outline-offset: 2px;
+          }
+        </style>
         <div id="mc-export-wrap" style="font-family: Lora, Georgia, serif;">
           <button id="mc-export-btn" style="
-            width: 100%; height: 40px; padding: 0 14px; border-radius: 8px; border: 1px solid #cbd5e1;
+            width: 100%; min-height: 44px; padding: 0 14px; border-radius: 8px;
+            border: 1px solid #cbd5e1;
             background: #f2ecde; color: #1f2937; font-size: 16px; font-weight: 400;
             cursor: pointer; font-family: inherit; box-sizing: border-box;
           ">Export current page (HTML)</button>

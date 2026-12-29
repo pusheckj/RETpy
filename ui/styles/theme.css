@@ -162,8 +162,8 @@ html, body, [class*="css"], .stApp, .main, .block-container {
    ========================================================= */
 .mc-muted   { color: #64748b; }
 .mc-good  { color: #059669; }
-.mc-warn  { color: #d97706; }
-.mc-bad   { color: #dc2626; }
+.mc-warn  { color: #92400e; }
+.mc-bad   { color: #b91c1c; }
 .mc-teal  { color: #0d9488; }
 
 /* =========================================================
@@ -3122,8 +3122,6 @@ section[data-testid="stSidebar"] [data-testid="stSidebarContent"] {
 @media (hover: none) and (pointer: coarse) {
     :root { --mc-seg-item-h: 44px; }
 }
-/* The phone copy of the mode switch lives in the 48px page gutter and cannot take a 44px item. */
-.st-key-mc-mode-switch-gutter { --mc-seg-item-h: 34px; }
 
 /* ---------- Buttons: secondary, tertiary, popover trigger ---------- */
 html:root :is(button[data-testid="stBaseButton-secondary"], button[data-testid="stBaseButton-tertiary"],
@@ -3867,7 +3865,7 @@ html:root [class*="st-key-mc-debt-name-"] > [class*="st-key-debt_rm_"] button { 
    ========================================================================== */
 :root {
     /* Muted grey on the tinted surfaces (stat cards, reached cards) was 4.2-4.45:1. */
-    --mc-muted: #5b6b7f;
+    --mc-muted: #52637a;
     /* The brand teal #0d9488 under white text is 3.7:1; this one is 5.5:1. Use it wherever
        white text or a small teal glyph sits on teal. */
     --mc-teal-strong: #0f766e;
@@ -4316,6 +4314,12 @@ a:focus-visible,
 .stSlider [data-baseweb="slider"] [role="slider"] {
     height: 24px !important;
     width: 24px !important;
+    position: relative;
+}
+.stSlider [data-baseweb="slider"] [role="slider"]::before {
+    content: "";
+    position: absolute;
+    inset: -10px;
 }
 .stTabs [data-baseweb="tab"] { min-height: 44px; }
 [data-testid="stExpander"] summary { min-height: 44px; }
