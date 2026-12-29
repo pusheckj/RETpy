@@ -4312,9 +4312,9 @@ a:focus-visible,
 .st-key-mc-topbar [data-testid^="stBaseButton"],
 .st-key-mc-topbar [data-testid="stPopoverButton"] { min-height: 44px; }
 .stSlider [data-baseweb="slider"] [role="slider"] {
-    position: relative;
     height: 24px !important;
     width: 24px !important;
+    position: relative;
 }
 .stSlider [data-baseweb="slider"] [role="slider"]::before {
     content: "";
