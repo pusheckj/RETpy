@@ -206,7 +206,8 @@ def test_sequence_analysis_replays_one_seed(monkeypatch):
         def get_total_balance(self):
             return 123.0
 
-    def fake_detailed(age, verbose=False, historical_sequence=None, random_seed=None):
+    def fake_detailed(age, verbose=False, historical_sequence=None, random_seed=None, record_history=False):
+        assert record_history is False
         seen.append((historical_sequence, random_seed))
         return True, _PF()
 
