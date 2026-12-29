@@ -4,16 +4,16 @@ from __future__ import annotations
 from utils.formatting import money, pct, success_tier
 
 
-def _stat_card(label: str, value: str, sublabel: str = "", color: str = "#0f172a", cls: str = "", two_line: bool = False) -> str:
+def _stat_card(label: str, value: str, sublabel: str = "", color: str = "var(--mc-ink, #0f172a)", cls: str = "", two_line: bool = False) -> str:
     return f'''
     <div class="mc-stat-card" style="
-        background: #ffffff;
-        border: 1px solid #e5e7eb;
+        background: var(--mc-tile, #ffffff);
+        border: 1px solid var(--mc-tile-border, #e5e7eb);
         border-radius: 12px;
         padding: 20px;
         height: 100%;
     ">
-        <div class="mc-stat-label{' mc-l2' if two_line else ''}" style="font-size: 12px; color: #64748b; text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 8px;">
+        <div class="mc-stat-label{' mc-l2' if two_line else ''}" style="font-size: 12px; color: var(--mc-muted, #52637a); text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 8px;">
             {label}
         </div>
         <div class="{cls}" style="font-size: 28px; font-weight: 600; color: {color}; line-height: 1.2;">
@@ -86,7 +86,7 @@ def render(st, results: dict) -> None:
     if p10 <= 0 or (start_spend and p10 < 2 * start_spend):
         p10_cls, p10_color, p10_tag = "mc-warn", "#d97706", "Thin cushion"
     else:
-        p10_cls, p10_color, p10_tag = "", "#0f172a", ""
+        p10_cls, p10_color, p10_tag = "", "var(--mc-ink, #0f172a)", ""
 
     # On a phone the cards go two per row; a label that wraps in one card must
     # not push its neighbour's value out of line, so a pair shares its label height.
