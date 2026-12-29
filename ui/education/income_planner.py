@@ -28,6 +28,8 @@ writes planner/profile state.
 """
 from __future__ import annotations
 
+import functools
+
 import copy
 import math
 import random
@@ -286,6 +288,13 @@ def _project(portfolio, spending0, social_security, pension, other_income,
     return rows, depleted_year
 
 
+@functools.lru_cache(maxsize=64)
+def _monte_carlo_cached(portfolio, required_real, stock_alloc, simulations,
+                        seed, scenario):
+    return _monte_carlo(portfolio, list(required_real), stock_alloc,
+                        simulations, seed, scenario)
+
+
 def _monte_carlo(portfolio, required_real, stock_alloc, simulations,
                  seed, scenario):
     """Share of modelled paths that fund every required withdrawal.
@@ -440,10 +449,10 @@ def income_planner(portfolio=850_000.0, annual_spending=72_000.0,
     if simulations:
         if not 100 <= simulations <= 20_000:
             raise ValueError("simulations must be 100..20000")
-        result["monte_carlo"] = _monte_carlo(
+        result["monte_carlo"] = dict(_monte_carlo_cached(
             portfolio,
-            [r["withdrawal_required_real"] for r in rows],
-            alloc, simulations, seed, scenario)
+            tuple(r["withdrawal_required_real"] for r in rows),
+            alloc, simulations, seed, scenario))
     result["interpretation"] = _planner_interpretation(result)
     return result
 

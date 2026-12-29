@@ -251,6 +251,73 @@ def test_error_and_unavailable_hand_work_back(fake_st, monkeypatch):
     assert bc.take_over_one(fake_st) and "result" in got and not bc.pending(fake_st)
 
 
+def test_mobile_browser_is_not_usable_unless_allowed(fake_st, monkeypatch):
+    monkeypatch.delenv("RETIREMENT_SIM_BROWSER_COMPUTE_MOBILE", raising=False)
+    bc._receive(fake_st, {"type": "status", "state": "loading", "has_files": True,
+                          "mobile": True, "boot": "b", "seq": 1})
+    assert not bc.usable(fake_st) and not bc.ready(fake_st)
+    monkeypatch.setenv("RETIREMENT_SIM_BROWSER_COMPUTE_MOBILE", "1")
+    assert bc.usable(fake_st)
+
+
+def test_browser_result_is_cached_for_the_session_only(fake_st):
+    got, job = _submit_tiny(fake_st)
+    bc._receive(fake_st, {"type": "result", "id": job["id"],
+                          "results": _browser_reply(job), "boot": "b", "seq": 1})
+    assert "result" in got and not bc.pending(fake_st)
+    # Same inputs again: answered from the session cache, no new browser job,
+    # and mutating the first result cannot poison the cached copy.
+    got["result"]["rates"][0] = 9.9
+    got2 = {}
+    bc.submit(fake_st, "fi", _tiny_plan(), lambda r: got2.setdefault("result", r))
+    assert not bc.pending(fake_st)
+    assert got2["result"]["rates"][0] != 9.9
+    # A different session recomputes: untrusted results never cross sessions.
+    other = _St()
+    bc.submit(other, "fi", _tiny_plan(), lambda r: None)
+    assert bc.pending(other, "fi")
+
+
+def test_unavailable_followup_reroutes_to_the_pool(fake_st, monkeypatch):
+    submitted = {}
+
+    class _Handle:
+        dropped = False
+
+    def fake_submit(plan, generation=0, executor=None, on_done=None):
+        submitted["plan"] = plan
+        return _Handle()
+
+    monkeypatch.setattr(sr, "bg_extras_enabled", lambda: True)
+    monkeypatch.setattr(sr, "submit_plan_bg", fake_submit)
+    got, job = _submit_tiny(fake_st)
+    bc._receive(fake_st, {"type": "error", "id": job["id"], "boot": "b", "seq": 1,
+                          "reason": "browser compute unavailable: mobile device"})
+    assert "result" not in got and not bc.pending(fake_st)   # not run inline
+    kind, _handle, store = fake_st.session_state["_extras_bg"][0]
+    assert kind == "fi" and submitted["plan"] is job["plan"]
+    store({"rates": [0.5]})                                  # drain delivers via on_done
+    assert got["result"] == {"rates": [0.5]}
+
+
+def test_job_payload_is_sent_once_per_boot(fake_st, monkeypatch):
+    import contextlib
+    calls = []
+    monkeypatch.setattr(bc, "_component", lambda: lambda **kw: calls.append(kw))
+    fake_st.container = lambda key=None: contextlib.nullcontext()
+    _got, job = _submit_tiny(fake_st)
+    bc.render(fake_st)
+    bc.render(fake_st)                       # rerun while it computes
+    assert calls[0]["jobs"][0]["json"] == job["payload"]
+    assert calls[1]["jobs"][0]["json"] is None
+    assert calls[0]["allow_mobile"] is False
+    # Component remounts (new boot): payloads go out again.
+    bc._receive(fake_st, {"type": "status", "state": "loading", "has_files": True,
+                          "boot": "new-boot", "seq": 1})
+    bc.render(fake_st)
+    assert calls[2]["jobs"][0]["json"] == job["payload"]
+
+
 def test_deadline_and_silent_component(fake_st, monkeypatch):
     got, job = _submit_tiny(fake_st)
     assert bc.overdue(fake_st) == []

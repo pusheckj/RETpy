@@ -20,8 +20,13 @@
  *   enabled      false -> no workers; status "unavailable", reason "disabled"
  *   pyodide_url  Pyodide indexURL ending in "/"
  *   max_workers  upper bound on workers
+ *   allow_mobile false -> phones/tablets start no workers (heat); the server
+ *                pool runs the work. Status reports mobile:true either way.
  *   engine       {hash, files: {"retirement_sim/x.py": source, ...} | null}
- *   jobs         [{id, json, n}] pending jobs; each id is run once while listed
+ *   jobs         [{id, json, n}] pending jobs; each id is run once while listed.
+ *                json is sent once per boot; later listings carry json:null
+ *                and the payload kept here is reused (a remounted component
+ *                lists the job as awaiting until the server resends it).
  *   ack          {boot, seq} of the last value the server processed, or null
  *
  * Values posted to Python. Streamlit keeps only the latest component value, so
@@ -40,7 +45,7 @@
   const ORIGIN = window.location.origin;
   const TARGET = ORIGIN && ORIGIN !== "null" ? ORIGIN : "*";
   const BOOT = randomId();          // this iframe instance
-  const MOBILE_MAX_WORKERS = 2;
+  const MOBILE_MAX_WORKERS = 1;   // only when the server allows mobile at all
   const REASON_MAX = 2000;
   const CAPABILITY_ERROR =
     typeof Worker !== "function" ? "this browser has no Web Worker support" :
@@ -142,7 +147,7 @@
     for (let i = outbox.length - 1; i >= 0; i--) {
       if (outbox[i].type === "status") outbox.splice(i, 1);   // superseded, never sent
     }
-    post(Object.assign({ type: "status", state: state }, fields));
+    post(Object.assign({ type: "status", state: state, mobile: isMobile() }, fields));
   }
 
   function setUnavailable(reason) {
@@ -179,17 +184,31 @@
       }
     }
     for (const [id, j] of listed) {
-      if (jobs.has(id)) continue;         // running, or finished and not yet delivered
+      const held = jobs.get(id);
+      if (held) {
+        // Awaiting its payload (listed with json:null after a remount, before
+        // the server resent it): take the payload when it arrives and queue.
+        if (held.state === "active" && held.json === null && typeof j.json === "string") {
+          held.json = j.json;
+          if (unavailable) failJob(held, "browser compute unavailable: " + unavailable);
+          else if (held.n === 0) finishJob(held);
+          else runQueue.push(held);
+        }
+        continue;                         // running, or finished and not yet delivered
+      }
       const n = Number(j.n);
       const job = {
-        id: id, key: ++jobKey, json: j.json, n: n, next: 0, got: 0, results: null,
+        id: id, key: ++jobKey, json: typeof j.json === "string" ? j.json : null,
+        n: n, next: 0, got: 0, results: null,
         t0: performance.now(), state: "active", msg: null, acked: false,
       };
       jobs.set(id, job);
-      if (typeof j.json !== "string" || !Number.isInteger(n) || n < 0) {
-        failJob(job, "invalid job: needs json text and an integer n >= 0");
+      if (!Number.isInteger(n) || n < 0) {
+        failJob(job, "invalid job: needs an integer n >= 0");
       } else if (unavailable) {
         failJob(job, "browser compute unavailable: " + unavailable);
+      } else if (job.json === null) {
+        job.results = new Array(n);       // awaiting payload; queued when it lands
       } else {
         job.results = new Array(n);
         if (n === 0) finishJob(job);
@@ -223,7 +242,9 @@
   function takeCall() {
     while (runQueue.length) {
       const job = runQueue[0];
-      if (job.state === "active" && job.next < job.n) return { job: job, index: job.next++ };
+      if (job.state === "active" && job.json !== null && job.next < job.n) {
+        return { job: job, index: job.next++ };
+      }
       runQueue.shift();
     }
     return null;
@@ -338,7 +359,7 @@
       job.next = 0;
       job.got = 0;
       job.results = new Array(job.n);
-      runQueue.push(job);
+      if (job.json !== null) runQueue.push(job);   // awaiting payload: queued on arrival
     }
   }
 
@@ -397,6 +418,13 @@
 
   function applyState(args) {
     if (args.enabled !== true) { stopGen(); setUnavailable("disabled"); return; }
+    if (args.allow_mobile !== true && isMobile()) {
+      // Saturating a phone's cores for minutes heats it: start no workers
+      // (and download no Pyodide); the server pool runs the follow-ups.
+      stopGen();
+      setUnavailable("mobile device: simulations run on the server");
+      return;
+    }
     if (CAPABILITY_ERROR) { setUnavailable(CAPABILITY_ERROR); return; }
     const url = args.pyodide_url;
     if (typeof url !== "string" || !url) { stopGen(); setUnavailable("no pyodide_url"); return; }

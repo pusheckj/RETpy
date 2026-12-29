@@ -63,7 +63,9 @@ sys.path.insert(0, "ui")
 from education.dashboard import render_dashboard
 render_dashboard()
 """
-    at = AppTest.from_string(script).run(timeout=120)
+    at = AppTest.from_string(script)
+    at.session_state["education-library-open"] = True  # lazy section
+    at.run(timeout=120)
     assert not at.exception, at.exception
     text = " ".join(m.value for m in at.markdown)
     assert "Understanding Your Money" in text or at.title
@@ -93,6 +95,7 @@ def test_learn_never_simulates_or_shows_run_overlay(monkeypatch):
     at.session_state["app_mode"] = "education"
     at.session_state["_extras_pending"] = [("agescan", None, None)]
     at.session_state["_main_pending"] = True
+    at.session_state["education-library-open"] = True  # lazy section
     at.run()
     assert not at.exception, at.exception
     # Pending planner work cancelled/cleared on Learn entry.

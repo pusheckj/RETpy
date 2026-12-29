@@ -812,6 +812,7 @@ class StateIncomeTax:
     rules: dict
     seniors: int = 0
     dependents: int = 0
+    _tax_memo: dict = field(default_factory=dict, repr=False, compare=False)
 
     @property
     def code(self) -> str:
@@ -826,7 +827,18 @@ class StateIncomeTax:
         return self.rules["brackets"]
 
     def calculate_tax(self, taxable_income: float) -> float:
-        return cfg.state_income_tax(self.rules, taxable_income, self.seniors, self.dependents)
+        # Marginal booking re-prices the same before/after figures many
+        # times a year; rules are fixed for this instance and the credit
+        # counts are in the key, so memoizing is exact.
+        key = (taxable_income, self.seniors, self.dependents)
+        hit = self._tax_memo.get(key)
+        if hit is None:
+            if len(self._tax_memo) > 512:
+                self._tax_memo.clear()
+            hit = cfg.state_income_tax(
+                self.rules, taxable_income, self.seniors, self.dependents)
+            self._tax_memo[key] = hit
+        return hit
 
 
 def _select_state_tax_brackets(status=None, people=None) -> StateIncomeTax:
@@ -1024,6 +1036,9 @@ class AccountPortfolio:
         self.total_state_taxes_paid = 0.0
         self.total_ss_taxes_paid = 0.0
         self.yearly_history: List[Dict] = []
+        # Aggregate Monte Carlo runs discard per-year logs; skipping their
+        # construction is exact (record_year's mortgage side effect stays).
+        self.record_history = True
         self.home_equity = cfg.HOME_EQUITY * cfg.HOME_EQUITY_ACCESSIBLE_PCT
         # Lifetime total drawn from the backstop (reported in batch results),
         # and the part of it still outstanding against the home held NOW.
@@ -2866,6 +2881,8 @@ class AccountPortfolio:
                 )
         self._last_recorded_age = age
         self.refresh_home_equity()
+        if not self.record_history:
+            return
         record = {
             'year': year, 'age': age, 'total': self.get_total_balance(),
             'by_type': self.get_balance_by_type(),
@@ -4400,7 +4417,8 @@ def simulate_accumulation_year(portfolio: AccountPortfolio, your_age: int, annua
     # Record working-year spending too (deterministic, so no cross-scenario
     # spread — it anchors the spending-range chart before retirement). Living
     # expenses already include housing/children/base, so living == total here.
-    portfolio.spending_log.append({
+    if portfolio.record_history:
+        portfolio.spending_log.append({
         "age": int(your_age), "living": float(living), "total": float(living),
     })
 
@@ -5443,6 +5461,8 @@ def _flush_withdrawal_log(
     to portfolio.withdrawal_log, using the pre-withdrawal snapshot as denominator
     and the start-of-year running-total snapshots for per-year tax deltas.
     """
+    if not portfolio.record_history:
+        return
     # --- Per-year withdrawal tracking: flush the accumulator into the log ---
     # RMDs drain traditional balances and are the functional equivalent of a
     # mandatory withdrawal, so they count toward the year's withdrawals — BUT any
@@ -5695,7 +5715,8 @@ def simulate_retirement_year(
     # 'living' is the guardrail-adjusted base living expense (what markets +
     # guardrails flex); 'total' adds healthcare + LTC + car. Recorded in today's
     # (real) dollars, consistent with the all-real engine frame.
-    portfolio.spending_log.append({
+    if portfolio.record_history:
+        portfolio.spending_log.append({
         "age": int(your_age),
         "living": float(adjusted_expenses),
         "total": float(adjusted_expenses + health_insurance + ltc_cost + car_cost),
@@ -5884,6 +5905,7 @@ def run_detailed_simulation(
     historical_sequence: Optional[str] = None,
     random_seed: Optional[int] = None,
     historical_start_year: Optional[int] = None,
+    record_history: bool = True,
 ) -> Tuple[bool, AccountPortfolio]:
     """
     Run full simulation with all features.
@@ -5920,6 +5942,7 @@ def run_detailed_simulation(
                     if historical_start_year is not None else None)
 
     portfolio = create_initial_portfolio()
+    portfolio.record_history = record_history
     inflation_factors = {'general': 1.0, 'healthcare': 1.0, 'childcare': 1.0}
     historical_returns = []
     if historical_sequence:
@@ -6014,6 +6037,7 @@ def run_detailed_simulation_networth(
     max_work_age: int = 70,
     verbose: bool = False,
     random_seed: Optional[int] = None,
+    record_history: bool = True,
 ) -> Tuple[bool, AccountPortfolio, int]:
     """Retire the moment the INVESTABLE portfolio first reaches ``networth_target``.
 
@@ -6030,6 +6054,7 @@ def run_detailed_simulation_networth(
     _seed_rngs(random_seed)
 
     portfolio = create_initial_portfolio()
+    portfolio.record_history = record_history
     inflation_factors = {'general': 1.0, 'healthcare': 1.0, 'childcare': 1.0}
     portfolio.record_year(cfg.CURRENT_YEAR, cfg.YOUR_AGE)
 
@@ -6080,7 +6105,8 @@ def run_monte_carlo_networth(
     retire_ages: List[int] = []
     for i in range(n_simulations):
         ok, _p, rage = run_detailed_simulation_networth(
-            networth_target, max_work_age=max_work_age, random_seed=path_seed(random_seed, i))
+            networth_target, max_work_age=max_work_age, random_seed=path_seed(random_seed, i),
+            record_history=False)
         if ok:
             successes += 1
         retire_ages.append(rage)
@@ -6118,8 +6144,9 @@ def run_monte_carlo_detailed(retirement_age: int, n_simulations: int = 1000, ran
 
     home_equity_used = []
     for i in range(n_simulations):
-        success, portfolio = run_detailed_simulation(retirement_age,
-                                                     random_seed=path_seed(random_seed, i))
+        success, portfolio = run_detailed_simulation(
+            retirement_age, random_seed=path_seed(random_seed, i),
+            record_history=False)
         if success:
             successes += 1
         home_equity_used.append(float(getattr(portfolio, 'home_equity_used', 0.0) or 0.0))
@@ -6187,7 +6214,7 @@ def run_sequence_of_returns_analysis(retirement_age: int, n_simulations: int = 1
         for i in range(n_seq_runs):
             success, portfolio = run_detailed_simulation(
                 retirement_age, verbose=False, historical_sequence=seq_name,
-                random_seed=path_seed(random_seed, i),
+                random_seed=path_seed(random_seed, i), record_history=False,
             )
             if success:
                 successes += 1
@@ -6313,6 +6340,7 @@ def run_monte_carlo_with_scenario(
     for i in range(n_simulations):
         _seed_rngs(path_seed(random_seed, i))
         portfolio = create_initial_portfolio()
+        portfolio.record_history = False
         inflation_factors = {'general': 1.0, 'healthcare': 1.0, 'childcare': 1.0}
         portfolio.record_year(cfg.CURRENT_YEAR, cfg.YOUR_AGE)
         years_until_retirement = retirement_age - cfg.YOUR_AGE

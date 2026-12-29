@@ -104,13 +104,29 @@ def _content_parts(attr: str) -> list[dict]:
     return out
 
 
+_MODULES_CACHE: list[dict] | None = None
+_GLOSSARY_CACHE: list[dict] | None = None
+
+
 def load_modules() -> list[dict]:
-    """All curriculum modules (1-10) in number order, else []."""
-    return sorted(_content_parts("MODULES"), key=lambda m: m.get("number", 0))
+    """All curriculum modules (1-10) in number order, else [].
+
+    Cached: content is static per deploy, and rebuilding the list (and
+    re-walking both curriculum files) on every rerun is wasted work on
+    the phone's connection. Callers get a shallow copy.
+    """
+    global _MODULES_CACHE
+    if _MODULES_CACHE is None:
+        _MODULES_CACHE = sorted(_content_parts("MODULES"),
+                                key=lambda m: m.get("number", 0))
+    return list(_MODULES_CACHE)
 
 
 def load_glossary() -> list[dict]:
-    return _content_parts("GLOSSARY")
+    global _GLOSSARY_CACHE
+    if _GLOSSARY_CACHE is None:
+        _GLOSSARY_CACHE = _content_parts("GLOSSARY")
+    return list(_GLOSSARY_CACHE)
 
 
 def empty_progress() -> dict:
@@ -289,20 +305,30 @@ def render_dashboard(modules=None) -> None:
                  on_navigate=lambda tid: _go_to_topic(st, tid),
                  legacy_titles=legacy_titles)
 
+    # Lazy gates, not expanders: Streamlit executes expander bodies on
+    # every rerun even while collapsed, so the sandbox, Challenge and
+    # 42-lesson library were rebuilt (and shipped to the phone) on every
+    # slider move. A toggle only renders its section when switched on.
     _render_sandbox_panel(st, stored)
-    with st.expander("Retirement Challenge: one household, 30 years"):
+    if st.toggle("Retirement Challenge: one household, 30 years",
+                 key="education-challenge-open"):
         from education.challenge import render_challenge
         render_challenge()
-    if modules:
-        with st.expander("Reference library: previous lessons"):
-            _render_reference_library(st, modules, stored, progress)
+    if modules and st.toggle("Reference library: previous lessons",
+                              key="education-library-open"):
+        _render_reference_library(st, modules, stored, progress)
     render_disclaimer()
     glossary = load_glossary()
     if glossary:
         st.subheader("Glossary")
         query = st.text_input("Search a word or phrase",
                               key="education-glossary")
-        for entry in search_glossary(glossary, query):
+        # Rendering all ~76 entries on every rerun bloats the page the
+        # phone must lay out; show matches only, capped.
+        matches = search_glossary(glossary, query) if query.strip() else []
+        if not query.strip():
+            st.caption(f"{len(glossary)} terms — type to search.")
+        for entry in matches[:12]:
             st.markdown(f"**{esc(entry['term'])}** — "
                         f"{esc(entry['definition'])}")
 
@@ -497,7 +523,7 @@ def _render_sandbox_panel(st, stored) -> None:
         save_progress(st.session_state, stored)
 
     st.subheader("Practice with scenarios")
-    with st.expander("Open the practice area"):
+    if st.toggle("Open the practice area", key="education-sandbox-open"):
         profile = None
         try:
             # exercise_defaults (not sandbox_seed): also carries Money

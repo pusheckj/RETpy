@@ -174,3 +174,29 @@ def test_single_chart_wrapper_keeps_the_donut_card_styling():
     assert 'st-key-mc-chart-"][class*="_category"]' in css
     # and the wrapper is never hidden by the two-copy rules
     assert "st-key-mc-chart-\"]) { display: none" not in css
+
+
+def test_styled_figure_payload_is_trimmed():
+    """No default template (~6.5 KB/chart) and coordinates at 7 sig figs."""
+    f = go.Figure(go.Bar(x=[1, 2], y=[1645410.123456, 0.123456789]))
+    raw = len(f.to_json())
+    pt.show_chart(_St(narrow=True), f, "k")
+    st = _St(narrow=True)
+    pt.show_chart(st, f, "k")
+    fig = st.figs["k"]
+    assert len(fig.to_json()) < raw
+    assert list(fig.data[0].y) == [1645410.0, 0.1234568]
+    assert "histogram2dcontour" not in fig.to_json()
+
+
+def test_phone_config_has_no_modebar_or_zoom():
+    st = _St(narrow=True)
+    seen = {}
+    st.plotly_chart = lambda fig, **kw: seen.update(kw)
+    pt.show_chart(st, _fig(), "k")
+    assert seen["config"]["displayModeBar"] is False
+    assert seen["config"]["scrollZoom"] is False
+    st = _St(narrow=False)
+    st.plotly_chart = lambda fig, **kw: seen.update(kw)
+    pt.show_chart(st, _fig(), "k")
+    assert seen["config"]["displayModeBar"] is True

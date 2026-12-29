@@ -127,10 +127,32 @@ modules = [{"id": "m1", "number": 1, "title": "Understanding Your Money",
     "glossary_terms": ["Asset"]}]}]
 render_dashboard(modules)
 """
-    at = AppTest.from_string(script).run(timeout=60)
+    at = AppTest.from_string(script)
+    at.session_state["education-library-open"] = True  # lazy section
+    at.run(timeout=60)
     assert not at.exception, at.exception
     text = " ".join(m.value for m in at.markdown)
     assert "Retirement, understood." in " ".join(t.value for t in at.title)
     assert "Assets minus liabilities" in text
     assert "Three labeled bars" in text  # visualization described in words
     assert "Hypothetical exercise" in " ".join(c.value for c in at.caption)
+
+
+def test_dashboard_lazy_sections_not_rendered_until_opened():
+    """Perf regression: collapsed expander bodies execute every rerun,
+    so sandbox/Challenge/library/glossary must not render by default."""
+    from streamlit.testing.v1 import AppTest
+
+    script = """
+import sys
+sys.path.insert(0, "ui")
+from education.dashboard import render_dashboard
+render_dashboard()
+"""
+    at = AppTest.from_string(script).run(timeout=120)
+    assert not at.exception, at.exception
+    assert "education_sandbox" not in at.session_state
+    assert len(at.markdown) < 60  # was 136 with everything rendered
+    labels = [t.label for t in at.toggle]
+    assert any("Retirement Challenge" in (x or "") for x in labels)
+    assert any("Reference library" in (x or "") for x in labels)

@@ -21,8 +21,6 @@ import re
 from datetime import date
 from typing import Any, Dict, List
 
-import plotly.graph_objects as go
-
 from retirement_sim import debts as debt_math
 
 try:
@@ -438,6 +436,7 @@ def _plan_card(res: sf.PayoffResult, name: str, sub: str, best: bool, badge: str
 
 
 def _payoff_chart(st, av: sf.PayoffResult, sb: sf.PayoffResult, start: date) -> None:
+    import plotly.graph_objects as go  # lazy: check-up text renders without plotly
     fig = go.Figure()
     for res, name, color, dash in ((av, "Avalanche", _TEAL, "solid"),
                                    (sb, "Snowball", _SLATE, "dash")):

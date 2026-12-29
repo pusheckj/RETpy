@@ -477,3 +477,33 @@ def test_children_without_childcare_still_follow_the_steps_monthly_cost(wizard):
 def cfg_defaults():
     from retirement_sim import config as cfg
     return dict(cfg.CHILD_DEFAULTS)
+
+
+# ---------------------------------------------------------------- loaded data clears the banner
+
+class _FakeSt:
+    def __init__(self):
+        self.session_state = {"setup": {"status": "skipped", "step": 2, "seen": [],
+                                        "checkup": None},
+                              "user_overrides": {}}
+
+
+def test_loading_a_saved_profile_clears_the_finish_setup_banner():
+    """Skip the walkthrough, then load your own saved inputs: the planner is
+    set up, so the banner must go (it also persisted across refreshes)."""
+    from components import save_load
+    st = _FakeSt()
+    assert gs.skipped(st)
+    save_load._apply_restored(st, {"YOUR_AGE": 40, "YOUR_CASH": 12_345}, "mine.json")
+    assert st.session_state["setup"]["status"] == "done"
+    assert not gs.skipped(st)
+    assert st.session_state["user_overrides"]["YOUR_CASH"] == 12_345
+
+
+def test_loading_the_personal_profile_clears_the_finish_setup_banner(monkeypatch):
+    from components import profile_picker
+    monkeypatch.setattr(profile_picker, "PERSONAL_PROFILE_SECTIONS", {})
+    st = _FakeSt()
+    assert profile_picker.apply_personal_sections(st)
+    assert st.session_state["setup"]["status"] == "done"
+    assert not gs.skipped(st)

@@ -89,7 +89,10 @@ sys.path.insert(0, "ui")
 from education.dashboard import render_dashboard
 render_dashboard()
 """
-    at = AppTest.from_string(script).run(timeout=120)
+    at = AppTest.from_string(script)
+    at.session_state["education-sandbox-open"] = True  # lazy section
+    at.session_state["education-library-open"] = True
+    at.run(timeout=120)
     assert not at.exception, at.exception
     by_key = {w.key: w for w in at.number_input}
     assert by_key["exp-net-worth-balance-sheet-home_value"].value == 500_000

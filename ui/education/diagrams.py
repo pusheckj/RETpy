@@ -447,7 +447,11 @@ def render_diagram(st, viz, seed=None) -> bool:
         fig = build_figure(spec)
         if fig is None:
             return False
-        st.plotly_chart(fig, width="stretch",
+        try:
+            from utils.plot_theme import trim_figure
+        except ImportError:  # pragma: no cover
+            from ui.utils.plot_theme import trim_figure  # type: ignore
+        st.plotly_chart(trim_figure(fig), width="stretch",
                         config={"displayModeBar": False, "responsive": True})
     if spec.get("note"):
         st.caption(esc(spec["note"]))

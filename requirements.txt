@@ -3,5 +3,3 @@
 # tests/test_setup_guides.py checks the shared pins agree.
 numpy==2.2.6
 pandas==2.2.2
-matplotlib==3.9.1
-scipy==1.15.1

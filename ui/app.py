@@ -566,7 +566,11 @@ def _config_locked(fn):
     return _locked
 
 
-_bc_poll = st.fragment(run_every=3)(_config_locked(_bc_poll_body)) if hasattr(st, "fragment") else None
+# 5 s, not 3: takeover deadlines are 45-240 s, so the extra <=2 s is noise,
+# and each tick is a websocket wakeup + fragment rerun on the visitor's phone
+# for as long as browser jobs are pending (12/min instead of 20/min).
+_bc_poll = (st.fragment(run_every=5)(_config_locked(_bc_poll_body))
+            if hasattr(st, "fragment") else None)
 
 
 # Sections the phone bar can jump to: (tile key suffix, chip label).
