@@ -4,7 +4,14 @@ from __future__ import annotations
 from utils.formatting import money, pct, success_tier
 
 
-def _stat_card(label: str, value: str, sublabel: str = "", color: str = "var(--mc-ink, #0f172a)", cls: str = "", two_line: bool = False) -> str:
+def _stat_card(
+    label: str,
+    value: str,
+    sublabel: str = "",
+    color: str = "var(--mc-ink, #0f172a)",
+    cls: str = "",
+    two_line: bool = False,
+) -> str:
     return f'''
     <div class="mc-stat-card" style="
         background: var(--mc-tile, #ffffff);
@@ -13,7 +20,11 @@ def _stat_card(label: str, value: str, sublabel: str = "", color: str = "var(--m
         padding: 20px;
         height: 100%;
     ">
-        <div class="mc-stat-label{' mc-l2' if two_line else ''}" style="font-size: 12px; color: var(--mc-muted, #52637a); text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 8px;">
+        <div
+            class="mc-stat-label{' mc-l2' if two_line else ''}"
+            style="font-size: 12px; color: var(--mc-muted, #52637a);
+            text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 8px;"
+        >
             {label}
         </div>
         <div class="{cls}" style="font-size: 28px; font-weight: 600; color: {color}; line-height: 1.2;">
