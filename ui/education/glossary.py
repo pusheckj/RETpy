@@ -25,8 +25,11 @@ class Glossary:
             definition = str(raw.get("definition") or "").strip()
             if not term or not definition:
                 continue
-            numbers = tuple(int(n) for n in (raw.get("module_numbers") or ())
-                            if isinstance(n, int | float))
+            numbers = tuple(
+                int(n)
+                for n in (raw.get("module_numbers") or ())
+                if isinstance(n, int | float) and not isinstance(n, bool)
+            )
             built.append(GlossaryEntry(term, definition, numbers))
         # First definition wins on duplicates; alphabetical for display.
         seen: dict[str, GlossaryEntry] = {}
