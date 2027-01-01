@@ -16,7 +16,7 @@ from typing import Any, Dict, List, Tuple
 
 from retirement_sim import account_simulation as sim
 from retirement_sim import config as cfg
-
+from retirement_sim.outcome_split import classify_path_outcome
 
 def cfg_snapshot() -> Dict[str, Any]:
     """Flat dict of ``config``'s plain-data module attributes (for pickling to
@@ -141,7 +141,7 @@ def sim_task(args) -> Dict[str, Any]:
     health_by_age: Dict[int, List[float]] = {}
     balances_by_age: Dict[int, List[float]] = {}
     cuts_by_run: List[List[float]] = []
-
+    outcome_counts = {"full_success": 0, "reduced_success": 0, "depleted": 0}
     aca_cliff_by_age: Dict[int, List[Any]] = {}
     for i in range(int(n_sims)):
         try:
@@ -163,7 +163,9 @@ def sim_task(args) -> Dict[str, Any]:
             if "aca_over" in row:      # a marketplace year: the credit lost if income cleared the cliff
                 aca_cliff_by_age.setdefault(int(row["age"]), []).append(
                     float(row["aca_lost"]) if row["aca_over"] else None)
-        cuts_by_run.append(run_cuts(getattr(portfolio, "spending_log", None)))
+        path_cuts = run_cuts(getattr(portfolio, "spending_log", None))
+        cuts_by_run.append(path_cuts)
+        outcome_counts[classify_path_outcome(bool(success), path_cuts)] += 1
         if collect_balances:
             # One entry per sim at every age on the plan axis, so the
             # caller's per-age percentiles have the same denominator (the
@@ -196,5 +198,6 @@ def sim_task(args) -> Dict[str, Any]:
             "details": details, "spending_by_age": spending_by_age,
             "health_by_age": health_by_age, "balances_by_age": balances_by_age,
             "cuts_by_run": cuts_by_run,
+            "outcome_counts": outcome_counts,
             "aca_cliff_by_age": aca_cliff_by_age,
             "errors": errors, "first_error": first_error}
