@@ -99,7 +99,7 @@ def _coerce_finite_float(value: Any) -> float | None:
     """Return a finite float if ``value`` is a real number, else ``None``."""
     if value is None or isinstance(value, bool):
         return None
-    if isinstance(value, (int, float)):
+    if isinstance(value, int | float):
         numeric = float(value)
         return numeric if math.isfinite(numeric) else None
     return None
