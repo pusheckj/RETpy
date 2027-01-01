@@ -2199,11 +2199,20 @@ def _assemble_primary_from_chunks(retirement_age: int, chunks: List[dict]) -> di
     health_by_age: Dict[int, List[float]] = {}
     balances_by_age: Dict[int, List[float]] = {}
     cuts_by_run: List[list] = []
+    full_s = reduced_s = depleted_s = 0
+    has_outcome_counts = bool(chunks)
     sim_errors, sim_first_error = _error_totals(chunks)
     for r in chunks:
         cuts = r.get("cuts_by_run")
         if isinstance(cuts, list):
             cuts_by_run.extend(cuts)
+        oc = r.get("outcome_counts")
+        if isinstance(oc, dict):
+            full_s += int(oc.get("full_success", 0))
+            reduced_s += int(oc.get("reduced_success", 0))
+            depleted_s += int(oc.get("depleted", 0))
+        else:
+            has_outcome_counts = False
         finals.extend(r.get("finals", []))
         successes += int(r.get("successes", 0))
         n += int(r.get("n", 0))
@@ -2278,6 +2287,21 @@ def _assemble_primary_from_chunks(retirement_age: int, chunks: List[dict]) -> di
     spending_by_year = _percentiles_by_age(spending_by_age)
     health_by_year = _median_by_age(health_by_age)
     bytype_logs = [d.get("bytype", []) for d in details if d.get("trajectory")]
+    total_split = full_s + reduced_s + depleted_s
+    outcome_split = (
+        {
+            "n": total_split,
+            "full_success": full_s,
+            "reduced_success": reduced_s,
+            "depleted": depleted_s,
+            "full_success_rate": full_s / total_split,
+            "reduced_success_rate": reduced_s / total_split,
+            "depleted_rate": depleted_s / total_split,
+            "success_rate": (full_s + reduced_s) / total_split,
+        }
+        if has_outcome_counts and total_split > 0
+        else None
+    )
 
     return {
         "retirement_age": retirement_age,
@@ -2308,6 +2332,7 @@ def _assemble_primary_from_chunks(retirement_age: int, chunks: List[dict]) -> di
         "spending_by_year": spending_by_year,
         "health_by_year": health_by_year,
         "spending_cut_stats": spending_cut_stats(cuts_by_run),
+        "outcome_split": outcome_split,
 
         # Per age: runs on the marketplace, runs over the 400% FPL cliff, median credit lost.
         "aca_cliff_by_year": aca_cliff_by_year,
