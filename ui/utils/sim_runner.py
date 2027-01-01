@@ -2507,7 +2507,10 @@ def _run_primary_at_age(retirement_age: int, n_simulations: int) -> dict:
     health_by_year = _median_by_age(_spending_by_age(spending_logs, "health"))
     bytype_logs = [_bytype_log_from_portfolio(p) for p in portfolios if p is not None]
     wlogs = [list(getattr(p, "withdrawal_log", []) or []) for p in portfolios if p is not None]
-
+    cuts_by_run = [_mcp.run_cuts(log) for log in spending_logs]
+    split_successes = [s for p, s in zip(portfolios, successes) if p is not None]
+    from retirement_sim.outcome_split import summarize_outcome_split
+    
     return {
         "retirement_age": retirement_age,
         "success_rate": success_rate,
@@ -2532,8 +2535,8 @@ def _run_primary_at_age(retirement_age: int, n_simulations: int) -> dict:
         "spending_by_year": spending_by_year,
         "health_by_year": health_by_year,
         "spending_cut_stats": spending_cut_stats(
-            [_mcp.run_cuts(log) for log in spending_logs]),
-
+            cuts_by_run),
+        "outcome_split": summarize_outcome_split(split_successes, cuts_by_run),
         "aca_cliff_by_year": health_cliff.from_spending_logs(spending_logs),
         "networth_by_year": _networth_percentiles(paths),
         "accessible_by_year": _accessible_percentiles(bytype_logs, wlogs, retirement_age),
