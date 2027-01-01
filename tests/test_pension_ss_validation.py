@@ -219,8 +219,9 @@ def test_two_returns_tax_each_benefit_on_its_own_return(couple):
     assert cf["partner_take_home"] == pytest.approx(12_000)
 
 
-def test_sidebar_taxes_include_claimed_ss():
+def test_sidebar_taxes_include_claimed_ss(monkeypatch):
     from utils.derived import compute_taxes, compute_total_income
+    monkeypatch.setattr(cfg, "CURRENT_YEAR", 2026)
     ov = {"YOUR_AGE": 67, "PARTNER_AGE": 0, "YOUR_BASE_SALARY": 100_000,
           "FILING_STATUS": "Single", "STATE_CHOICE": "CA",
           "SS_CLAIM_AGE": 67, "YOUR_SS_MONTHLY_FRA": 2000}
