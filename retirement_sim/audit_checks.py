@@ -47,7 +47,7 @@ class CheckResult:
 
 def _as_float(value: Any) -> float | None:
     """Convert a numeric value to ``float``, rejecting booleans and ``None``."""
-    if isinstance(value, bool) or not isinstance(value, (int, float)):
+    if isinstance(value, bool) or not isinstance(value, int | float):
         return None
     return float(value)
 
