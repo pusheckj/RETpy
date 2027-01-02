@@ -2199,11 +2199,20 @@ def _assemble_primary_from_chunks(retirement_age: int, chunks: List[dict]) -> di
     health_by_age: Dict[int, List[float]] = {}
     balances_by_age: Dict[int, List[float]] = {}
     cuts_by_run: List[list] = []
+    full_s = reduced_s = depleted_s = 0
+    has_outcome_counts = bool(chunks)
     sim_errors, sim_first_error = _error_totals(chunks)
     for r in chunks:
         cuts = r.get("cuts_by_run")
         if isinstance(cuts, list):
             cuts_by_run.extend(cuts)
+        oc = r.get("outcome_counts")
+        if isinstance(oc, dict):
+            full_s += int(oc.get("full_success", 0))
+            reduced_s += int(oc.get("reduced_success", 0))
+            depleted_s += int(oc.get("depleted", 0))
+        else:
+            has_outcome_counts = False
         finals.extend(r.get("finals", []))
         successes += int(r.get("successes", 0))
         n += int(r.get("n", 0))
@@ -2278,6 +2287,21 @@ def _assemble_primary_from_chunks(retirement_age: int, chunks: List[dict]) -> di
     spending_by_year = _percentiles_by_age(spending_by_age)
     health_by_year = _median_by_age(health_by_age)
     bytype_logs = [d.get("bytype", []) for d in details if d.get("trajectory")]
+    total_split = full_s + reduced_s + depleted_s
+    outcome_split = (
+        {
+            "n": total_split,
+            "full_success": full_s,
+            "reduced_success": reduced_s,
+            "depleted": depleted_s,
+            "full_success_rate": full_s / total_split,
+            "reduced_success_rate": reduced_s / total_split,
+            "depleted_rate": depleted_s / total_split,
+            "success_rate": (full_s + reduced_s) / total_split,
+        }
+        if has_outcome_counts and total_split > 0
+        else None
+    )
 
     return {
         "retirement_age": retirement_age,
@@ -2308,6 +2332,7 @@ def _assemble_primary_from_chunks(retirement_age: int, chunks: List[dict]) -> di
         "spending_by_year": spending_by_year,
         "health_by_year": health_by_year,
         "spending_cut_stats": spending_cut_stats(cuts_by_run),
+        "outcome_split": outcome_split,
 
         # Per age: runs on the marketplace, runs over the 400% FPL cliff, median credit lost.
         "aca_cliff_by_year": aca_cliff_by_year,
@@ -2507,7 +2532,10 @@ def _run_primary_at_age(retirement_age: int, n_simulations: int) -> dict:
     health_by_year = _median_by_age(_spending_by_age(spending_logs, "health"))
     bytype_logs = [_bytype_log_from_portfolio(p) for p in portfolios if p is not None]
     wlogs = [list(getattr(p, "withdrawal_log", []) or []) for p in portfolios if p is not None]
-
+    cuts_by_run = [_mcp.run_cuts(log) for log in spending_logs]
+    split_successes = [s for p, s in zip(portfolios, successes) if p is not None]
+    from retirement_sim.outcome_split import summarize_outcome_split
+    
     return {
         "retirement_age": retirement_age,
         "success_rate": success_rate,
@@ -2532,8 +2560,8 @@ def _run_primary_at_age(retirement_age: int, n_simulations: int) -> dict:
         "spending_by_year": spending_by_year,
         "health_by_year": health_by_year,
         "spending_cut_stats": spending_cut_stats(
-            [_mcp.run_cuts(log) for log in spending_logs]),
-
+            cuts_by_run),
+        "outcome_split": summarize_outcome_split(split_successes, cuts_by_run),
         "aca_cliff_by_year": health_cliff.from_spending_logs(spending_logs),
         "networth_by_year": _networth_percentiles(paths),
         "accessible_by_year": _accessible_percentiles(bytype_logs, wlogs, retirement_age),

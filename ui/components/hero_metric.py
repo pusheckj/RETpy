@@ -79,6 +79,22 @@ def render(st, results: dict) -> None:
         ''',
         unsafe_allow_html=True,
     )
+    _render_outcome_split(st, primary)
+    
+
+def _render_outcome_split(st, primary: dict) -> None:
+    """Render the 3-way outcome split bar when aligned split stats exist."""
+    split = primary.get("outcome_split")
+    if not isinstance(split, dict) or not split.get("n"):
+        return
+    from ui.components.outcome_split_bar import render_outcome_split_bar
+
+    render_outcome_split_bar(
+        float(split.get("full_success_rate", 0.0)) * 100.0,
+        float(split.get("reduced_success_rate", 0.0)) * 100.0,
+        float(split.get("depleted_rate", 0.0)) * 100.0,
+        st_module=st,
+    )
 
 
 # ---------------------------------------------------------------------------
