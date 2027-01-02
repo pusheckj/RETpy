@@ -22,7 +22,7 @@ from __future__ import annotations
 import json
 import math
 from contextlib import contextmanager
-from typing import Any, Callable, Dict, Iterator, List, Optional
+from typing import Any, Callable, Dict, Iterator, List, Optional, Sequence
 
 import numpy as np
 
@@ -178,6 +178,50 @@ def scan_age(age: int, max_n: int, seed: int, target: float,
     return {"age": int(age), "n": n, "requested_n": int(max_n),
             "successes": successes, "errors": errors,
             "first_error": first_error}
+
+
+def scan_ages(
+    ages: Sequence[int],
+    max_n: int,
+    seed: int,
+    target: float,
+    min_n: int = 50,
+    step: int = 50,
+    z: float = 2.576,
+    margin: float = 0.05,
+    stop_at_target: bool = False,
+) -> Dict[str, Any]:
+    """Scan a collection of retirement ages using :func:`scan_age`.
+
+    Ages are deduplicated and evaluated in strictly ascending order. When
+    ``stop_at_target`` is ``True``, scanning stops as soon as the first age
+    reaches ``rate >= target``: because ages are ascending, no later age can
+    change the earliest qualifying retirement age (even if the success curve is
+    non-monotonic). Leaving ``stop_at_target=False`` (the default) evaluates
+    every age and returns the full ``success_rate_by_age`` curve, preserving
+    the behavior expected by UI curve callers.
+    """
+    ordered = sorted({int(a) for a in ages})
+    by_age: Dict[int, float] = {}
+    scans: List[Dict[str, Any]] = []
+    earliest: Optional[int] = None
+    for age in ordered:
+        r = scan_age(age, max_n, seed, target, min_n=min_n, step=step, z=z, margin=margin)
+        scans.append(r)
+        rate = (r["successes"] / r["n"]) if r["n"] else 0.0
+        by_age[age] = rate
+        if earliest is None and rate >= target:
+            earliest = age
+            if stop_at_target:
+                break
+    return {
+        "earliest_retirement_age": earliest,
+        "success_rate_by_age": by_age,
+        "scans": scans,
+        "evaluated_ages": len(scans),
+        "total_ages": len(ordered),
+        "stopped_early": len(scans) < len(ordered),
+    }
 
 
 def mc_summary(age: int, n: int, seed: int) -> Dict[str, float]:
