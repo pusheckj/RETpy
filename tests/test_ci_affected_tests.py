@@ -60,7 +60,8 @@ def test_unknown_and_empty_changes_fail_safe_to_full():
     assert _select("tests/test_deleted_long_ago.py")[0] == "full"
     assert _select()[0] == "full"
     # A source file no test maps to must not silently skip CI.
-    assert _select("tools/visual_audit.py")[0] == "full"
+    # (Use a collision-free name; "audit"/"helper" match existing test stems.)
+    assert _select("tools/zzqxv_nonexistent_target.py")[0] == "full"
 
 
 def test_changed_test_file_selects_itself():
